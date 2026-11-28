@@ -1,76 +1,39 @@
-# Finance Tracker — Git Branch Workflow
+# Finance Tracker Git workflow
 
-Use lightweight GitHub Flow: a reviewed `main` and short-lived task branches. This is a solo project; the owner can implement and review their own work, but AI-generated changes always need human review. See [CONTRIBUTING.md](CONTRIBUTING.md) and [agent instructions](AGENTS.md).
+Finance Tracker uses lightweight GitHub Flow with a reviewed `main` and short-lived task branches. Every implementation task MUST use an appropriate task branch. Permanent development or release branches require demonstrated need and owner agreement. Follow the [contribution guide](CONTRIBUTING.md) and [agent instructions](AGENTS.md) for review and authorization.
 
-## Main Branch
-
-`main` represents the latest reviewed and accepted project state. Do not develop features directly on `main`. Every implementation task uses an appropriate task branch. Do not create permanent development or release branches without a demonstrated need and owner agreement.
-
-The initial governance-only bootstrap is explicitly requested as uncommitted additions on the current branch. It does not authorize application implementation or branch operations and is not an exception for future feature work.
-
-## Branch Naming
+## Naming and ownership
 
 | Purpose | Pattern | Example |
 |---|---|---|
-| Feature | `feat/TASK-XXX-short-description` | `feat/TASK-004A-asset-registration` |
+| Feature | `feat/TASK-XXX-short-description` | `feat/TASK-004A2-balance-observations` |
 | Fix | `fix/TASK-XXX-short-description` | `fix/TASK-002-savings-rounding` |
 | Documentation | `docs/short-description` | `docs/repository-governance` |
 | Refactoring | `refactor/TASK-XXX-short-description` | `refactor/TASK-003-repository-boundaries` |
-| Tests | `test/TASK-XXX-short-description` | `test/TASK-005A-opening-replay` |
+| Tests | `test/TASK-XXX-short-description` | `test/TASK-007A-backup-restore` |
 | Maintenance | `chore/short-description` | `chore/local-tooling` |
 
-`TASK-XXX` means an actual identifier from the [backlog](docs/planning/BACKLOG.md), including suffixes such as `TASK-004A` and `TASK-004B`. These examples describe possible branches, not completed work or authorization to start a task. Use executable leaves for scoped work; parent rollups complete only when their children do. Keep descriptions short, lowercase, and hyphen-separated. Do not invent task IDs. For work with no backlog entry, reference the owner request and use a suitable `docs/` or `chore/` branch.
+Use an actual executable [backlog ID](docs/planning/BACKLOG.md), including its suffix, with a short lowercase hyphenated description. For documentation or maintenance outside the backlog, reference the owner request and use a suitable `docs/` or `chore/` branch. The owner approves each task and integration. Use the authorized task checkout and protect unrelated changes.
 
-## Branch Workflow
+## Worktree and review sequence
 
-These steps describe future authorized work; they do not grant an agent permission to commit, push, merge, or change branches in a task that prohibits it.
+1. Use [task preparation](docs/TASK_PREPARATION.md) to inspect the current branch, reviewed baseline, changes, worktrees, and configured remotes. Use `git remote -v` when needed. Record unverified remote freshness. Fetch only with authorization.
+2. After authorization, isolate work on the appropriate task branch from the reviewed local `main`. Use a separate worktree when unrelated changes occupy the current checkout. Report divergence before any action that would update the baseline. Agents MUST NOT discard, overwrite, or automatically stash unrelated work.
+3. Follow the [development workflow](docs/DEVELOPMENT_WORKFLOW.md). Review the full intended diff, including new files, and validate acceptance criteria, scope, whitespace, and sensitive-data hygiene.
+4. Present the unstaged changes and evidence at the Human Review Gate. The owner reviews the diff and acceptance criteria before agent staging or committing. Record the reviewed scope, actual results, limitations, and owner acceptance. Re-review affected work if it changes.
+5. After the applicable authorization, stage only approved files and inspect the staged diff. Commit only with explicit authorization. A push or PR requires its own authorization.
+6. Merge only after the owner separately approves integrating the reviewed revision. An agent also needs explicit authorization to execute the merge. Branch deletion, worktree removal, and history rewriting require separate authorization.
 
-1. **Inspect the working tree.** Check `git status`, the current branch, and existing changes. Preserve unrelated work. Do not discard, overwrite, or automatically stash it; if it prevents safe branching, report the issue before proceeding.
-2. **Check remote freshness.** Inspect `git remote -v`; do not assume a remote named `origin` exists. Fetch from the selected configured remote only when network access is available and authorized. If offline or no usable remote exists, record that remote freshness is unverified and use the latest verified local state agreed for the task.
-3. **Create the task branch.** Start from up-to-date local `main`. If updating it would require a merge, an agent needs explicit authorization; diverged history must be reported rather than reset or rebased automatically. Use the naming rules above.
-4. **Implement the task.** Read its dependencies, requirements, acceptance criteria, and relevant decisions first. Keep scope focused and preserve unrelated changes.
-5. **Run validation.** Execute relevant tests and document actual results, failures, and checks not run. Documentation-only work uses appropriate document checks.
-6. **Review the diff.** Inspect all intended changes, including new files, and check acceptance criteria, accidental edits, credentials, and personal data. Stage only intended files if staging is authorized.
-7. **Commit descriptively.** Use Conventional Commits. AI agents must obtain explicit authorization before committing; task implementation alone does not authorize it.
-8. **Choose whether to use a PR.** Follow the policy below. A configured remote makes a PR possible, not mandatory. Agents never create PRs automatically; an explicit owner request is required. Any required push also needs explicit authorization.
-9. **Obtain human review.** Review the diff and acceptance evidence through the PR or locally. Without a PR, local diff review and acceptance-criteria verification are mandatory. Record the reviewed scope/revision, results, limitations, and human acceptance in the PR or local task report. Changes after review need renewed review of the affected work.
-10. **Merge only with explicit owner approval.** Prefer a squash merge when using a PR. An explicitly approved local merge is allowed. Agents require explicit authorization to perform either operation. Branch deletion is a separate action requiring explicit authorization.
+## Commits
 
-## Pull Request Policy
+Use Conventional Commits with an imperative description. Examples include `feat: add asset registration`, `fix: correct savings calculation`, `docs: update requirements traceability`, `test: add validation cases`, `refactor: simplify portfolio service`, and `chore: configure project tooling`. Include actual task and requirement references in the commit body or review record where applicable. Keep unrelated changes out of the commit.
 
-PRs are **optional for routine changes**. They are **recommended** for significant features, financial calculation changes, database schema changes, security-sensitive changes, and external integrations. They provide a durable place to discuss and review a diff; they do not replace testing or human judgment.
+## Pull requests and merges
 
-Use the [PR template](.github/PULL_REQUEST_TEMPLATE.md) when a PR is chosen. If no PR is created, apply the same acceptance and review criteria locally. Every implementation task still requires an appropriate task branch, relevant testing, and human review before merging. Do not automatically create PRs.
+PRs MAY be used for routine changes and SHOULD be considered for significant features, financial calculations, schema changes, security-sensitive work, and external integrations. Use the [PR template](.github/PULL_REQUEST_TEMPLATE.md). An agent MUST obtain an explicit owner request before creating a PR. If there is no PR, the owner MUST review the local diff and verify acceptance criteria.
 
-## Commit Convention
+Before merging, verify the approved revision, scoped acceptance criteria and evidence, relevant tests and reviewed omissions, required documentation, and the intended secret-free diff. Unresolved mandatory financial-correctness, privacy, integrity, or recovery failures block a merge.
 
-Use `type: concise description` in the imperative:
+Prefer squash merges through GitHub. An explicitly approved local merge MAY use the owner-approved method. Check applicable remote rules and follow them. Before a remote merge, verify whether it would automatically delete the head branch and obtain separate cleanup authorization if it would. If the behavior cannot be verified, pause and surface the uncertainty before merging. Permission to commit, push, or approve a PR does not authorize an agent merge.
 
-```text
-feat: add asset registration
-fix: correct savings calculation
-docs: update requirements traceability
-test: add transaction validation tests
-refactor: simplify portfolio service
-chore: configure project tooling
-```
-
-Include the actual backlog task and requirement references in the commit body or accompanying review report where applicable. Avoid unrelated changes in one commit. These examples are conventions, not permission to commit or modify requirements.
-
-## Merge Policy
-
-Before either a PR merge or local merge, verify:
-
-- Relevant task acceptance criteria and requirements are satisfied with evidence; scoped delivery does not complete broader requirements.
-- Relevant tests pass, or omitted checks and limitations are documented and reviewed. An unresolved mandatory financial-correctness, privacy, integrity, or recovery failure cannot be waived by documenting it.
-- Necessary documentation is updated within authorized scope; unresolved protected-document changes are reported for owner approval.
-- The diff contains only intended files, with no secrets or personal financial data.
-- A human has reviewed the current changes and the project owner explicitly approves merging them.
-
-Prefer squash merges for focused branches merged through PRs. Local merges may use the owner-approved merge method. Do not treat PR approval, permission to commit, or permission to push as authorization for an agent to execute a merge.
-
-## Local Rules and GitHub Enforcement
-
-These files document local working rules; Git does not automatically enforce branch names, review, or human approval. A local merge remains possible and must follow the agreed process.
-
-GitHub branch protection, when separately configured by the owner, can enforce remote rules such as PR or status-check requirements. It does not protect local worktrees. Remote rules may be stricter than this optional-PR policy; report a conflict rather than bypassing protection. This governance task does not configure protection, CI, or hooks, and does not claim that any remote enforcement is enabled.
+Local rules apply in every checkout. Remote branch protections and settings apply on GitHub. Surface conflicts or enforcement gaps to the owner. Agents MUST obtain explicit authorization before changing repository settings, deleting branches or worktrees, or rewriting history.

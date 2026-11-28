@@ -1,0 +1,34 @@
+# Current architecture
+
+This document maps the implemented code. The [approved architecture](ARCHITECTURE.md), [data model](DATA_MODEL.md), and [Decision Log](../DECISION_LOG.md) govern the target and remaining decisions.
+
+## Django prototype
+
+The owner-accepted M-009 path is a local, server-rendered Django application using synthetic data and private SQLite. TASK-022B separately adds the development and release configuration split. See the [closure](../testing/M-009_CLOSURE.md) and [configuration review](../testing/TASK-022B_REVIEW.md).
+
+| Component | Responsibility |
+|---|---|
+| `django_app/__main__.py`, `settings.py`, `settings_common.py` | Guarded loopback development startup, separate SQLite configuration, shared framework and logging settings |
+| `django_app/urls.py`, `views.py`, `forms.py`, `templates/`, `static/` | Django routes, Turkish server-rendered pages, validated account form, and browser-local theme preference |
+| `django_app/identity/` | Email-based custom user model, Django login form, and explicit synthetic provisioning command |
+| `django_app/account_rules.py` | Pure account-name normalization, fixed USD and amount validation, and exact amount formatting |
+| `django_app/services.py` | Owner checks, atomic account creation and opening, replay protection, and account-card and subtotal queries |
+| `django_app/models.py` and migrations | User settings, owned accounts, and opening observations via the ORM |
+| `django_app/configuration.py`, `settings_release.py` | Redacted input validation, supported secret files, and separate release settings selecting the PostgreSQL backend |
+
+All Django paths are under [the Django package](../../src/finance_tracker/django_app/). The development launcher forces its settings and a `127.0.0.1` listener.
+
+1. A synthetic User signs in through Django authentication. Session and CSRF middleware protect the prototype flow.
+2. The account form validates the name, fixed USD currency, and opening amount. The view sends the authenticated User and validated intent to the service.
+3. The service enforces the owner boundary and transaction scope. SQLite stores the account, exact opening observation in integer minor units, and the submission guard. A matching replay returns the existing account. The opening produces no movement.
+4. Owner-scoped reads feed account cards and the dashboard subtotal. Staff and superuser identities are denied access to financial pages.
+
+## Streamlit configuration shell
+
+The [Python package](../../src/finance_tracker/) retains TASK-001's `__main__.py`, `app.py`, and `config.py`. Its entry point runs Streamlit on loopback. The app validates environment inputs, exposes redacted configuration status, and leaves the data path unopened. No provider calls run from either local runtime.
+
+## Release boundary
+
+Release settings define a PostgreSQL configuration contract. The PostgreSQL driver, verified production storage, complete identity lifecycle and authorization, Admin MFA, backup and recovery, reporting, and deployment remain later work. The planned production stack uses Raspberry Pi 5 (8 GB), CasaOS, Docker Compose, and Cloudflare Tunnel with HTTPS. Deployment and compatibility remain subject to their task gates. Generic reminder email is planned, Gemini is later and consent-gated, and Telegram is deferred.
+
+See [local setup](../SETUP.md) for the available commands and configuration.

@@ -1,162 +1,35 @@
-# Finance Tracker — Task Preparation Protocol
+# Finance Tracker task preparation
 
-**Document:** `docs/TASK_PREPARATION.md`  
-**Purpose:** Standardize pre-implementation checks before starting a development task.
+Before a new implementation task, perform a read-only readiness assessment. Follow [AGENTS.md](../AGENTS.md) and the [branch workflow](../BRANCH.md). Readiness does not authorize implementation or Git mutations.
 
-## 1. Objective
+## Identify the requested scope
 
-Before beginning any new implementation task, the AI agent must perform a structured readiness assessment.
+- Match the request to its executable [backlog](planning/BACKLOG.md) leaf by exact ID or unambiguous description. Prefer leaf tasks over rollups. If the request could mean multiple tasks, obtain clarification.
+- Report the ID, title, priority, current status, estimate, milestone, and dependencies using the [WBS](planning/WBS.md) and [schedule](planning/PROJECT_SCHEDULE.md) as applicable.
+- For owner-requested documentation or maintenance outside the backlog, cite the request and record that no task ID applies. Use a proportionate scope and verification note.
+- Identify a next eligible backlog task only when requested. Do not invent IDs or begin the next task automatically.
 
-This process ensures that the task is properly defined, dependencies are satisfied, relevant decisions are approved, and the Git environment is safe.
+## Review requirements, dependencies, and gates
 
-Task preparation does not authorize implementation or Git mutations.
+- Read the linked [requirements and business rules](requirements/SRS.md), [stories](requirements/USER_STORIES.md), [use cases](requirements/USE_CASES.md), [architecture](design/ARCHITECTURE.md), [data model](design/DATA_MODEL.md), [traceability](requirements/RTM.md), and [planned tests](testing/TEST_PLAN.md). Extract acceptance criteria and surface inconsistencies.
+- Check predecessor implementation, actual test evidence, owner acceptance, integration, and required documentation. Passing checks alone do not establish predecessor acceptance.
+- Read the [Decision Log](DECISION_LOG.md). For each blocking decision, report the ID, issue, viable options, recommendation, rationale, and implementation impact. The owner resolves decisions.
+- Inspect the affected code and tests. Identify absent dependencies and relevant regression obligations.
 
-## 2. Task Identification
+## Inspect Git and plan
 
-1. Read `docs/planning/BACKLOG.md`.
-2. Identify the requested task using its exact identifier.
-3. If no task identifier is provided, identify the next eligible executable backlog task.
-4. Prefer executable task leaves over parent tasks.
-5. Never invent task IDs.
-6. Do not automatically begin another task.
+Check branch, HEAD, local `main`, configured remotes, working-tree changes, worktrees, and possible task branch collisions. Record remote freshness when it can be verified and disclose uncertainty when it cannot. Preserve unrelated work.
 
-For the selected task, report:
-- Task ID and title
-- Estimated effort
-- Related milestone
-- Priority and status
-- Dependencies
+Prepare a scoped plan covering expected files, implementation steps, tests, documentation impact, risks, assumptions, effort, and a proposed branch and worktree when applicable. Prefer the repository's existing architecture and components.
 
-## 3. Requirements Analysis
+During preparation, do not fetch, check out another branch, stash, reset, create or delete branches or worktrees, install dependencies, edit files, stage, commit, open a PR, push, merge, or deploy.
 
-Read the task's linked:
+## Report readiness
 
-- Functional requirements
-- Non-functional requirements
-- Business rules
-- User stories
-- Use cases
-- Architecture and data model
-- Planned test cases
+| Status | Meaning |
+|---|---|
+| Ready | Dependencies and required decisions are satisfied and no material blocker remains. |
+| Ready with Conditions | The scope is defined and non-blocking preparation or verification items remain. |
+| Blocked | A required dependency, decision, or critical acceptance condition is unresolved. |
 
-Extract the acceptance criteria and identify any inconsistencies.
-
-Do not assume that planned test cases have been implemented or executed.
-
-## 4. Dependency Verification
-
-Verify that prerequisite tasks have been completed and accepted.
-
-Check:
-- Implementation evidence
-- Relevant test results
-- Human acceptance
-- Git integration status
-- Required documentation updates
-
-A task must not be classified as ready solely because its predecessor contains a passing test suite.
-
-If required dependencies are incomplete, report a blocker.
-
-## 5. Decision Gate
-
-Read `docs/DECISION_LOG.md`.
-
-Identify decisions relevant to the selected task.
-
-For every unresolved blocking decision, report:
-
-- Decision ID
-- Description
-- Available options
-- Recommended choice
-- Rationale
-- Implementation impact
-
-Do not approve proposed decisions on behalf of the project owner.
-
-## 6. Git Readiness
-
-Inspect the repository without modifying it.
-
-Verify:
-- Current branch
-- HEAD commit
-- Local `main` state
-- Configured remotes
-- Working-tree changes
-- Existing Git worktrees
-- Task branch conflicts
-- Uncommitted or unrelated changes
-
-Do not perform fetch, checkout, stash, reset, worktree creation, branch deletion, commit, push, or merge during preparation.
-
-If remote freshness cannot be verified, state that explicitly.
-
-## 7. Implementation Planning
-
-Prepare a brief, task-specific plan including:
-
-- Expected files or modules
-- Main implementation steps
-- Required tests
-- Documentation impact
-- Risks and assumptions
-- Estimated effort
-- Proposed branch name
-- Proposed worktree location
-
-Prefer the repository's current architecture and existing modules.
-
-Do not introduce new infrastructure unless required by approved requirements.
-
-## 8. Readiness Classification
-
-Classify the task using one of:
-
-**Ready**
-
-Requirements and dependencies are satisfied, necessary decisions are approved, and no blocking issue is identified.
-
-**Ready with Conditions**
-
-The task is sufficiently defined, but non-blocking verification or preparation items remain.
-
-**Blocked**
-
-A required dependency, policy decision, or critical acceptance condition is unresolved.
-
-Describe the reason for the classification.
-
-## 9. Preparation Report
-
-The agent must produce a concise readiness report containing:
-
-1. Task identifier, title, priority, milestone, and estimated effort
-2. Linked requirements and acceptance criteria
-3. Dependency and predecessor acceptance status
-4. Relevant approved and unresolved decisions
-5. Git branch, worktree, and baseline state
-6. Proposed implementation approach
-7. Planned tests and verification
-8. Risks, assumptions, and blockers
-9. Readiness classification and recommendation
-
-## 10. Authorization Boundary
-
-Task preparation is strictly read-only.
-
-Completing preparation does not authorize:
-
-- Application implementation
-- Documentation modifications
-- Dependency installation
-- Branch or worktree creation
-- Git staging or commits
-- Pull Request creation
-- Pushes or merges
-- Deployment
-
-After presenting the preparation report, stop for explicit owner authorization.
-
-Never interpret a Ready classification as authorization to begin implementation.
+Report the task or owner request, requirements and acceptance criteria, dependency and decision evidence, Git state, implementation approach, validation, risks, blockers, and readiness with its rationale. Stop after the report and wait for explicit implementation authorization. If authorized, proceed under the [development workflow](DEVELOPMENT_WORKFLOW.md).

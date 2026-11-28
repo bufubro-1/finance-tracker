@@ -1,21 +1,30 @@
 # Finance Tracker
 
-Finance Tracker helps a small invited group track savings, current wealth, investment holdings and progress toward goals through simple manual updates.
+Finance Tracker is an invite-only, self-hosted savings, wealth, and investment portfolio tracker in development. The approved MVP centers on manually maintained balances and holdings, simple savings movements, valuation history, account-linked goals, optional estimates, and private monthly reports.
 
-The approved MVP includes balances/holdings, optional savings contributions and withdrawals, valuation/history, account-linked goals, an optional estimated income/expense profile and private monthly reports with generic reminder emails. Detailed expense/trade ledgers and cash reservations are deferred. Unsupported performance attribution is shown as unknown.
+## Available today
 
-The accepted M-009 Django prototype is a local synthetic-data application with clear navigation, readable account cards and an intuitive account form. Its 16 hours are included in the approved 264-hour development planning baseline.
+- The owner-accepted M-009 Django prototype runs locally with synthetic data. Use its Turkish interface to sign in, create an owned USD savings account with an opening balance, see account cards and a dashboard subtotal, and sign out. Private SQLite preserves these openings between local restarts.
+- TASK-022B adds separate development and release configuration. The release configuration selects PostgreSQL. A PostgreSQL driver, release infrastructure, and system verification remain later work.
+- The historical TASK-001 Streamlit launcher remains available as a local configuration shell.
 
-**Implemented and accepted:** TASK-001 supplies a minimal Streamlit runtime/configuration shell and focused tests. Its launcher remains unchanged.
+Use both runtimes on loopback with synthetic data. Real users and sensitive data require the full release gate, including authentication and authorization, Admin MFA, privacy, PostgreSQL integrity, recovery, and deployment verification. See the [M-009 closure](docs/testing/M-009_CLOSURE.md) and [configuration review](docs/testing/TASK-022B_REVIEW.md).
 
-**Implemented and accepted:** TASK-022A's separate Django shell and custom user-model foundation are integrated into local main at `18c1066`.
+## Run locally
 
-**Implemented and accepted:** TASK-025A's synthetic user provisioning, standard Django login/logout, sessions, CSRF and protected pages are integrated into local main at `d27f06b`. Its earlier review report records the pre-acceptance snapshot.
+Use Linux, Python 3.14.x, `venv`, and pip. The [setup guide](docs/SETUP.md) covers dependency installation, a private synthetic database, and the development login. After setup, start Django with `python -m finance_tracker.django_app` and open `http://127.0.0.1:8000`.
 
-**M-009 completed and owner-accepted:** TASK-004A1 is integrated into local main at `6c937a6`, following accepted TASK-022A/025A. Owned synthetic USD openings, cards and Dashboard totals use disposable SQLite. Openings are starting positions, not contributions. See [closure evidence](docs/testing/M-009_CLOSURE.md) and [local setup](docs/SETUP.md). Keep the prototype synthetic and loopback-only; this is not production readiness.
+Sign in with the locally provisioned synthetic user. Open **Hesaplar → Birikim hesabı oluştur**, enter a synthetic name and USD amount such as `1000.00`, then visit **Genel Bakış** to see the subtotal.
 
-The owner-requested interface revision uses Turkish pages, forms and errors, with an accessible **Koyu tema** switch on every page. Theme choice is stored in the browser; first use follows the system preference. The Turkish interface-language rule is recorded in [AGENTS.md](AGENTS.md).
+## Repository map
 
-**Target:** Django/PostgreSQL on Raspberry Pi 5 (8 GB), CasaOS, Docker Compose and Cloudflare Tunnel/HTTPS. Compatibility, infrastructure, CI and deployment remain later tasks. Invite-only accounts, User isolation, Admin MFA and recovery are mandatory before real users or sensitive data. Admin has no application access to private finances.
+| Path | Purpose |
+|---|---|
+| `src/finance_tracker/` | Python package and historical Streamlit configuration shell |
+| `src/finance_tracker/django_app/` | Server-rendered Django prototype, identity, services, and ORM |
+| `tests/` | pytest checks for both runtimes |
+| `docs/` | Decisions, requirements, design, planning, and evidence |
 
-Start with the [documentation index](docs/README.md), [Charter](docs/CHARTER.md), [decisions](docs/DECISION_LOG.md) and [schedule](docs/planning/PROJECT_SCHEDULE.md). Gemini is a later consent-based explanation feature; Telegram is deferred. Documentation approval does not authorize application implementation or deployment.
+The approved target is a Django modular monolith with PostgreSQL on Raspberry Pi 5 (8 GB), CasaOS, Docker Compose, and Cloudflare Tunnel with HTTPS. The host and deployment remain unverified. See [current architecture](docs/design/CURRENT_ARCHITECTURE.md) and the [documentation index](docs/README.md).
+
+See [contributing](CONTRIBUTING.md) for task preparation and review, and [security](SECURITY.md) for reporting and data handling.

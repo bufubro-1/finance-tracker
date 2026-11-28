@@ -1,85 +1,35 @@
 # Contributing to Finance Tracker
 
-Finance Tracker is a solo-developed, invite-only self-hosted savings, wealth and investment portfolio tracker. The approved target is Django/PostgreSQL; the existing TASK-001 Streamlit runtime shell remains unchanged until separate implementation work. Future contributors are welcome to follow the same small, reviewable workflow:
+Finance Tracker uses a solo-maintainer workflow with human review of AI-generated changes. Start with the [documentation index](docs/README.md), follow [local setup](docs/SETUP.md), and use the [testing guide](docs/testing/TESTING.md) to select checks. Read [agent instructions](AGENTS.md), [security](SECURITY.md), and the [Git workflow](BRANCH.md) before changing the repository.
 
-**Backlog Task → Branch → Implementation → Tests → Review → Merge**
+## Issues and scope
 
-Pull Requests (PRs) are optional for routine changes. Every implementation task still needs an appropriate task branch, relevant testing, and human review before merging. AI-generated changes always require human review; the solo maintainer may perform that review.
+A bug report SHOULD identify the affected revision, environment, synthetic reproduction steps, expected and observed behavior, and impact. A feature request SHOULD describe the problem, desired outcome, and any known requirement or decision impact. Link an existing issue or task when relevant. Sensitive findings MUST follow the private reporting policy.
 
-## Development Setup
+Start an implementation task with the [preparation protocol](docs/TASK_PREPARATION.md). Use the requested executable [backlog leaf](docs/planning/BACKLOG.md), its dependencies, and its acceptance criteria. Check the recorded task type even when the ID has a suffix. TASK-004A is a rollup, and TASK-004A1 and TASK-004A2 are leaves. Use the [WBS](docs/planning/WBS.md) and [RTM](docs/requirements/RTM.md) for package scope, related requirements, and planned scenarios. For owner-requested documentation or maintenance outside the backlog, cite the request and record that no task ID applies. Wait for explicit owner authorization after preparation.
 
-Read the [documentation index](docs/README.md), [Charter](docs/CHARTER.md), and [Decision Log](docs/DECISION_LOG.md) first. Follow [AGENTS.md](AGENTS.md) for source precedence, security, and agent restrictions, and [BRANCH.md](BRANCH.md) for Git operations.
+## Implement and verify
 
-TASK-001 now provides the runtime/package skeleton, environment configuration,
-minimal local Streamlit shell, and focused tests. Follow [local setup and
-configuration](docs/SETUP.md) for Python 3.14.x, venv, pinned pip dependencies,
-startup commands, variables, and trusted-device network guidance. The initial
-tested interpreter is 3.14.8 under DEC-017.
+- Follow the [development workflow](docs/DEVELOPMENT_WORKFLOW.md) and work on the appropriate task branch. Preserve unrelated changes, stay within scope, and report conflicts in requirements or design before implementing affected behavior.
+- Apply the approved architecture and business rules. Keep exact financial logic deterministic and independent of UI, ORM models, and external clients where the design calls for pure calculations. Preserve ownership, atomic writes, and historical evidence.
+- Add or update relevant tests with synthetic fixtures, exact expected values, explicit dates, and fakes. Verify applicable boundaries such as rollback, replay, ownership, and privacy. Documentation-only work requires appropriate documentation checks.
+- Update affected usage, configuration, or traceability documents within authorized scope. Get explicit approval before changing protected requirements, Charter constraints, or architecture decisions. DEC-026 applied to an earlier revision.
+- Record commands actually run, results, the relevant environment, limitations, and omitted checks with reasons. Cite actual TASK, FR, NFR, BR, and TC identifiers where applicable.
 
-After following the setup guide, run `python -m pytest -q` and
-`python -m pip check`. The startup test opens a temporary loopback listener; the
-test runner needs local socket permission. Use isolated synthetic fixtures and
-private temporary paths, never personal databases or live destinations.
+## Human review
 
-TASK-001 is owner-accepted and integrated at `5052b5b`; that record documents 58 pytest passes and a successful pip check on the original Linux/Python environment. This revision does not rerun them or extend their acceptance to Django, PostgreSQL or the Pi. See DEC-020 through DEC-026 for approved scope and remaining gates.
+Present the diff and acceptance evidence at the Human Review Gate. The owner MUST review AI-generated work. The solo maintainer MAY review their own work with a deliberate final diff and acceptance review. Recheck affected changes if the diff changes after review.
 
-The 264-hour remaining baseline includes a reusable 16-hour synthetic Django prototype. Its UI uses clear navigation, readable account cards and an intuitive form through simple server-rendered templates. Later target deployment is Raspberry Pi 5 (8 GB), CasaOS, Docker Compose and Cloudflare Tunnel/HTTPS; compatibility and infrastructure remain later work. All intermediate demonstrations use synthetic data; full authentication, authorization, Admin MFA, privacy and recovery/system/deployment gates apply before real users or sensitive data.
+PRs are optional for routine changes and SHOULD be considered for significant features, financial calculations, database schema changes, security-sensitive changes, and external integrations. Use the [PR template](.github/PULL_REQUEST_TEMPLATE.md) when a PR is chosen. If using local review, record the scope or revision, acceptance checklist, outcomes, limitations, and human acceptance. Local diff review and acceptance-criteria verification are mandatory when no PR is used.
 
-## Task Selection and Traceability
+Agents MUST obtain explicit authorization for staging, committing, pushing, opening a PR, and merging as applicable. Follow the authorization sequence and Conventional Commit guidance in the Git workflow. The owner selects scope, resolves decisions, supplies private configuration, reviews evidence, and authorizes integration separately.
 
-- Select a scoped executable task from the [backlog](docs/planning/BACKLOG.md); read dependencies, acceptance criteria, and the related [WBS](docs/planning/WBS.md) package. A/B children are executable tasks; their parents are completion rollups.
-- Follow relevant [SRS requirements and business rules](docs/requirements/SRS.md), [architecture](docs/design/ARCHITECTURE.md), and [data model](docs/design/DATA_MODEL.md). Review recorded decision gates before fixing persistent financial semantics or other pending policies.
-- Use the [RTM](docs/requirements/RTM.md) to connect task scope, requirements, and planned tests. Reference actual task, FR/NFR/BR, and applicable TC identifiers in the review report. Do not invent IDs or equate a mapping with implementation evidence.
-- For authorized documentation or maintenance work without a backlog task, cite the owner's request and state that no task ID applies. Do not change the backlog merely to assign an ID.
+## Contribution acceptance
 
-## Implementation and Coding Principles
+- The intended diff satisfies mandatory scoped acceptance criteria and has appropriate requirement and test evidence.
+- Actual verification results and remaining limitations are recorded. Unresolved mandatory financial, integrity, privacy, or recovery failures block acceptance.
+- Required documentation and traceability are accurate, or any protected updates needed before completion are explicitly raised.
+- The reviewed diff is scoped and free of credentials and personal financial data.
+- The human maintainer accepts the reviewed scope. Task completion follows the development workflow, including an authorized commit and integration when applicable.
 
-Prepare a brief plan after inspecting affected code and tests. Work on an appropriate branch under the naming rules in [BRANCH.md](BRANCH.md). Preserve unrelated changes and implement only the requested task.
-
-Follow the documented modular monolith: keep authoritative financial calculations independent of Django models, UI and external clients. Use deterministic Decimal/integer arithmetic, explicit dates, atomic persistence, and preserved history. Prevent duplicate wealth/contributions; leave unsupported attribution unknown. Goals track linked account values without reservations or spending locks. Keep adapters optional and replaceable, and avoid unnecessary frameworks or infrastructure. Proposed technical details remain subject to their recorded reviews.
-
-If requirements or design documents conflict, report the conflict before implementing the affected behavior. Do not silently expand scope or revise approved requirements or architecture.
-
-## Testing Expectations
-
-Use the [test plan](docs/testing/TEST_PLAN.md) and task acceptance criteria to choose relevant verification. Add or update meaningful tests alongside behavior changes; do not postpone essential financial or persistence tests to the final testing phase.
-
-Use fixed dates, exact expected values, synthetic data, temporary databases, and fake integrations. Exercise affected calculation boundaries, validation, rollback, replay, history, snapshot, ownership, or privacy behavior as applicable. Documentation-only work needs link, path, convention, and consistency checks rather than application tests.
-
-Record commands/checks actually executed, outcomes, relevant environment/fixture information, and failures or omissions with reasons. Distinguish automated tests, manual checks, documentation validation, and owner acceptance. Never claim tests passed when they were not run, or claim full acceptance from a limited milestone subset.
-
-## Documentation Updates
-
-Update usage, configuration, and other affected documentation when authorized and necessary for the change. Requirement changes need corresponding traceability and test updates under the existing change-control process. Obtain explicit authorization before modifying approved requirements, Charter constraints, or architecture decisions; report needed updates if outside the current scope.
-
-Keep proposed, approved, implemented, and verified status distinct. Do not mark backlog tasks, requirements, or planned test cases complete without appropriate implementation and verification evidence. Only TASK-001 has accepted historical implementation evidence; revised requirements/cases and future tasks remain planned.
-
-DEC-019's original README/Charter exclusion is historical. DEC-026 explicitly authorizes their current product/governance revision on the documentation branch, stopping at human review. It grants no staging, commit, push, merge, PR, infrastructure or deployment permission. Preserve unrelated work in every task.
-
-## Commits and Review
-
-Use Conventional Commits with the types and examples in [BRANCH.md](BRANCH.md). Keep changes focused; inspect the full diff and new files before including them in a commit. AI agents must never commit, push, or merge without explicit owner authorization for the action.
-
-PRs are optional for routine changes and recommended for significant features, financial calculation changes, database schema changes, security-sensitive changes, and external integrations. If a PR is chosen, use the [PR template](.github/PULL_REQUEST_TEMPLATE.md), explain behavior and evidence, and link relevant task/requirement references. Agents must not automatically create PRs; creation requires an explicit owner request. Do not assume a configured remote or permission to push.
-
-When no PR is created, **local diff review and acceptance-criteria verification are mandatory**. Record the reviewed scope/revision, test outcomes, limitations, and human acceptance in the local task report. The maintainer must review AI-generated work personally. If changes follow review, review the affected work again.
-
-Prefer squash merges when using PRs. An explicitly approved local merge is allowed. Both paths require human review and explicit project-owner approval before merging; an agent also needs explicit authorization to execute the merge. Follow any configured remote protection without bypassing it.
-
-## Definition of Done
-
-A task is done only when:
-
-- Requested acceptance criteria and relevant requirements have implementation and verification evidence; dependencies and applicable decision gates are satisfied.
-- Relevant tests/checks have actual recorded results. Omitted checks and limitations are disclosed; unresolved mandatory financial-correctness, privacy, integrity, or recovery failures prevent completion.
-- Necessary documentation and traceability updates are completed within authorized scope; unresolved required updates are reported rather than silently ignored.
-- The reviewed diff contains only intended changes and no secrets or personal financial data.
-- A human has reviewed the changes, verified acceptance criteria, and accepted the task. Merge authorization is explicit and separate from task implementation.
-
-Being ready for review is not owner acceptance. A task may be accepted while its authorized changes await a later merge; never claim a merge occurred unless it did. Rollups and milestones require their full documented criteria, not just one completed slice.
-
-## Responsibilities
-
-**AI agents** inspect sources, plan briefly, implement scoped work, maintain relevant tests, run validation, surface conflicts, and provide truthful evidence and limitations. They preserve existing work and follow [AGENTS.md](AGENTS.md), including explicit authorization for commits, pushes, merges, and other restricted actions. They never automatically create PRs or approve their own changes on behalf of the owner.
-
-**The human maintainer** selects priorities, resolves scope and policy decisions, supplies private configuration, reviews AI-generated changes, verifies acceptance evidence, accepts tasks, and explicitly approves merges. In solo development, implementation and review can be performed by the same human with a deliberate final diff review; no additional reviewer or mandatory PR is introduced.
+Record review readiness, owner acceptance, and integration as distinct states. Rollups and milestones require evidence for their full documented criteria.
