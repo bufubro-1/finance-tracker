@@ -14,9 +14,9 @@ Use Decimal and documented integer minor units for authoritative amounts, with e
 
 ## Errors, logs and integrations
 
-Handle expected failures at the layer that can act on them. Give users actionable Turkish feedback and preserve safe retry behavior where applicable. Log only approved operational metadata. Redact secrets, tokens, prompts and private financial context from errors, debug output and review evidence. Follow the [security policy](../SECURITY.md) and [Agent instructions](../AGENTS.md) for data and integration boundaries.
+Handle expected failures at the layer that can act on them. Give users actionable feedback in the active interface language and preserve safe retry behavior where applicable. Log only approved operational metadata. Redact secrets, tokens, prompts and private financial context from errors, debug output and review evidence. Follow the [security policy](../SECURITY.md) and [Agent instructions](../AGENTS.md) for data and integration boundaries.
 
-Use Turkish for pages, navigation, forms, help, validation, notifications and empty, success and error states. Configure Django's interface messages and HTML language accordingly. Use the product name Finance Tracker and keep governance documentation in English.
+The current Django interface uses Turkish. [DEC-027](DECISION_LOG.md) approves Turkish as the default and English as a selectable language for the Django interface. [TASK-034](planning/BACKLOG.md) tracks implementation. Once accepted, pages, navigation, forms, help, validation and empty, success and error states will use the selected language, and the HTML language will match. The historical Streamlit shell is exempt from unrelated localization work. Use the product name Finance Tracker and keep governance documentation in English.
 
 ## Dependencies and compatibility
 

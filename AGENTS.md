@@ -12,7 +12,8 @@
 
 - Follow [Task Preparation](docs/TASK_PREPARATION.md) and the [agent workflow](docs/agents/AGENT_WORKFLOW.md). Present scope, verification, and readiness. Wait for explicit implementation authorization.
 - Use the approved task branch under [Branch Workflow](BRANCH.md) and follow the [Development Workflow](docs/DEVELOPMENT_WORKFLOW.md). Obtain applicable authorization for branch or worktree operations and before editing protected documents. Preserve unrelated changes. Agents MUST NOT discard, overwrite or automatically stash them.
-- Follow [Coding Standards](docs/CODING_STANDARDS.md) and the [SRS](docs/requirements/SRS.md). Keep application text and Django interfaces and HTML language Turkish. Preserve **Finance Tracker** under DEC-001, use English for governance, and follow the language of other project documents.
+- Follow [Coding Standards](docs/CODING_STANDARDS.md) and the [SRS](docs/requirements/SRS.md), including the Django interface language policy. Preserve **Finance Tracker** under DEC-001, use English for governance, and follow the language of other project documents.
+- Use Turkish for user-facing chat, including progress updates and final responses, unless the user requests another language. Follow the applicable repository language rules for files and other deliverables.
 - Use deterministic Decimal and specified integer minor units for financial calculations and persistence. Exclude binary floats. Supply explicit clocks or dates where needed. Preserve ownership, atomic writes, observations and revisions, snapshots, safe replay and recoverability. Redact runtime and configuration errors. Escalate unresolved numerical, revision and replay policies.
 - Openings establish starting wealth, internal transfers contribute zero externally, and goal links neither add wealth nor lock funds. Report unsupported attribution as unknown.
 

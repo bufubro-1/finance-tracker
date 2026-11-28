@@ -291,6 +291,16 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 - **Acceptance criteria:** Observed setup, account/profile/report workflows, operations, recovery, limitations and owner acceptance are recorded; no automatic commit/push/merge/deploy. Real users/sensitive data require all release gates and separate authorization.
 - **Decision gates:** None.
 
+## Approved additions pending scheduling
+
+### TASK-034 — Turkish and English Django interface
+
+- **Status:** Approved product direction, not started. Priority, estimate and milestone await owner scheduling under [DEC-027](../DECISION_LOG.md). This task adds no hours to the DEC-025 baseline.
+- **Dependencies:** Accepted Django shell, sign-in and accounts (TASK-022A, TASK-025A and TASK-004A1).
+- **Related requirement:** NFR-004. Prepare detailed requirement and test traceability when this task is selected.
+- **Acceptance criteria:** First visit renders in Turkish. Users can choose English or return to Turkish before and after sign-in. The browser remembers the choice. In-scope pages, forms, validation and error messages follow the selected language, and the HTML language matches. Identical financial inputs produce equivalent persisted values and results in both languages.
+- **Scope:** Current Django sign-in, navigation, account pages and forms, and error pages. Implementation requires separate owner authorization.
+
 ## Non-additive completion rollups
 
 A rollup depends on completion of its named children. Its completion dependency is not inherited by an early child; only each leaf's explicit dependency list controls execution. All rollups remain Not Started. TASK-004A was formerly an executable leaf and is now a six-hour rollup; its original role is explicitly split, not counted again.

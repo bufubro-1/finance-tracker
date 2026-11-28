@@ -1,6 +1,6 @@
 # Finance Tracker — Decision Log
 
-Current revision: 2026-11-05. The owner approved the Savings and Wealth MVP, Early Working Prototype strategy and 264-hour remaining development planning baseline, then authorized this documentation revision. Revised document acceptance remains at the Human Review Gate. Only historical TASK-001 is implemented/accepted; no new application, infrastructure or deployment is authorized by this record.
+Historical baseline note (2026-11-05): The owner approved the Savings and Wealth MVP, Early Working Prototype strategy and 264-hour remaining development planning baseline, then authorized this documentation revision. Revised document acceptance remains at the Human Review Gate. Only historical TASK-001 is implemented/accepted; no new application, infrastructure or deployment is authorized by this record.
 
 ## Current approved revision decisions
 
@@ -13,6 +13,18 @@ Current revision: 2026-11-05. The owner approved the Savings and Wealth MVP, Ear
 | DEC-024 | Intended release host: Raspberry Pi 5 (8 GB), CasaOS, Docker Compose, Cloudflare Tunnel with HTTPS; CI and manually authorized deployment. | Owner-approved intended environment, 2026-11-05 | Compatibility, versions, storage, container/runtime setup and deployment verification are later TASK-024/020 work. No infrastructure implemented; no automatic deployment or direct public database/origin. |
 | DEC-025 | Approve 264 remaining development hours at 8 h/week, including a 16-hour Early Working Prototype allocated from existing work. | Owner-approved planning baseline and milestone strategy, 2026-11-05 | M-009=16 h using TASK-022A 8 + TASK-025A 4 + TASK-004A1 4. Full foundation=106; M-001A=128; M-002=134; M-003=142; M-004=168; M-008=204; M-007=264. Range 224–336 h; no date guarantee. Supersedes DEC-015 future schedule; its history is preserved. Gemini later 24 h; Telegram uncommitted. |
 | DEC-026 | Authorize the affected documentation revision, including protected Charter/governance updates, on a dedicated documentation branch and stop at Human Review Gate. | Owner-authorized documentation work, 2026-11-05 | Current work has no backlog task ID. Scope includes prototype clean navigation/cards/form criteria and intended CasaOS/Compose deployment. Does not authorize application/infrastructure work, staging/commit/push/PR/merge or deployment. Historical DEC-019 exclusion is fulfilled and superseded for this explicitly authorized review. |
+
+## DEC-027 Bilingual Django interface
+
+- **Status** — Accepted product direction. Implementation pending.
+- **Approval and scope** — On 2026-11-28 the owner approved the bilingual Django proposal and its recording in the Decision Log and backlog. The approved scope covers the current Django sign-in, navigation, account workflows, forms and error pages. The implementation task requires separate authorization.
+- **Related records** — [TASK-034](planning/BACKLOG.md), NFR-004 and the [TASK-004A1 review](testing/TASK-004A1_REVIEW.md).
+
+Turkish is the default on first visit. English is selectable before and after sign-in, and the browser remembers an explicit choice. The selected language applies to the in-scope interface, validation feedback and the HTML language attribute. This adds English as an option while preserving the existing Turkish experience and the Finance Tracker name.
+
+The presentation preference leaves ownership, monetary input, reporting currency and financial calculations unchanged. The historical Streamlit shell is exempt from unrelated localization. The approved DEC-025 hours and milestones remain the scheduling baseline pending a separate planning decision.
+
+Verify both language paths with synthetic data, including first visit, selection and persistence, sign-in, account forms, errors and equivalent results for identical financial input. Django's built-in translation support is the proposed implementation approach. This decision supersedes the Turkish-only interface rule recorded with TASK-004A1 for the approved target and preserves that task's historical acceptance.
 
 ## Historical decisions retained with current disposition
 
