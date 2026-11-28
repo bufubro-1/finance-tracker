@@ -37,3 +37,14 @@ Probability and impact each use Low=1, Medium=2, High=3. Product score 1–2 Low
 Monitor sanitized service/job failures, last successful backup/restore rehearsal, ownership/security events, rejected update conflicts, report generation status and effort against baseline. Admin can inspect operational health without financial values, private filenames or report content. Cloudflare transits application traffic and SMTP receives addressing/generic content; self-hosting does not remove provider trust. Pi storage, cooling/power and recovery-point assumptions require verification at their task gates.
 
 Record review date/evidence/residual rating after implementation. Do not close risks because a document, passing prototype or deployment plan exists; no change to mandatory release gates is implied by the 16-hour prototype.
+
+## Risk review records
+
+Keep the existing RISK ID, description, probability, impact, mitigation and contingency. At the next applicable review, record the category, confirmed owner or Unassigned, current status and any additional review trigger. Distinguish inherent and evidenced residual ratings. Identify unverified assumptions and proposed mitigations explicitly.
+
+| ID | Category | Ownership | Status | Additional review trigger |
+|---|---|---|---|---|
+| RISK-016 | Governance | Unassigned for this entry | Open | A proposed decision is cited as approved or a task reaches its recorded decision gate. |
+| RISK-019 | Data handling and release | Unassigned for this entry | Open | Setup, ingress, launch or real-data admission guidance changes. |
+
+Use [Audit](../testing/AUDIT.md) to record a confirmed discrepancy. Link mitigation evidence from the relevant test or review record. Review at the existing milestone and compatibility checkpoints and when a trigger or material exposure changes.

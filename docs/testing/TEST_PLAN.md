@@ -618,6 +618,8 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 
 ## Verification and regressions
 
+Use this plan to select cases, fixtures, environments and verification evidence for the scoped change. Use the [testing guide](TESTING.md) for local commands and the [Definition of Done](../DEFINITION_OF_DONE.md) to report completion evidence. Identify the affected acceptance criterion and the scenario or subset exercised.
+
 Run the prototype end-to-end/usable-layout subset first; full ownership/privacy and PostgreSQL scenarios follow their implementation tasks. Recheck affected exactness, movement/replay, source revision, snapshot immutability and export paths when their logic changes. Owner usability, Pi/proxy/volume and timed recovery checks require actual applicable environment evidence. No coverage percentage replaces financial/privacy invariants.
 
 Document-only revisions use link/identifier/traceability/dependency/estimate/diff checks. They do not require launching the unchanged shell, installing Django/PostgreSQL/Docker/CasaOS, sending email, rendering unavailable diagrams or claiming application tests passed.

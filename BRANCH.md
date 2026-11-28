@@ -32,7 +32,7 @@ Use Conventional Commits with an imperative description. Examples include `feat:
 
 PRs MAY be used for routine changes and SHOULD be considered for significant features, financial calculations, schema changes, security-sensitive work, and external integrations. Use the [PR template](.github/PULL_REQUEST_TEMPLATE.md). An agent MUST obtain an explicit owner request before creating a PR. If there is no PR, the owner MUST review the local diff and verify acceptance criteria.
 
-Before merging, verify the approved revision, scoped acceptance criteria and evidence, relevant tests and reviewed omissions, required documentation, and the intended secret-free diff. Unresolved mandatory financial-correctness, privacy, integrity, or recovery failures block a merge.
+Before merging, verify the current reviewed revision, its applicable [Definition of Done](docs/DEFINITION_OF_DONE.md) evidence and the owner's explicit merge authorization. Unresolved mandatory financial-correctness, privacy, integrity or recovery failures block a merge.
 
 Prefer squash merges through GitHub. An explicitly approved local merge MAY use the owner-approved method. Check applicable remote rules and follow them. Before a remote merge, verify whether it would automatically delete the head branch and obtain separate cleanup authorization if it would. If the behavior cannot be verified, pause and surface the uncertainty before merging. Permission to commit, push, or approve a PR does not authorize an agent merge.
 

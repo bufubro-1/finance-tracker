@@ -5,6 +5,7 @@
 ## Navigate the repository
 
 - Start with the [documentation index](docs/README.md). Follow the active client’s instruction discovery rules and check for guidance applicable to the files you will touch.
+- Use [Governance](docs/GOVERNANCE.md) for decision authority and escalation.
 - Read the [Decision Log](docs/DECISION_LOG.md) and [Charter](docs/CHARTER.md) for approval status and constraints.
 - Read the [SRS and business rules](docs/requirements/SRS.md) and its linked stories and use cases.
 - Read the approved [architecture](docs/design/ARCHITECTURE.md) and [data model](docs/design/DATA_MODEL.md).
@@ -30,12 +31,11 @@ These instructions govern development conduct.
 ## Implement authorized work
 
 - Follow the [development workflow](docs/DEVELOPMENT_WORKFLOW.md) and [branch rules](BRANCH.md). Use an appropriate task branch and preserve unrelated work. Obtain the applicable authorization before branch or worktree operations.
-- Stay within scope and keep the UI, application services, persistence, and external adapters at their documented boundaries. Follow [.editorconfig](.editorconfig) and nearby naming conventions. Preserve accepted entry points and stored-data compatibility as applicable.
+- Stay within scope and follow the [coding standards](docs/CODING_STANDARDS.md) for architectural boundaries, naming, validation, errors, dependencies and compatibility.
 - Use Turkish for application pages, navigation, forms, help, validation, notifications, and status messages. Configure Django's built-in interface and HTML language accordingly. Preserve **Finance Tracker** under DEC-001. Write governance documents in English and follow the language of other existing project documents when editing them.
 - Use deterministic Decimal arithmetic and exact integer minor units where specified. Financial calculations and persistence MUST exclude binary floats. Supply dates or clocks explicitly when needed.
 - Preserve ownership, atomic writes, observation/revision history, snapshots, safe retries, and recoverability. Redact configuration and runtime errors. Surface unresolved precision, rounding, revision, and replay decisions.
 - Avoid duplicate wealth or contributions. An opening establishes starting wealth. Internal tracked-account movement counts as zero external contribution. A goal links whole accounts without adding wealth or locking funds. Report unsupported attribution as unknown.
-- Reuse the existing package and locked dependencies. Obtain owner authorization for major dependencies or architecture changes.
 
 ## Protect data and privileges
 
@@ -64,15 +64,12 @@ Preparation, prior decisions, workflow examples, and implementation approval sup
 
 ## Verify and report
 
-- Select tests using acceptance criteria, requirements, financial invariants, and the test plan. Add or update relevant tests for behavior changes and use isolated synthetic fixtures. Agents MUST NOT weaken tests to pass.
-- From the prepared environment, use `python -m pytest -q`, focused tests as applicable, and `python -m pip check`. For Django or package checks, follow the [testing guide](docs/testing/TESTING.md). For documentation-only work, check links, paths, commands, terminology, and policy consistency.
-- Inspect the complete task diff, including new files, for scope, whitespace, secrets, and private data.
-- Report the task or owner request, branch and baseline, files changed, requirement and test references, acceptance coverage, exact checks and outcomes, and limitations or omissions with reasons.
-- Distinguish application tests, manual checks, document checks, historical results, and owner acceptance. A partial milestone or a mapping alone supplies only scoped evidence.
+- Use the [Definition of Done](docs/DEFINITION_OF_DONE.md) for review evidence and the testing guide for applicable commands. Inspect the complete task diff, including new files. Record only checks actually run, and distinguish historical evidence from current results.
+- Add or update relevant tests for behavior changes and use isolated synthetic fixtures. Agents MUST NOT weaken tests to pass.
 - Stop at the Human Review Gate. The owner MUST review AI-generated changes.
   If there is no PR, local diff review and acceptance-criteria verification are mandatory.
   Agents MUST obtain an explicit owner request to create an optional PR.
-- Keep documentation and closure records within authorized scope. Record durable decisions in the Decision Log through owner review. Do not mark work complete without the applicable evidence and approvals. Never start the next backlog task automatically.
+- Keep documentation and closure records within authorized scope. Record durable decisions in the Decision Log through owner review. Never start the next backlog task automatically.
 
 ## Optional tools and delegation
 

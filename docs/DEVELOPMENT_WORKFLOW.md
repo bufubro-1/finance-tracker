@@ -49,7 +49,7 @@ Do not assume a remote exists or is up to date without verification.
 1. Implement only the selected task.
 2. Follow the approved architecture and data model.
 3. Keep financial calculations deterministic.
-4. Preserve transaction history and financial data integrity.
+4. Preserve applicable financial history and data integrity.
 5. Add or update appropriate tests.
 6. Update directly affected documentation.
 
@@ -67,6 +67,8 @@ Perform relevant checks:
 - Git diff and whitespace checks
 - Secret and sensitive-data checks
 - Documentation and traceability consistency
+
+Use the [Test Plan](testing/TEST_PLAN.md) to select validation and the [testing guide](testing/TESTING.md) for applicable commands.
 
 Do not claim success for unexecuted checks.
 
@@ -173,15 +175,7 @@ A workflow instruction does not constitute standing authorization for restricted
 
 ## 4. Completion Criteria
 
-A task is considered complete only when:
-
-- Its mandatory acceptance criteria are met.
-- Relevant tests have been executed successfully.
-- Changes have undergone human review.
-- Known limitations are recorded.
-- An authorized commit has been created.
-- Integration has been completed when required by the task workflow.
-- Documentation and task status accurately reflect the implementation.
+Apply the [Definition of Done](DEFINITION_OF_DONE.md) to review readiness, owner acceptance, task closure and applicable merge and release evidence. Follow the lifecycle and authorization gates above.
 
 ## 5. Usage
 
