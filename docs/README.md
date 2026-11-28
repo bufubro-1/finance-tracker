@@ -30,6 +30,15 @@ The accepted local runtime includes the historical TASK-001 Streamlit shell, the
 | [Audit](testing/AUDIT.md) | Finding records and verification of remediation |
 | [Agent instructions](../AGENTS.md), [Git workflow](../BRANCH.md), [contributing](../CONTRIBUTING.md), and [security](../SECURITY.md) | Operational rules, review responsibilities, and handling sensitive information |
 
+## Agent guides
+
+- [Agent workflow](agents/AGENT_WORKFLOW.md) applies task preparation and development gates at the appropriate level of detail.
+- [Tool policy](agents/TOOL_POLICY.md) covers permissions, integrations and fallback procedures.
+- [Context management](agents/CONTEXT_MANAGEMENT.md) covers instruction discovery, source retrieval and handoff.
+- [Delegation](agents/DELEGATION.md) defines authorized task partitioning and accountability.
+- [AI review](agents/AI_REVIEW.md) defines review scope and how to report findings.
+- [Verification](agents/VERIFICATION.md) defines check selection and evidence reporting.
+
 ## Acceptance and history
 
 - [M-009 closure](testing/M-009_CLOSURE.md) and [closure validation](testing/M-009_CLOSURE_REVIEW.md) record owner acceptance of the local synthetic scope at `6c937a6` and its limits.
