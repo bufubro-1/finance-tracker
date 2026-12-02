@@ -56,3 +56,7 @@ Before merging, verify the current reviewed revision, its applicable [Definition
 Prefer squash merges through GitHub. An explicitly approved local merge MAY use the owner-approved method. Check applicable remote rules and follow them. Before a remote merge, verify whether it would automatically delete the head branch and obtain separate cleanup authorization if it would. If the behavior cannot be verified, pause and surface the uncertainty before merging. Permission to commit, push, or approve a PR does not authorize an agent merge.
 
 Local rules apply in every checkout. Remote branch protections and settings apply on GitHub. Surface conflicts or enforcement gaps to the owner. Agents MUST obtain explicit authorization before changing repository settings, deleting branches or worktrees, rewriting history, or performing other destructive Git operations.
+
+## Historical administration
+
+[The original GitHub bootstrap script](scripts/setup-github.sh) is a historical administrative artifact outside routine development and agent onboarding. It can initialize Git, stage and commit files on an unborn branch, configure the remote, change repository and security settings, push `main`, and set the default branch. Obtain individual authorization for current administrative operations.

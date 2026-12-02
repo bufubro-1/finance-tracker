@@ -13,7 +13,7 @@ Global preferences belong to the person or platform that controls the client. Us
 
 ## Read and retain what the task needs
 
-Use focused file and symbol searches followed by source, tests and the controlling requirement or decision. Expand scope when a shared contract or evidence gap calls for it. Reuse context while the revision, affected files and approval remain current. Prefer short summaries with evidence pointers over repeated file dumps.
+Start with the affected files and controlling instructions for the task. Use the index, task links and focused searches to locate relevant source, tests, requirements and decisions. Open additional guides when a dependency, shared contract, material risk or evidence gap calls for them. Reuse context while the revision, affected files and approval remain current. Prefer short summaries with evidence pointers over repeated file dumps.
 
 Treat indexes and code graphs as derived. Check the repository, indexed revision, coverage and current working-tree changes. Verify graph-based conclusions against authoritative source, especially for permissions, data and behavior. Use direct source when freshness or coverage is unclear. Apply the [Tool Policy](TOOL_POLICY.md) before generating, uploading or retaining an index.
 

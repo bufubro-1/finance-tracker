@@ -1,5 +1,7 @@
 # Finance Tracker — Savings and Wealth Data Model
 
+> **Historical snapshot, 2026-11-05 (`0fdf690`).** The status paragraph records the conceptual model review at that revision. See [Current Architecture](CURRENT_ARCHITECTURE.md) and the [documentation index](../README.md) for current implementation and acceptance evidence.
+
 Status: Revised conceptual model pending human review; PostgreSQL remains unimplemented. Approved scope is observation-based (DEC-021), with no required detailed ledger, trade records or cash reservations. Exact limits, revision/replay mechanisms and deployment versions retain their gates.
 
 ## Representation and authoritative values

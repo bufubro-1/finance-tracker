@@ -6,14 +6,14 @@ Finance Tracker uses a solo-maintainer workflow with human review of AI-generate
 
 A bug report SHOULD identify the affected revision, environment, synthetic reproduction steps, expected and observed behavior, and impact. A feature request SHOULD describe the problem, desired outcome, and any known requirement or decision impact. Link an existing issue or task when relevant. Sensitive findings MUST follow the private reporting policy.
 
-Start an implementation task with the [preparation protocol](docs/TASK_PREPARATION.md). Use the requested executable [backlog leaf](docs/planning/BACKLOG.md), its dependencies, and its acceptance criteria. Check the recorded task type even when the ID has a suffix. TASK-004A is a rollup, and TASK-004A1 and TASK-004A2 are leaves. Use the [WBS](docs/planning/WBS.md) and [RTM](docs/requirements/RTM.md) for package scope, related requirements, and planned scenarios. For owner-requested documentation or maintenance outside the backlog, cite the request and record that no task ID applies. Wait for explicit owner authorization after preparation.
+Use [Task Preparation](docs/TASK_PREPARATION.md) to identify the scope, dependencies and acceptance criteria of the requested backlog leaf or owner-approved maintenance. Wait for explicit owner authorization after preparation.
 
 ## Implement and verify
 
-The [Development Workflow](docs/DEVELOPMENT_WORKFLOW.md) is authoritative from task preparation through closure. Follow the [Git workflow](BRANCH.md) for isolation and integration and the [Coding Standards](docs/CODING_STANDARDS.md) for implementation.
+Follow the [Development Workflow](docs/DEVELOPMENT_WORKFLOW.md) from implementation through closure. Follow the [Git workflow](BRANCH.md) for isolation and integration and the [Coding Standards](docs/CODING_STANDARDS.md) for implementation.
 
 Use the [Test Plan](docs/testing/TEST_PLAN.md) to choose relevant verification and the [testing guide](docs/testing/TESTING.md) for local commands. Use isolated synthetic data and keep the change focused. Follow [Governance](docs/GOVERNANCE.md) when a conflict or protected-document change needs an owner decision.
 
 ## Human review
 
-Present the current diff and acceptance evidence at the Human Review Gate. Use the [Definition of Done](docs/DEFINITION_OF_DONE.md) to prepare the review record. Apply the Git workflow for optional PRs, local review and separate integration authorization. Where a PR is chosen, use the [PR template](.github/PULL_REQUEST_TEMPLATE.md). For local review, record the evidence in the task review or accompanying report.
+Present the current diff and one [verification record](docs/agents/VERIFICATION.md) at the Human Review Gate. Apply the [Definition of Done](docs/DEFINITION_OF_DONE.md) for acceptance criteria. Apply the Git workflow for optional PRs, local review and separate integration authorization. Where a PR is chosen, use the [PR template](.github/PULL_REQUEST_TEMPLATE.md). For local review, record the evidence in the task review or accompanying report.

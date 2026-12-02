@@ -1,5 +1,7 @@
 # Finance Tracker — Software Requirements Specification
 
+> **Historical snapshot, 2026-11-05 (`0fdf690`).** The status paragraph reflects the approval and implementation evidence available at that revision. See [Current Architecture](../design/CURRENT_ARCHITECTURE.md) and the [documentation index](../README.md) for current implementation and acceptance evidence.
+
 Status: Owner-approved Savings and Wealth MVP scope and milestone strategy (DEC-020 through DEC-026); revised requirements pending human review. Implementation status is separate: only historical TASK-001 is accepted. New Django, schema, infrastructure and planned cases are not implemented by this revision.
 
 ## Product, actors and release boundaries
