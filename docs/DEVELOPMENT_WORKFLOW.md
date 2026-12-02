@@ -19,30 +19,15 @@ If these documents conflict, the existing governance rules and approved project 
 
 Before implementation starts, complete the read-only preparation process in [TASK_PREPARATION.md](TASK_PREPARATION.md) and present its readiness report. Preparation and implementation are separate authorization phases: after preparation, stop for explicit owner authorization to begin implementation. A Ready classification does not authorize implementation or Git mutations.
 
-When the project owner requests implementation of a backlog task, execute the following stages.
+Apply these lifecycle steps to the requested task or authorized maintenance.
 
 ### Stage 1 — Task Discovery
 
-1. Locate the requested task in `docs/planning/BACKLOG.md`.
-2. Read linked requirements, business rules, architecture, and test cases.
-3. Verify dependencies and approved decisions.
-4. Identify blockers before modifying files.
-5. Prepare a concise implementation plan.
-
-Do not implement tasks with unresolved blocking decisions.
+Use [Task Preparation](TASK_PREPARATION.md) to identify scope, applicable gates and verification. Resolve blockers before implementation.
 
 ### Stage 2 — Git Preparation
 
-1. Inspect the current repository state.
-2. Identify the reviewed baseline.
-3. Check existing branches and worktrees.
-4. Preserve uncommitted changes.
-5. Obtain authorization for the applicable branch and worktree creation under [Branch Workflow](../BRANCH.md#operation-authorization).
-6. Use the authorized task branch and a separate Git worktree when the current working tree contains unrelated changes.
-
-Do not stash, reset, discard, overwrite, or rewrite existing work.
-
-Do not assume a remote exists or is up to date without verification.
+Set up the authorized checkout from the reviewed baseline using [Branch Workflow](../BRANCH.md#worktree-and-review-sequence). Preserve unrelated work. Do not stash, reset, discard, overwrite, or rewrite existing work. Verify remote freshness before relying on it.
 
 ### Stage 3 — Implementation
 
@@ -57,40 +42,11 @@ Do not introduce unrelated features or silently modify approved requirements.
 
 ### Stage 4 — Automated Verification
 
-Perform relevant checks:
-
-- Unit tests
-- Integration tests when applicable
-- Configuration validation
-- Financial calculation test cases
-- Static checks where available
-- Git diff and whitespace checks
-- Secret and sensitive-data checks
-- Documentation and traceability consistency
-
-Use the [Test Plan](testing/TEST_PLAN.md) to select validation and the [testing guide](testing/TESTING.md) for applicable commands.
-
-Do not claim success for unexecuted checks.
-
-Mandatory financial, privacy, and data-recovery acceptance criteria cannot be bypassed by documenting their failure.
+Select appropriate checks under [Verification](agents/VERIFICATION.md), including secrets, sensitive data and diff integrity. Mandatory financial, privacy and data-recovery acceptance failures keep the gate open.
 
 ### Stage 5 — Review Preparation
 
-Produce a concise report containing:
-
-- Task identifier
-- Branch and worktree
-- Changed files
-- Implementation summary
-- Tests executed and results
-- Acceptance criteria coverage
-- Known limitations
-- Security considerations
-- Remaining blockers
-
-**Stop at the Human Review Gate.**
-
-Follow [Branch Workflow](../BRANCH.md#operation-authorization) for explicit authorization of each restricted Git operation, including staging and commit.
+Review the full diff and present one consolidated [verification record](agents/VERIFICATION.md) at the **Human Review Gate**. Apply [AI Review](agents/AI_REVIEW.md) and the applicable [completion criteria](DEFINITION_OF_DONE.md). Stop for owner review. Restricted Git operations require explicit authorization under [Branch Workflow](../BRANCH.md#operation-authorization).
 
 ### Stage 6 — Human Review
 
@@ -112,30 +68,13 @@ After the Human Review Gate, apply the separate staging and commit authorization
 
 ### Stage 8 — Merge
 
-After separate explicit merge authorization:
-
-1. Verify the approved task commit.
-2. Confirm the merge target and reviewed baseline.
-3. Preserve unrelated work and uncommitted files.
-4. Perform appropriate integration checks.
-5. Follow `BRANCH.md` merge rules.
-6. Verify the result.
-7. Report the merge outcome.
-
-Never delete branches or worktrees without separate authorization.
+After explicit merge authorization, follow [Branch Workflow](../BRANCH.md#pull-requests-and-merges). Verify the reviewed commit, target and baseline, preserve unrelated work and uncommitted files, perform applicable integration checks and report the verified outcome.
 
 ### Stage 9 — Task Closure
 
 Include task-closure documentation updates in the reviewed changes where possible. Otherwise, they require a separately authorized and reviewed documentation change. Do not automatically edit documentation after merging.
 
-After successful integration and verified acceptance:
-
-1. Verify that the development task status follows the repository's documentation rules.
-2. Verify that test evidence and known limitations are recorded.
-3. Verify that related traceability records are updated when applicable.
-4. Identify the next eligible backlog task.
-
-Do not automatically begin the next task.
+After successful integration and verified acceptance, apply the [Definition of Done](DEFINITION_OF_DONE.md) and verify task status, recorded evidence, known limitations and applicable traceability. Identify the next eligible task only when requested. Starting it requires separate authorization.
 
 ## 3. Default Automation Boundaries
 

@@ -26,6 +26,34 @@ The presentation preference leaves ownership, monetary input, reporting currency
 
 Verify both language paths with synthetic data, including first visit, selection and persistence, sign-in, account forms, errors and equivalent results for identical financial input. Django's built-in translation support is the proposed implementation approach. This decision supersedes the Turkish-only interface rule recorded with TASK-004A1 for the approved target and preserves that task's historical acceptance.
 
+## Governance approval evidence
+
+**Phase 3 agent harness, 2026-11-28.** In the dated “Phase 3 — Advanced AI Agent Harness Engineering” owner authorization and review, the owner authorized implementation and later accepted the reviewed eight-file diff. The scope was `AGENTS.md`, `docs/README.md`, and the `AGENT_WORKFLOW.md`, `AI_REVIEW.md`, `CONTEXT_MANAGEMENT.md`, `DELEGATION.md`, `TOOL_POLICY.md`, and `VERIFICATION.md` guides under `docs/agents/`. The owner requested integration and push and separately authorized staging and committing. The original private owner messages support the historical authorization and were checked locally. They were unavailable in the independent review evidence. Git revision `34487113a8c1ef52a538152d1cd17999e309a025` corroborates the file scope and integration.
+
+**Phase 5 Batch 2 implementation authorization, recorded 2026-12-02.** The original owner authorization covered documentation remediation and verification against the accepted Batch 1 baseline `17d48596ab947b999bd5debb800ca897c591847a`. Staging, committing, pushing, merging, and external actions require separate authorization.
+
+**Current owner scope confirmation, 2026-12-02.** The owner explicitly confirmed the documentation allowlist and remediation categories below and authorized the approval-traceability correction in `docs/DECISION_LOG.md`. This is the dated confirmation of the current scope. Historical authorization evidence is recorded separately.
+
+- **GOV-AUD-005** — Protected policy ownership and approval traceability.
+- **GOV-AUD-006** — Historical status and current-evidence references. Protected historical-status edits, including the Charter and SRS, are authorized only as non-normative annotations preserving approved content.
+- **GOV-AUD-007** — Historical bootstrap warning. Retain the script.
+- **GOV-AUD-008** — Tool, skill, plugin, MCP, and data-transfer authorization.
+- **GOV-AUD-009** — Independent technical review requirements.
+- **GOV-AUD-012** — BR-011 and NFR-012 wording alignment solely to clarify existing approved financial rules. Preserve financial semantics and the pending OQ-002 decisions.
+- **GOV-AUD-013** — Workflow consolidation and context-efficient preparation.
+- **B2-REV-001** — Mandatory independent technical review for material governance changes.
+
+The owner authorizes the following files within those limits. Product requirements, financial calculation rules, architecture contracts, and release criteria remain in force.
+
+| Area | Authorized files |
+|---|---|
+| Repository root | `AGENTS.md`, `BRANCH.md`, `CONTRIBUTING.md` |
+| Governance and workflow | `docs/README.md`, `docs/GOVERNANCE.md`, `docs/DECISION_LOG.md`, `docs/DEVELOPMENT_WORKFLOW.md`, `docs/TASK_PREPARATION.md`, `docs/DEFINITION_OF_DONE.md`, `docs/CODING_STANDARDS.md` |
+| Protected historical records | `docs/CHARTER.md`, `docs/requirements/SRS.md`, `docs/requirements/USER_STORIES.md`, `docs/design/ARCHITECTURE.md`, `docs/design/DATA_MODEL.md`, `docs/testing/M-009_CLOSURE.md` |
+| Agent guides | `docs/agents/AGENT_WORKFLOW.md`, `docs/agents/TOOL_POLICY.md`, `docs/agents/CONTEXT_MANAGEMENT.md`, `docs/agents/DELEGATION.md`, `docs/agents/AI_REVIEW.md`, `docs/agents/VERIFICATION.md` |
+
+**Independent review and final acceptance.** The owner confirmed that independent technical review of diff SHA-256 `b2aeae8cb7980a866386e11ffb015ee1a3dad144679262350648f0ac51bcc1cb` passed B2-REV-001 and identified the remaining GOV-AUD-005 approval-traceability issue. That issue remains pending independent re-review of the correction. Final owner acceptance of Batch 2 remains pending at the Human Review Gate.
+
 ## Historical decisions retained with current disposition
 
 Each original decision below is preserved verbatim in the decision column. Original approval/proposal status and consequences are explicitly historical. Current disposition controls the revised direction; retaining a historical consequence does not make it current. Original complete log is also available at Git baseline `5052b5b`.

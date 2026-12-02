@@ -1,5 +1,7 @@
 # Finance Tracker — User Stories
 
+> **Historical snapshot, 2026-11-05 (`0fdf690`).** The Planned delivery statement reflects that baseline. Current prototype evidence remains scoped to the recorded M-009 subsets. See [Current Architecture](../design/CURRENT_ARCHITECTURE.md) and the [documentation index](../README.md) for current implementation and acceptance evidence.
+
 Status: Revised scope approved; delivery is Planned except historical TASK-001 evidence. Must is relative to the assigned release. M-009 covers only synthetic startup/login/account/card portions; no whole broad story is accepted from that subset.
 
 ## US-001 — Configure my reporting settings

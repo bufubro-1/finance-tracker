@@ -7,7 +7,7 @@ Apply this checklist to the authorized scope. The [Development Workflow](DEVELOP
 - Identify the executable task and applicable requirements, acceptance criteria and decision gates. For owner-requested work outside the backlog, cite the request and state that no task ID applies.
 - Deliver the agreed scope and inspect the full in-scope diff, including new files. Explain any deviations. Apply the relevant [Coding Standards](CODING_STANDARDS.md) and preserve existing behavior outside the agreed scope.
 - Map the applicable acceptance criteria to actual checks. Add or update focused regression tests where the behavior or risk warrants them. Use document checks for documentation-only work.
-- Record the branch and baseline, changed files, environment, synthetic fixture or manual scenario, commands, outcomes, affected test IDs and coverage limits. Record omitted checks and reasons. Keep automated, manual, documentation and owner evidence identifiable.
+- Use one [verification record](agents/VERIFICATION.md) for checks and results. Apply the review requirements and record the review disposition under [AI Review](agents/AI_REVIEW.md).
 - Check applicable privacy, ownership, financial integrity and recovery effects. Keep secrets and private records out of the diff and evidence.
 - Update affected documentation and traceability within the approved scope. State remaining limitations and identify outstanding decisions or required approvals.
 

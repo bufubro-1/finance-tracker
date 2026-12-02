@@ -2,6 +2,8 @@
 
 Status: **Completed — Owner Accepted**, limited to the local synthetic prototype.
 
+> **Historical closure-review snapshot, 2026-11-06.** The proposal, authorization and worktree references below describe the original review. The closure record is integrated at `743cbd3`. See [Current Architecture](../design/CURRENT_ARCHITECTURE.md) and the [documentation index](../README.md) for current implementation and acceptance evidence.
+
 ## Authority and accepted revision
 
 This proposal records the owner's current "M-009 — Formal Milestone Closure" request, following prior prototype manual acceptance and the earlier approved closure proposal. No backlog task ID applies to this documentation maintenance. Proposed documentation changes await human review; no commit or integration is authorized. Accepted prototype revision: `6c937a6ff71ab5285c32ee6281b5e9d8014c9313`, integrating TASK-004A1 source `31acf5194e4ce76c2dbc986daa1017efcd8908e3`. Predecessors TASK-022A and TASK-025A were accepted/integrated at `18c1066` and `d27f06b`; TASK-001 remains accepted at `5052b5b`.

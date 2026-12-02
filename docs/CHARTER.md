@@ -1,5 +1,7 @@
 # Finance Tracker — Project Charter
 
+> **Historical snapshot, 2026-11-05 (`0fdf690`).** The status paragraph and the TASK-001 and future-task wording under Success and governance describe that baseline. See [Current Architecture](design/CURRENT_ARCHITECTURE.md) and the [documentation index](README.md) for current implementation and acceptance evidence.
+
 Status: **Owner-approved Savings and Wealth MVP direction and 264-hour planning baseline; revised document pending human review.** Approval comes from the owner's scope/prototype approval and documentation-revision instruction recorded in [Decision Log](DECISION_LOG.md). It does not authorize application implementation or protected Git/deployment operations.
 
 ## Purpose and users
