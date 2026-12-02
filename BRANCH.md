@@ -1,6 +1,6 @@
 # Finance Tracker Git workflow
 
-Finance Tracker uses lightweight GitHub Flow with a reviewed `main` and short-lived task branches. Every implementation task MUST use an appropriate task branch. Permanent development or release branches require demonstrated need and owner agreement. Follow the [contribution guide](CONTRIBUTING.md) and [agent instructions](AGENTS.md) for review and authorization.
+Finance Tracker uses lightweight GitHub Flow with a reviewed `main` and short-lived task branches. Every implementation task MUST use an appropriate task branch. Permanent development or release branches require demonstrated need and owner agreement. This document is the authoritative procedure for Git authorization and operation sequencing. Follow the [contribution guide](CONTRIBUTING.md) and [agent instructions](AGENTS.md) for the applicable project rules.
 
 ## Naming and ownership
 
@@ -15,14 +15,33 @@ Finance Tracker uses lightweight GitHub Flow with a reviewed `main` and short-li
 
 Use an actual executable [backlog ID](docs/planning/BACKLOG.md), including its suffix, with a short lowercase hyphenated description. For documentation or maintenance outside the backlog, reference the owner request and use a suitable `docs/` or `chore/` branch. The owner approves each task and integration. Use the authorized task checkout and protect unrelated changes.
 
+## Operation authorization
+
+Each operation below requires explicit owner authorization for its scope. One approval may cover multiple operations when it names each operation and its scope.
+
+| Operation | Authorization scope |
+|---|---|
+| File modification | The task files and work to perform. |
+| Branch creation | The branch and its starting revision. |
+| Worktree creation | The isolated checkout and its task branch. |
+| Checkout switch | The branch or worktree to switch to. |
+| Staging | The reviewed paths and changes to add to the index. |
+| Commit | The exact reviewed staged diff. |
+| Push | The remote and refs to update. |
+| Pull request creation | The head and base of the PR. |
+| Merge | The reviewed revision and target. The owner approves integration and explicitly authorizes any agent execution. |
+| Branch or worktree cleanup | Each branch to delete or worktree to remove. |
+
 ## Worktree and review sequence
 
 1. Use [task preparation](docs/TASK_PREPARATION.md) to inspect the current branch, reviewed baseline, changes, worktrees, and configured remotes. Use `git remote -v` when needed. Record unverified remote freshness. Fetch only with authorization.
-2. After authorization, isolate work on the appropriate task branch from the reviewed local `main`. Use a separate worktree when unrelated changes occupy the current checkout. Report divergence before any action that would update the baseline. Agents MUST NOT discard, overwrite, or automatically stash unrelated work.
+2. With authorization for the applicable branch and worktree creation, isolate work on the appropriate task branch from the reviewed local `main`. Use a separate worktree when unrelated changes occupy the current checkout. Obtain file modification authorization before editing. Report divergence before any action that would update the baseline. Agents MUST NOT discard, overwrite, or automatically stash unrelated work.
 3. Follow the [development workflow](docs/DEVELOPMENT_WORKFLOW.md). Review the full intended diff, including new files, and validate acceptance criteria, scope, whitespace, and sensitive-data hygiene.
 4. Present the unstaged changes and evidence at the Human Review Gate. The owner reviews the diff and acceptance criteria before agent staging or committing. Record the reviewed scope, actual results, limitations, and owner acceptance. Re-review affected work if it changes.
-5. After the applicable authorization, stage only approved files and inspect the staged diff. Commit only with explicit authorization. A push or PR requires its own authorization.
-6. Merge only after the owner separately approves integrating the reviewed revision. An agent also needs explicit authorization to execute the merge. Branch deletion, worktree removal, and history rewriting require separate authorization.
+5. With explicit staging authorization, stage only the reviewed paths and changes covered by that approval. Inspect the staged diff for exact agreement with the reviewed changes, including scope, unrelated changes, and sensitive data.
+6. Commit only with explicit commit authorization and an exact reviewed staged diff. Commit-only authorization grants no staging or index-edit authority. If the index is empty, contains unrelated changes, or differs from the approved diff, stop and report the missing prerequisite. Agents MUST NOT use `git commit -a` or a path-based commit to bypass staging authorization.
+7. Push and create a PR only with authorization for each applicable operation.
+8. Merge only after the owner separately approves integrating the reviewed revision. An agent also needs explicit authorization to execute the merge. Branch deletion, worktree removal, and history rewriting require separate authorization.
 
 ## Commits
 
@@ -36,4 +55,4 @@ Before merging, verify the current reviewed revision, its applicable [Definition
 
 Prefer squash merges through GitHub. An explicitly approved local merge MAY use the owner-approved method. Check applicable remote rules and follow them. Before a remote merge, verify whether it would automatically delete the head branch and obtain separate cleanup authorization if it would. If the behavior cannot be verified, pause and surface the uncertainty before merging. Permission to commit, push, or approve a PR does not authorize an agent merge.
 
-Local rules apply in every checkout. Remote branch protections and settings apply on GitHub. Surface conflicts or enforcement gaps to the owner. Agents MUST obtain explicit authorization before changing repository settings, deleting branches or worktrees, or rewriting history.
+Local rules apply in every checkout. Remote branch protections and settings apply on GitHub. Surface conflicts or enforcement gaps to the owner. Agents MUST obtain explicit authorization before changing repository settings, deleting branches or worktrees, rewriting history, or performing other destructive Git operations.

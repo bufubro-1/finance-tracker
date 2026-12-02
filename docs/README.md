@@ -42,7 +42,8 @@ The accepted local runtime includes the historical TASK-001 Streamlit shell, the
 ## Acceptance and history
 
 - [M-009 closure](testing/M-009_CLOSURE.md) and [closure validation](testing/M-009_CLOSURE_REVIEW.md) record owner acceptance of the local synthetic scope at `6c937a6` and its limits.
-- [TASK-022A](testing/TASK-022A_REVIEW.md), [TASK-025A](testing/TASK-025A_REVIEW.md), and [TASK-004A1](testing/TASK-004A1_REVIEW.md) retain task-level evidence. The [TASK-022B review](testing/TASK-022B_REVIEW.md) records separate acceptance at `a338168`. The backlog still shows TASK-022B as Not Started. Raise the discrepancy if it affects task readiness and obtain separate authorization before reconciling the status.
+- [TASK-022A](testing/TASK-022A_REVIEW.md), [TASK-025A](testing/TASK-025A_REVIEW.md), and [TASK-004A1](testing/TASK-004A1_REVIEW.md) retain task-level evidence.
+- [TASK-022B](planning/BACKLOG.md#task-022b--complete-django-configuration-and-boundaries) was accepted at source revision `32b58c6` and integrated at `a338168`. See the [TASK-022B review](testing/TASK-022B_REVIEW.md) and integration record for historical verification.
 - The DEC-026 revision report, including its original document checks, remains available with `git show 743cbd3:docs/README.md`. One-off authorization and earlier status headings in the SRS, architecture, and review records belong to their original snapshots. Use later integration and closure records for current implementation status.
 - `5052b5b` records the original TASK-001 acceptance, including 58 pytest passes and a successful dependency check on Linux x86_64 with Python 3.14.8. That evidence covers the historical Streamlit shell on that revision.
 

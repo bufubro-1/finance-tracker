@@ -11,7 +11,7 @@ This document defines the standard lifecycle for implementing development tasks 
 
 Its purpose is to minimize repetitive instructions while maintaining requirement traceability, code quality, data integrity, and human oversight.
 
-This workflow must be followed alongside `AGENTS.md`, `BRANCH.md`, and `CONTRIBUTING.md`.
+Follow this lifecycle alongside [Agent instructions](../AGENTS.md) and the [Contribution Guide](../CONTRIBUTING.md). [Branch Workflow](../BRANCH.md#operation-authorization) governs Git authorization and operation sequencing.
 
 If these documents conflict, the existing governance rules and approved project decisions take precedence.
 
@@ -37,8 +37,8 @@ Do not implement tasks with unresolved blocking decisions.
 2. Identify the reviewed baseline.
 3. Check existing branches and worktrees.
 4. Preserve uncommitted changes.
-5. Create an isolated task branch following `BRANCH.md`.
-6. Use a separate Git worktree when the current working tree contains unrelated changes.
+5. Obtain authorization for the applicable branch and worktree creation under [Branch Workflow](../BRANCH.md#operation-authorization).
+6. Use the authorized task branch and a separate Git worktree when the current working tree contains unrelated changes.
 
 Do not stash, reset, discard, overwrite, or rewrite existing work.
 
@@ -90,7 +90,7 @@ Produce a concise report containing:
 
 **Stop at the Human Review Gate.**
 
-Do not commit, push, create a Pull Request, merge, or delete branches without explicit authorization.
+Follow [Branch Workflow](../BRANCH.md#operation-authorization) for explicit authorization of each restricted Git operation, including staging and commit.
 
 ### Stage 6 — Human Review
 
@@ -106,18 +106,9 @@ If changes are requested, return to the relevant implementation or verification 
 
 Do not treat silence or a passing test suite as human approval.
 
-### Stage 7 — Commit
+### Stage 7 — Staging and commit
 
-After explicit authorization:
-
-1. Review the current diff.
-2. Stage only the approved task files.
-3. Inspect the staged diff.
-4. Check for secrets and unrelated changes.
-5. Create one or more authorized Conventional Commits.
-6. Report commit hashes and remaining worktree changes.
-
-Commit authorization does not imply merge or push authorization.
+After the Human Review Gate, apply the separate staging and commit authorizations and staged-diff checks in [Branch Workflow](../BRANCH.md#worktree-and-review-sequence). Commit-only authorization grants no staging or index-edit authority. Report the operations performed, any resulting commit hashes, and remaining worktree changes.
 
 ### Stage 8 — Merge
 
@@ -158,14 +149,10 @@ The AI agent may independently:
 - Inspect diffs
 - Produce review reports
 
-Explicit authorization is required for:
+Apply the explicit owner authorization requirements in [Branch Workflow](../BRANCH.md#operation-authorization) for file modification and each restricted Git operation, including branch and worktree creation, staging, commit, push, pull request creation, merge, cleanup, and history rewriting.
 
-- Commits
-- Pushes
-- Pull Request creation
-- Merges
-- Branch deletion
-- Git history rewriting
+Explicit authorization is also required for:
+
 - Destructive database operations
 - Major architecture changes
 - Deployment
@@ -187,12 +174,16 @@ To request a review:
 
 `Review the current task against its acceptance criteria.`
 
-To request a commit:
+To authorize staging:
 
-`I approve the reviewed changes. Commit only the current task.`
+`I authorize staging only the reviewed changes in the specified task paths.`
+
+To authorize committing:
+
+`I authorize committing the exact reviewed diff already staged for this task.`
 
 To request a merge:
 
 `I authorize merging the accepted task into main after integration checks.`
 
-Each authorization is limited to the explicitly identified task and operation.
+An authorization may cover multiple operations if it explicitly identifies each operation and its scope.

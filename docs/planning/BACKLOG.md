@@ -1,6 +1,6 @@
 # Finance Tracker — Development Backlog
 
-Status: Owner-approved DEC-025 planning baseline. TASK-001, TASK-022A, TASK-025A and TASK-004A1 are Completed — Accepted and Integrated within their recorded scopes. M-009 is Completed — Accepted; see the [M-009 closure record](../testing/M-009_CLOSURE.md). Only the three M-009 leaves gain completion status in this closure. Outside M-009, status/evidence fields below retain their historical baseline wording; they are not a current assertion that accepted TASK-022B is unimplemented. TASK-022B is already accepted/integrated in current main at `a338168`; its separate status reconciliation and parent-rollup bookkeeping are outside this milestone-only change. Deferred/superseded work is not completed.
+Status: Owner-approved DEC-025 planning baseline. TASK-001, TASK-022A, TASK-025A, TASK-004A1 and TASK-022B are Completed — Accepted and Integrated within their recorded scopes. M-009 is Completed — Accepted within the scope of the [M-009 closure record](../testing/M-009_CLOSURE.md), which covers its three prototype leaves. TASK-022B was accepted and integrated separately at `a338168`. Deferred/superseded work is not completed.
 
 ## Baseline and prototype allocation
 
@@ -59,12 +59,13 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-022B — Complete Django configuration and boundaries
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated.
 - **WBS / estimate:** 1.4.2 / 8 h, focused tests and notes included.
 - **Dependencies:** TASK-004A1.
 - **Related requirements:** FR-001, NFR-002, NFR-006; applicable tests in RTM.
 - **Acceptance criteria:** Complete separate development/release settings, private secrets handling, redacted configuration errors and service boundaries; retain working prototype UI. No infrastructure deployment.
 - **Decision gates:** None.
+- **Accepted evidence:** The owner accepted source revision `32b58c6`, integrated into local `main` at `a338168`. See the [TASK-022B review](../testing/TASK-022B_REVIEW.md) and integration record for historical verification.
 
 ### TASK-023 — GitHub Actions CI
 
@@ -365,4 +366,4 @@ Telegram remains deferred under TASK-016/017/018; detailed ledgers, expense cate
 
 ## Closure boundary
 
-M-009 closes only its accepted synthetic prototype scope. Current main already includes separately accepted TASK-022B at `a338168`; this closure does not re-accept or newly complete it, change parent rollups, select/start another task or authorize Git/deployment operations. Later financial, identity, PostgreSQL, recovery and release decisions remain at their recorded gates.
+The M-009 closure recorded acceptance within the synthetic prototype scope. TASK-022B was accepted and integrated separately at `a338168`. The closure did not change parent rollups, select or start another task, or authorize Git or deployment operations. Later financial, identity, PostgreSQL, recovery and release decisions remain at their recorded gates.
