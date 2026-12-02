@@ -1,6 +1,6 @@
 # Finance Tracker — Work Breakdown Structure
 
-Status: Approved 264-hour remaining planning baseline; TASK-001 retains historical acceptance and this closure records the three M-009 leaves as accepted/integrated. Other status/evidence fields retain their baseline snapshots; separately accepted TASK-022B is already integrated in current main at `a338168`. This closure changes no other deliverable/parent status. WBS leaf budgets include focused tests and notes. Parent/rollup rows are non-additive; completed/deferred/later work is excluded from the MVP total.
+Status: Approved 264-hour remaining planning baseline. TASK-001 retains historical acceptance. The M-009 closure recorded acceptance and integration of its three prototype leaves. TASK-022B was accepted and integrated separately at `a338168`. Other status and evidence fields retain their baseline snapshots. WBS leaf budgets include focused tests and notes. Parent/rollup rows are non-additive; completed/deferred/later work is excluded from the MVP total.
 
 ## Package accounting
 
@@ -47,7 +47,7 @@ Total: **264 h**, including M-009's **8+4+4=16 h** from existing packages. The o
 - **Backlog / effort:** TASK-022B; 8 h.
 - **Deliverable / Definition of Done:** Complete separate development/release settings, private secrets handling, redacted configuration errors and service boundaries; retain working prototype UI. No infrastructure deployment.
 - **Dependencies:** TASK-004A1; decision gates None.
-- **Evidence:** Applicable requirement/test links in the backlog and RTM; no execution or acceptance claimed.
+- **Status / evidence:** Completed — Accepted and Integrated at `a338168` from accepted source `32b58c6`. See the [TASK-022B review](../testing/TASK-022B_REVIEW.md) and integration record for historical verification.
 
 ### 1.5 — GitHub Actions CI
 
