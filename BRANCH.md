@@ -57,6 +57,14 @@ Prefer squash merges through GitHub. An explicitly approved local merge MAY use 
 
 Local rules apply in every checkout. Remote branch protections and settings apply on GitHub. Surface conflicts or enforcement gaps to the owner. Agents MUST obtain explicit authorization before changing repository settings, deleting branches or worktrees, rewriting history, or performing other destructive Git operations.
 
+## GitHub main history protection
+
+GitHub ruleset `main-history-protection` (ID `28574772`) actively targets only `refs/heads/main`. It blocks non-fast-forward updates (`non_fast_forward`) and deletion (`deletion`). Its bypass list is empty.
+
+The ruleset permits ordinary fast-forward pushes, including an authorized two-parent local integration when the current remote `main` is an ancestor of the commit being pushed. Pull requests remain optional under the existing workflow. The ruleset enforces history constraints. The [operation authorization](#operation-authorization) process establishes owner approval for each individual push, and administrators with the required GitHub permissions can modify the ruleset.
+
+Live configuration verification passed on 2026-12-02. The next authorized integration push will provide the first post-enablement integration evidence. An artificial test commit is unnecessary. See [GOV-AUD-001](docs/testing/AUDIT.md#gov-aud-001--main-history-protection) and [DEC-028](docs/DECISION_LOG.md#dec-028-shared-github-identity).
+
 ## Historical administration
 
 [The original GitHub bootstrap script](scripts/setup-github.sh) is a historical administrative artifact outside routine development and agent onboarding. It can initialize Git, stage and commit files on an unborn branch, configure the remote, change repository and security settings, push `main`, and set the default branch. Obtain individual authorization for current administrative operations.

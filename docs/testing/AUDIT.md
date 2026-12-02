@@ -40,3 +40,19 @@ Use Open, In progress, Ready for verification, Resolved or Dismissed. A resoluti
 - **Related records** — RISK-006 and TC-038 concern exclusion of sensitive material from Git and review evidence.
 - **Verification criteria** — The public instructions describe a verified private route and omit confidential contact or infrastructure details. Verify access without submitting sensitive material.
 - **Resolution evidence** — Pending channel approval and verification.
+
+### 2026-12-02 follow-up for GOV-AUD-002
+
+- **Reviewed and implemented configuration** — The owner accepted the independently reviewed Operation B, successfully implemented on 2026-12-02. Reviewed configuration SHA-256 `3023de027db577332dcce9d3affe82bf3229ac0a6e5cd9944b9b568d748fafea`. The owner's implementation evidence records HTTP 204 for the enablement request.
+- **Read-only verification** — The repository's `private-vulnerability-reporting` API readback returned `enabled: true`. The repository Security Advisories page returned HTTP 200 and showed the **Report a vulnerability** route. Signed-out access to that route returned HTTP 302 to GitHub sign-in. An authenticated, body-free maintainer triage `HEAD` request to the repository's `security-advisories` API returned HTTP 200.
+- **Coverage and remaining checks** — Verification comprised read-only requests and omitted advisory contents and report submission. Delivery and notifications remain untested. Signed-in external reporter form access and maintainer web intake remain pending genuine verification evidence. The [security policy](../../SECURITY.md#report-a-vulnerability) keeps public reporting instructions pending until both access checks pass.
+- **Status** — Open. Remediation is partial. Closure requires the remaining access checks, independent review, and owner acceptance of the reporting documentation.
+
+## GOV-AUD-001 — Main history protection
+
+- **Evidence state and scope** — Confirmed. GitHub branch history protection for `bufubro-1/finance-tracker`. Follow-up recorded 2026-12-02.
+- **Reviewed and implemented configuration** — The owner accepted the independently reviewed Operation A, successfully implemented on 2026-12-02. Reviewed configuration SHA-256 `4bdf5125fccd06adfd8848f33f426d4ef30209f858e7e65e93128ec0bb7fb7be`.
+- **Read-only verification** — `GET /repos/bufubro-1/finance-tracker/rulesets/28574772` returned `main-history-protection`, `enforcement: active`, and `target: branch`. The sole included ref was `refs/heads/main`, the exclusion list was empty, and `bypass_actors` was `[]`. `GET /repos/bufubro-1/finance-tracker/rules/branches/main` returned effective `non_fast_forward` and `deletion` rules from repository ruleset `28574772`.
+- **Accepted limitation** — Under [DEC-028](../DECISION_LOG.md#dec-028-shared-github-identity), GitHub cannot distinguish actions by the owner and by agents using the same authenticated account. Separate identities and owner-only update restrictions are outside the finding's acceptance requirements. Owner approval for each push still follows the [Git operation authorization](../../BRANCH.md#operation-authorization) process.
+- **Remaining checks** — Verify an actual post-enablement push during the next normal authorized integration. [TASK-023](../planning/BACKLOG.md#task-023--github-actions-ci) and applicable CI verification under [FR-046](../requirements/SRS.md#fr-046--ci-verification) and [TC-070](TEST_PLAN.md#tc-070--ci-controls) remain pending. The [M-007 release gate](../planning/PROJECT_SCHEDULE.md#milestone-acceptance-and-admission-gates) remains in force.
+- **Status** — Open. Live configuration verification passed. Remediation is partial pending integration and CI evidence, independent review, and owner acceptance of this follow-up.

@@ -26,6 +26,18 @@ The presentation preference leaves ownership, monetary input, reporting currency
 
 Verify both language paths with synthetic data, including first visit, selection and persistence, sign-in, account forms, errors and equivalent results for identical financial input. Django's built-in translation support is the proposed implementation approach. This decision supersedes the Turkish-only interface rule recorded with TASK-004A1 for the approved target and preserves that task's historical acceptance.
 
+## DEC-028 Shared GitHub identity
+
+- **Status** — Accepted governance decision. Independent technical review and final owner acceptance of the documentation follow-up are pending.
+- **Approval and scope** — In the 2026-12-02 “Phase 5 — Batch 3 Verified Documentation Follow-Up” authorization, the owner accepted the verified implementation of both independently reviewed GitHub administrative operations and explicitly approved continued use of the existing GitHub account and credential mechanism by the owner and authorized coding agents. The follow-up covers the four authorized documentation files at baseline `2a175799ef272d9755496bea471e3bd0e5b68e99`.
+- **Related records** — [Git operation authorization](../BRANCH.md#operation-authorization), [GitHub main history protection](../BRANCH.md#github-main-history-protection), [GOV-AUD-001](testing/AUDIT.md#gov-aud-001--main-history-protection), and [GOV-AUD-002](testing/AUDIT.md#2026-12-02-follow-up-for-gov-aud-002).
+
+The owner chose to retain the shared GitHub identity. Separate agent identities, credential isolation infrastructure, and human-only pushes are outside the current governance requirements. `main-update-authorization` is outside this remediation scope.
+
+The owner accepts that GitHub cannot distinguish human-operated and agent-operated actions performed through the same authenticated account. The ruleset protects the history of `main` against non-fast-forward updates and deletion. Authority to act remains limited to the scope of the owner's approval. Existing operation-specific authorization, review requirements, and host restrictions remain mandatory.
+
+Review the exact documentation diff independently before final owner acceptance. Verify the next authorized integration push and retain the applicable CI and release gates.
+
 ## Governance approval evidence
 
 **Phase 3 agent harness, 2026-11-28.** In the dated “Phase 3 — Advanced AI Agent Harness Engineering” owner authorization and review, the owner authorized implementation and later accepted the reviewed eight-file diff. The scope was `AGENTS.md`, `docs/README.md`, and the `AGENT_WORKFLOW.md`, `AI_REVIEW.md`, `CONTEXT_MANAGEMENT.md`, `DELEGATION.md`, `TOOL_POLICY.md`, and `VERIFICATION.md` guides under `docs/agents/`. The owner requested integration and push and separately authorized staging and committing. The original private owner messages support the historical authorization and were checked locally. They were unavailable in the independent review evidence. Git revision `34487113a8c1ef52a538152d1cd17999e309a025` corroborates the file scope and integration.

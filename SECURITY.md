@@ -2,7 +2,7 @@
 
 ## Report a vulnerability
 
-A private reporting channel for external reporters is pending owner approval. If you already have a private channel to the maintainer, use it. Once GitHub private vulnerability reporting is enabled, open **Security and quality → Advisories → Report a vulnerability** in this repository to submit a private report.
+Public instructions for private vulnerability reporting are pending verification of reporter and maintainer access. If you already have a private channel to the maintainer, use it.
 
 Reports SHOULD include the affected commit, environment, observed impact, and the smallest synthetic example needed to reproduce the issue. Redact credentials, personal data, and identifying infrastructure details. Reporters MUST NOT post vulnerabilities, sensitive records, or unsanitized reproduction details in public issues, PRs, or discussions.
 
