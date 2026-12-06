@@ -63,7 +63,7 @@ GitHub ruleset `main-history-protection` (ID `28574772`) actively targets only `
 
 The ruleset permits ordinary fast-forward pushes, including an authorized two-parent local integration when the current remote `main` is an ancestor of the commit being pushed. Pull requests remain optional under the existing workflow. The ruleset enforces history constraints. The [operation authorization](#operation-authorization) process establishes owner approval for each individual push, and administrators with the required GitHub permissions can modify the ruleset.
 
-Live configuration verification passed on 2026-12-02. The next authorized integration push will provide the first post-enablement integration evidence. An artificial test commit is unnecessary. See [GOV-AUD-001](docs/testing/AUDIT.md#gov-aud-001--main-history-protection) and [DEC-028](docs/DECISION_LOG.md#dec-028-shared-github-identity).
+Live configuration verification passed on 2026-12-02. On 2026-12-06 the authorized integration push of the two-parent merge `f288b56` fast-forwarded `main` from `606096a`. It is the first recorded post-enablement integration evidence. An artificial test commit is unnecessary. See [GOV-AUD-001](docs/testing/AUDIT.md#gov-aud-001--main-history-protection) and [DEC-028](docs/DECISION_LOG.md#dec-028-shared-github-identity).
 
 ## Historical administration
 
