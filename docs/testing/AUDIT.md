@@ -29,6 +29,15 @@ Label the evidence as Confirmed or Hypothesis. A confirmed finding cites an obse
 
 Use Open, In progress, Ready for verification, Resolved or Dismissed. A resolution needs evidence against the stated criteria and review of the relevant revision. A dismissal records the evidence that removed the concern. Link accepted follow-up work to the [Backlog](../planning/BACKLOG.md) where it already exists, update [traceability](../requirements/RTM.md) when the mapping changes, and use the [Risk Register](../planning/RISK_REGISTER.md) for continuing exposure. Use the [Test Plan](TEST_PLAN.md) when a finding depends on a product acceptance gate.
 
+## Governance finding index
+
+| Identifier | Record | Status |
+|---|---|---|
+| GOV-AUD-001 | [Main history protection](#gov-aud-001--main-history-protection) | Open |
+| GOV-AUD-002 | [External private reporting](#external-private-reporting) and its [2026-12-02 follow-up](#2026-12-02-follow-up-for-gov-aud-002) | Open |
+| GOV-AUD-003, GOV-AUD-004, GOV-AUD-010, GOV-AUD-011 | No record in the repository | Pending owner information |
+| GOV-AUD-005 to GOV-AUD-009, GOV-AUD-012, GOV-AUD-013, B2-REV-001 | Scope in [Decision Log governance approval evidence](../DECISION_LOG.md#governance-approval-evidence); Batch 2 integrated at `2a17579` | Owner acceptance confirmed 2026-12-06; GOV-AUD-005 independent re-review pending |
+
 ## External private reporting
 
 - **Identifier** — `AUDIT.md#external-private-reporting`
@@ -55,4 +64,4 @@ Use Open, In progress, Ready for verification, Resolved or Dismissed. A resoluti
 - **Read-only verification** — `GET /repos/bufubro-1/finance-tracker/rulesets/28574772` returned `main-history-protection`, `enforcement: active`, and `target: branch`. The sole included ref was `refs/heads/main`, the exclusion list was empty, and `bypass_actors` was `[]`. `GET /repos/bufubro-1/finance-tracker/rules/branches/main` returned effective `non_fast_forward` and `deletion` rules from repository ruleset `28574772`.
 - **Accepted limitation** — Under [DEC-028](../DECISION_LOG.md#dec-028-shared-github-identity), GitHub cannot distinguish actions by the owner and by agents using the same authenticated account. Separate identities and owner-only update restrictions are outside the finding's acceptance requirements. Owner approval for each push still follows the [Git operation authorization](../../BRANCH.md#operation-authorization) process.
 - **Remaining checks** — Verify an actual post-enablement push during the next normal authorized integration. [TASK-023](../planning/BACKLOG.md#task-023--github-actions-ci) and applicable CI verification under [FR-046](../requirements/SRS.md#fr-046--ci-verification) and [TC-070](TEST_PLAN.md#tc-070--ci-controls) remain pending. The [M-007 release gate](../planning/PROJECT_SCHEDULE.md#milestone-acceptance-and-admission-gates) remains in force.
-- **Status** — Open. Live configuration verification passed. Remediation is partial pending integration and CI evidence, independent review, and owner acceptance of this follow-up.
+- **Status** — Open. Live configuration verification passed. On 2026-12-06 the owner confirmed acceptance of this follow-up as integrated at `606096a`. Remediation is partial pending integration and CI evidence and independent review.

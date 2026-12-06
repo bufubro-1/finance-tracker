@@ -83,7 +83,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 - **Dependencies:** TASK-022B.
 - **Related requirements:** FR-047, NFR-007, NFR-009; applicable tests in RTM.
 - **Acceptance criteria:** Check intended Pi 5 8 GB/CasaOS/Docker Compose/Cloudflare environment, ARM64 Python/dependency/image compatibility and storage assumptions using synthetic data. Record unsupported combinations; no silently selected OS/image versions or deployment.
-- **Decision gates:** OQ-004, OQ-008.
+- **Decision gates:** OQ-004, OQ-008 as acceptance gates. This task produces their evidence; they need not close before it starts.
 
 ### TASK-025B — Invite-only release authentication
 
@@ -298,9 +298,13 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 - **Status:** Approved product direction, not started. Priority, estimate and milestone await owner scheduling under [DEC-027](../DECISION_LOG.md). This task adds no hours to the DEC-025 baseline.
 - **Dependencies:** Accepted Django shell, sign-in and accounts (TASK-022A, TASK-025A and TASK-004A1).
-- **Related requirement:** NFR-004. Prepare detailed requirement and test traceability when this task is selected.
+- **Related requirement:** NFR-004 language criterion; TC-074 in the [test plan](../testing/TEST_PLAN.md#tc-074--bilingual-django-interface) and [RTM](../requirements/RTM.md#non-functional-coverage).
 - **Acceptance criteria:** First visit renders in Turkish. Users can choose English or return to Turkish before and after sign-in. The browser remembers the choice. In-scope pages, forms, validation and error messages follow the selected language, and the HTML language matches. Identical financial inputs produce equivalent persisted values and results in both languages.
 - **Scope:** Current Django sign-in, navigation, account pages and forms, and error pages. Implementation requires separate owner authorization.
+
+## Documentation and governance work outside the baseline
+
+Owner-requested documentation and governance batches, such as "Phase 3" and "Phase 5 Batch N", are owner request labels, not backlog tasks or WBS packages. They carry zero hours in the DEC-025 baseline and consume the same weekly capacity. Their scope, authorization and acceptance are recorded in the [Decision Log](../DECISION_LOG.md#governance-approval-evidence) and their integration commits. A batch that changes product scope, hours or milestones requires a separate planning decision.
 
 ## Non-additive completion rollups
 

@@ -72,7 +72,7 @@ These are the exact original relationships at `5052b5b`, retained as history. Th
 | NFR-001 | CMP-002, CMP-011 | TC-053, TC-065 | TASK-022A, TASK-026, TASK-020 |
 | NFR-002 | CMP-002, CMP-006, CMP-010 | TC-038 | TASK-022B, TASK-003, TASK-020 |
 | NFR-003 | CMP-007, CMP-014 | TC-036, TC-049, TC-064 | TASK-033, TASK-014, TASK-015 |
-| NFR-004 | CMP-001 | TC-039, TC-053 | TASK-022A, TASK-004A1, TASK-019 |
+| NFR-004 | CMP-001 | TC-039, TC-053, TC-074 | TASK-022A, TASK-004A1, TASK-034, TASK-019 |
 | NFR-005 | CMP-006, CMP-012 | TC-040, TC-067 | TASK-003, TASK-004A2, TASK-028 |
 | NFR-006 | CMP-002, CMP-004, CMP-005, CMP-007 | TC-041 | TASK-002, TASK-022B, TASK-014 |
 | NFR-007 | CMP-002, CMP-004, CMP-006 | TC-042 | TASK-024, TASK-019 |
@@ -125,4 +125,4 @@ W1-01–W1-04 at M-001A map to TC-068, with TC-034/040/043/046/059/067/072 as ap
 | BR-023 | Current; replay mechanism OQ-007 | TC-040, TC-067, TC-069 |
 | BR-024 | Current | TC-054, TC-055, TC-056, TC-057, TC-058, TC-065 |
 
-Full current requirements all have story/use-case/component/test/executable-task coverage. Cross-cutting NFRs need not create duplicate stories. Future candidates are not hidden requirements. Tests referencing both SMTP and later Gemini record release-specific scenario subsets. The baseline reference is historical evidence, not permission to restore old product obligations.
+Full current requirements all have story/use-case/component/test/executable-task coverage. Cross-cutting NFRs need not create duplicate stories. TASK-034 and TC-074 trace the DEC-027 language criterion of NFR-004 and remain unscheduled. Historical TC-037 is superseded and retained only in the test plan. Scoped subset evidence for planned cases is recorded in their test-plan status. Future candidates are not hidden requirements. Tests referencing both SMTP and later Gemini record release-specific scenario subsets. The baseline reference is historical evidence, not permission to restore old product obligations.

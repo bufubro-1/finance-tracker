@@ -1,6 +1,6 @@
 # Finance Tracker — Software Requirements Specification
 
-> **Historical snapshot, 2026-11-05 (`0fdf690`).** The status paragraph reflects the approval and implementation evidence available at that revision. See [Current Architecture](../design/CURRENT_ARCHITECTURE.md) and the [documentation index](../README.md) for current implementation and acceptance evidence.
+> **Historical snapshot, 2026-11-05 (`0fdf690`).** The status paragraph reflects the approval and implementation evidence available at that revision. The owner accepted this revision at its integration commit `0fdf690`, so the "pending human review" wording describes the pre-acceptance draft. See [Current Architecture](../design/CURRENT_ARCHITECTURE.md) and the [documentation index](../README.md) for current implementation and acceptance evidence.
 
 Status: Owner-approved Savings and Wealth MVP scope and milestone strategy (DEC-020 through DEC-026); revised requirements pending human review. Implementation status is separate: only historical TASK-001 is accepted. New Django, schema, infrastructure and planned cases are not implemented by this revision.
 
@@ -497,8 +497,8 @@ These identifiers are not recycled. Their original behavior remains at baseline 
 ### NFR-004 — Simple usable interface
 
 - **Priority:** Must for MVP (provider-specific Gemini checks later).
-- **Acceptance criteria:** Server-rendered Django templates provide clear navigation, readable account cards, understandable labels/units, an intuitive creation form, preserved valid input and accessible error/empty/success states. Prototype owner can sign in, create an account and find its balance using page guidance alone.
-- **Verification:** TC-039, TC-053; TASK-022A, TASK-004A1, TASK-019.
+- **Acceptance criteria:** Server-rendered Django templates provide clear navigation, readable account cards, understandable labels/units, an intuitive creation form, preserved valid input and accessible error/empty/success states. Prototype owner can sign in, create an account and find its balance using page guidance alone. Under DEC-027, the in-scope Django interface renders Turkish on first visit and offers a remembered English choice before and after sign-in. Pages, forms, validation and errors follow the selected language, the HTML language matches, and identical financial input yields equivalent results. Release assignment of this language criterion follows TASK-034 scheduling, and it does not gate M-007 until TASK-034 is scheduled.
+- **Verification:** TC-039, TC-053, TC-074; TASK-022A, TASK-004A1, TASK-034, TASK-019.
 
 ### NFR-005 — Durability and atomicity
 

@@ -23,6 +23,20 @@ All Django paths are under [the Django package](../../src/finance_tracker/django
 3. The service enforces the owner boundary and transaction scope. SQLite stores the account, exact opening observation in integer minor units, and the submission guard. A matching replay returns the existing account. The opening produces no movement.
 4. Owner-scoped reads feed account cards and the dashboard subtotal. Staff and superuser identities are denied access to financial pages.
 
+### Prototype schema differences from the data model
+
+The [models](../../src/finance_tracker/django_app/models.py) are a disposable synthetic subset of the [data model](DATA_MODEL.md). The [TASK-004A1 review](../testing/TASK-004A1_REVIEW.md) records the accepted prototype conventions. The differences below are not target contracts.
+
+| Data model entity | Prototype implementation | Difference |
+|---|---|---|
+| USER_SETTINGS | `UserSettings` | Fixed USD/scale 2 by database check. No timezone, freshness settings or financial revision. |
+| ACCOUNT | `Account` | Savings kind only. No archive time or version. Stores `creation_key` and `creation_fingerprint` as the minimal creation replay guard. |
+| UPDATE_BATCH | None | The Account creation guard stands in for a submission batch. |
+| BALANCE_OBSERVATION | `BalanceObservation` | Owner comes from the mandatory Account rather than a direct owner FK. No batch FK, supersedes FK, reason or version. One opening observation per account. |
+| Other entities | None | Not implemented. |
+
+TASK-003 defines the PostgreSQL schema and its migration from this subset, including the fate of the creation guard fields and the one-opening constraint. Prototype records are disposable and are not a production migration source.
+
 ## Streamlit configuration shell
 
 The [Python package](../../src/finance_tracker/) retains TASK-001's `__main__.py`, `app.py`, and `config.py`. Its entry point runs Streamlit on loopback. The app validates environment inputs, exposes redacted configuration status, and leaves the data path unopened. No provider calls run from either local runtime.
