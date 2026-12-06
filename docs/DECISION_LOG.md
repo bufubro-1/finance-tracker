@@ -1,5 +1,7 @@
 # Finance Tracker — Decision Log
 
+> **Historical snapshot, 2026-11-05 (`0fdf690`).** The following note describes that baseline. The owner accepted the revision at its integration commit `0fdf690`, and OQ-001 is closed. Later sections record subsequent decisions. See [Current Architecture](design/CURRENT_ARCHITECTURE.md) and the [documentation index](README.md) for current implementation and acceptance evidence.
+
 Historical baseline note (2026-11-05): The owner approved the Savings and Wealth MVP, Early Working Prototype strategy and 264-hour remaining development planning baseline, then authorized this documentation revision. Revised document acceptance remains at the Human Review Gate. Only historical TASK-001 is implemented/accepted; no new application, infrastructure or deployment is authorized by this record.
 
 ## Current approved revision decisions
@@ -18,7 +20,7 @@ Historical baseline note (2026-11-05): The owner approved the Savings and Wealth
 
 - **Status** — Accepted product direction. Implementation pending.
 - **Approval and scope** — On 2026-11-28 the owner approved the bilingual Django proposal and its recording in the Decision Log and backlog. The approved scope covers the current Django sign-in, navigation, account workflows, forms and error pages. The implementation task requires separate authorization.
-- **Related records** — [TASK-034](planning/BACKLOG.md), NFR-004 and the [TASK-004A1 review](testing/TASK-004A1_REVIEW.md).
+- **Related records** — [TASK-034](planning/BACKLOG.md), [NFR-004](requirements/SRS.md#nfr-004--simple-usable-interface), [TC-074](testing/TEST_PLAN.md#tc-074--bilingual-django-interface) and the [TASK-004A1 review](testing/TASK-004A1_REVIEW.md). Traceability was added on 2026-12-06. Hours and milestone remain unscheduled.
 
 Turkish is the default on first visit. English is selectable before and after sign-in, and the browser remembers an explicit choice. The selected language applies to the in-scope interface, validation feedback and the HTML language attribute. This adds English as an option while preserving the existing Turkish experience and the Finance Tracker name.
 
@@ -28,7 +30,7 @@ Verify both language paths with synthetic data, including first visit, selection
 
 ## DEC-028 Shared GitHub identity
 
-- **Status** — Accepted governance decision. Independent technical review and final owner acceptance of the documentation follow-up are pending.
+- **Status** — Accepted governance decision. On 2026-12-06 the owner confirmed final acceptance of the documentation follow-up integrated at `606096a`. The repository holds no record of the independent technical review of that diff. That review remains pending until its evidence is recorded.
 - **Approval and scope** — In the 2026-12-02 “Phase 5 — Batch 3 Verified Documentation Follow-Up” authorization, the owner accepted the verified implementation of both independently reviewed GitHub administrative operations and explicitly approved continued use of the existing GitHub account and credential mechanism by the owner and authorized coding agents. The follow-up covers the four authorized documentation files at baseline `2a175799ef272d9755496bea471e3bd0e5b68e99`.
 - **Related records** — [Git operation authorization](../BRANCH.md#operation-authorization), [GitHub main history protection](../BRANCH.md#github-main-history-protection), [GOV-AUD-001](testing/AUDIT.md#gov-aud-001--main-history-protection), and [GOV-AUD-002](testing/AUDIT.md#2026-12-02-follow-up-for-gov-aud-002).
 
@@ -37,6 +39,13 @@ The owner chose to retain the shared GitHub identity. Separate agent identities,
 The owner accepts that GitHub cannot distinguish human-operated and agent-operated actions performed through the same authenticated account. The ruleset protects the history of `main` against non-fast-forward updates and deletion. Authority to act remains limited to the scope of the owner's approval. Existing operation-specific authorization, review requirements, and host restrictions remain mandatory.
 
 Review the exact documentation diff independently before final owner acceptance. Verify the next authorized integration push and retain the applicable CI and release gates.
+
+## DEC-029 Optional Graphify index
+
+- **Status** — Accepted tool-policy decision, 2026-12-06. Independent technical review is pending under the [AI review requirements](agents/AI_REVIEW.md#review-disposition).
+- **Approval and scope** — The owner chose to keep Graphify as an optional local index rather than a mandatory project dependency. Covers the Graphify section of [Agent instructions](../AGENTS.md#graphify) and the existing Graphify row of the [Tool Policy](agents/TOOL_POLICY.md#optional-workflows).
+
+Agents may use an existing, sufficiently current graph to locate code and documents. They confirm material conclusions against tracked sources and fall back to local search when the graph is missing, stale or incomplete. Generated `graphify-out/` content stays outside task diffs unless the owner authorizes it. Making Graphify mandatory or committing its output requires a new owner decision.
 
 ## Governance approval evidence
 
@@ -64,7 +73,9 @@ The owner authorizes the following files within those limits. Product requiremen
 | Protected historical records | `docs/CHARTER.md`, `docs/requirements/SRS.md`, `docs/requirements/USER_STORIES.md`, `docs/design/ARCHITECTURE.md`, `docs/design/DATA_MODEL.md`, `docs/testing/M-009_CLOSURE.md` |
 | Agent guides | `docs/agents/AGENT_WORKFLOW.md`, `docs/agents/TOOL_POLICY.md`, `docs/agents/CONTEXT_MANAGEMENT.md`, `docs/agents/DELEGATION.md`, `docs/agents/AI_REVIEW.md`, `docs/agents/VERIFICATION.md` |
 
-**Independent review and final acceptance.** The owner confirmed that independent technical review of diff SHA-256 `b2aeae8cb7980a866386e11ffb015ee1a3dad144679262350648f0ac51bcc1cb` passed B2-REV-001 and identified the remaining GOV-AUD-005 approval-traceability issue. That issue remains pending independent re-review of the correction. Final owner acceptance of Batch 2 remains pending at the Human Review Gate.
+**Independent review and final acceptance.** The owner confirmed that independent technical review of diff SHA-256 `b2aeae8cb7980a866386e11ffb015ee1a3dad144679262350648f0ac51bcc1cb` passed B2-REV-001 and identified the remaining GOV-AUD-005 approval-traceability issue. That issue remains pending independent re-review of the correction. On 2026-12-06 the owner confirmed final acceptance of Batch 2 as integrated at `2a17579`. The repository holds no record of the independent re-review, which remains pending until its evidence is recorded.
+
+**Documentation reconciliation, 2026-12-06.** After a read-only documentation audit, the owner accepted the recommended options and authorized file modification on the `docs/documentation-reconciliation` branch from `606096a`. The decisions were: confirm Batch 2 and Batch 3 acceptance; keep Graphify optional under DEC-029; add TASK-034 traceability without hours; close OQ-001; treat the TASK-024 gates as acceptance gates; and record governance work outside the hour baseline. Staging, committing, pushing and merging require separate authorization.
 
 ## Historical decisions retained with current disposition
 
@@ -112,7 +123,7 @@ Scope: package/configuration, minimal loopback Streamlit shell, adapters disable
 
 | ID | Current decision/status | Options / proposed default | Gate |
 |---|---|---|---|
-| OQ-001 | Product direction and baseline approved by DEC-020–025; revised documentation awaits review. | This authorization permits documentation only; each implementation task still needs preparation/authorization. | Human review of this revision; no general application start. |
+| OQ-001 | **Closed 2026-12-06.** Product direction and baseline approved by DEC-020–025; the owner accepted the revised documentation at integration commit `0fdf690`. | Each implementation task still needs preparation/authorization. | None; no general application start follows. |
 | OQ-002 | Surviving financial precision, rounding, monthly opportunities, observation revision and referenced-unit rules remain proposed. Original ledger/cash-reservation semantics deferred. | Integer minor units, <=8 fractional quantity/price digits, half-even per holding, ceiling indicative saving; versioned observations and immutable snapshots. Prototype uses limited exact nonnegative synthetic cash input, not full policy acceptance. | TASK-002/003 before persistent release semantics. |
 | OQ-003 | Approve freshness/performance/usability/timeout/recovery targets before measurement. | Proposed stale price 7 days, profile review 30 days, p95 read/calculation 2 s/write 1 s on stated fixture; 15 s provider timeout. | Before TASK-008A defaults, TASK-019/020 measurements. |
 | OQ-004 | Linux/Python 3.14.x/venv/pip/pytest selection resolved by DEC-017; TASK-001 x86 compatibility evidenced. | Preserve runtime; verify Django/driver/ARM64/image compatibility rather than silently downgrade Python. | TASK-024, before intended-host acceptance. |

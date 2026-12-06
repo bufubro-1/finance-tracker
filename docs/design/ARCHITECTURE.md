@@ -1,6 +1,6 @@
 # Finance Tracker — Architecture
 
-> **Historical snapshot, 2026-11-05 (`0fdf690`).** The implementation status below describes the target-design revision. See [Current Architecture](CURRENT_ARCHITECTURE.md) and the [documentation index](../README.md) for current implementation and acceptance evidence.
+> **Historical snapshot, 2026-11-05 (`0fdf690`).** The implementation status below describes the target-design revision. The owner accepted this revision at its integration commit `0fdf690`. See [Current Architecture](CURRENT_ARCHITECTURE.md) and the [documentation index](../README.md) for current implementation and acceptance evidence.
 
 Status: Approved target direction (DEC-020 through DEC-026); mechanisms and compatibility retain the gates in the Decision Log. Intended release environment: Raspberry Pi 5 (8 GB), CasaOS, Docker Compose and Cloudflare Tunnel with HTTPS. Existing code remains the accepted TASK-001 Streamlit runtime shell. This revision implements no Django, database, CI or infrastructure.
 

@@ -60,7 +60,7 @@ Total: **264 h**, including M-009's **8+4+4=16 h** from existing packages. The o
 
 - **Backlog / effort:** TASK-024; 6 h.
 - **Deliverable / Definition of Done:** Check intended Pi 5 8 GB/CasaOS/Docker Compose/Cloudflare environment, ARM64 Python/dependency/image compatibility and storage assumptions using synthetic data. Record unsupported combinations; no silently selected OS/image versions or deployment.
-- **Dependencies:** TASK-022B; decision gates OQ-004, OQ-008.
+- **Dependencies:** TASK-022B; decision gates OQ-004, OQ-008 at acceptance, using evidence this task produces.
 - **Evidence:** Applicable requirement/test links in the backlog and RTM; no execution or acceptance claimed.
 
 ### 1.7.2 — Invite-only release authentication
