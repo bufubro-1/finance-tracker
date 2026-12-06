@@ -42,7 +42,7 @@ Review the exact documentation diff independently before final owner acceptance.
 
 ## DEC-029 Optional Graphify index
 
-- **Status** — Accepted tool-policy decision, 2026-12-06. Independent technical review is pending under the [AI review requirements](agents/AI_REVIEW.md#review-disposition).
+- **Status** — Accepted tool-policy decision, 2026-12-06. The owner, who did not author the change, independently reviewed commit `c2d8492` on 2026-12-06 under the [AI review requirements](agents/AI_REVIEW.md#review-disposition).
 - **Approval and scope** — The owner chose to keep Graphify as an optional local index rather than a mandatory project dependency. Covers the Graphify section of [Agent instructions](../AGENTS.md#graphify) and the existing Graphify row of the [Tool Policy](agents/TOOL_POLICY.md#optional-workflows).
 
 Agents may use an existing, sufficiently current graph to locate code and documents. They confirm material conclusions against tracked sources and fall back to local search when the graph is missing, stale or incomplete. Generated `graphify-out/` content stays outside task diffs unless the owner authorizes it. Making Graphify mandatory or committing its output requires a new owner decision.

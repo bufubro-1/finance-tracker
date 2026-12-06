@@ -497,7 +497,7 @@ These identifiers are not recycled. Their original behavior remains at baseline 
 ### NFR-004 — Simple usable interface
 
 - **Priority:** Must for MVP (provider-specific Gemini checks later).
-- **Acceptance criteria:** Server-rendered Django templates provide clear navigation, readable account cards, understandable labels/units, an intuitive creation form, preserved valid input and accessible error/empty/success states. Prototype owner can sign in, create an account and find its balance using page guidance alone. Under DEC-027, the in-scope Django interface renders Turkish on first visit and offers a remembered English choice before and after sign-in. Pages, forms, validation and errors follow the selected language, the HTML language matches, and identical financial input yields equivalent results. Release assignment of this language criterion follows TASK-034 scheduling.
+- **Acceptance criteria:** Server-rendered Django templates provide clear navigation, readable account cards, understandable labels/units, an intuitive creation form, preserved valid input and accessible error/empty/success states. Prototype owner can sign in, create an account and find its balance using page guidance alone. Under DEC-027, the in-scope Django interface renders Turkish on first visit and offers a remembered English choice before and after sign-in. Pages, forms, validation and errors follow the selected language, the HTML language matches, and identical financial input yields equivalent results. Release assignment of this language criterion follows TASK-034 scheduling, and it does not gate M-007 until TASK-034 is scheduled.
 - **Verification:** TC-039, TC-053, TC-074; TASK-022A, TASK-004A1, TASK-034, TASK-019.
 
 ### NFR-005 — Durability and atomicity

@@ -38,7 +38,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-001.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Missing optional credentials do not block core startup; errors redact secrets; development and release settings are distinct.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b`, [TASK-022A](TASK-022A_REVIEW.md) at `18c1066` and [TASK-022B](TASK-022B_REVIEW.md) at `a338168`; a subset does not pass the case.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b`, [TASK-022A](TASK-022A_REVIEW.md) at `18c1066` and [TASK-022B](TASK-022B_REVIEW.md) at `a338168`.
 
 ### TC-002 — Per-user reporting currency
 
@@ -46,7 +46,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-002.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Two users may choose different currencies; changing a used currency is rejected. Prototype fixtures explicitly choose a synthetic example currency.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b`; a subset does not pass the case.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b`.
 
 ### TC-003 — Account management
 
@@ -334,7 +334,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-001, FR-031, NFR-002.
 - **Setup and steps:** Use synthetic sentinel secrets, notes, prompts, exports and backups; inspect tracked paths, ignore rules and logs.
 - **Expected result:** No seeded credentials/financial payloads leak into Git or logs; private data paths stay restricted.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b`, [TASK-022A](TASK-022A_REVIEW.md) at `18c1066` and [TASK-022B](TASK-022B_REVIEW.md) at `a338168`; a subset does not pass the case.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b`, [TASK-022A](TASK-022A_REVIEW.md) at `18c1066` and [TASK-022B](TASK-022B_REVIEW.md) at `a338168`.
 
 ### TC-039 — Dashboard and form usability
 
@@ -350,7 +350,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-037, FR-038, FR-049, NFR-005, FR-032.
 - **Setup and steps:** Inject failure between observations/movements/guard writes; separately commit and restart.
 - **Expected result:** No partial update; committed exact observations and annotations survive.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`; a subset does not pass the case.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`.
 
 ### TC-041 — Independent financial domain
 
@@ -358,7 +358,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-012, FR-019, FR-039, NFR-006.
 - **Setup and steps:** Run pure calculations with injected dates and no UI/ORM/provider initialization.
 - **Expected result:** Deterministic results without Django models, Streamlit, credentials or network.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b` and [TASK-022B](TASK-022B_REVIEW.md) at `a338168`; a subset does not pass the case.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b` and [TASK-022B](TASK-022B_REVIEW.md) at `a338168`.
 
 ### TC-042 — Pi workload performance
 
@@ -382,7 +382,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-047, NFR-009.
 - **Setup and steps:** After separate authorization follow intended Pi/CasaOS/Compose procedure with synthetic fixtures; restart app/database/jobs.
 - **Expected result:** Private persistent volumes, version compatibility, startup, restart and documented limitations have actual evidence; development server is not deployed.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b`; a subset does not pass the case.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b`.
 
 ### TC-045 — External failure matrix
 
@@ -406,7 +406,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-002, FR-005, FR-019, NFR-012.
 - **Setup and steps:** Exercise currency scales, excess precision, overflow, NaN/infinity, future observations, deadline today and overdue.
 - **Expected result:** Reject invalid inputs; approved rounding/opportunity rules apply; no manufactured values.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`; a subset does not pass the case.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`.
 
 ### TC-048 — Unauthorized Telegram and inbound commands
 
@@ -470,7 +470,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-034, NFR-013.
 - **Setup and steps:** Test login/logout, suspension, reset, throttling, secure-cookie/CSRF settings and attempted admin-induced takeover.
 - **Expected result:** Release controls pass; generic reset goes to existing verified address; revoked identity/session cannot access private data.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-025A](TASK-025A_REVIEW.md) at `d27f06b`; a subset does not pass the case.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-025A](TASK-025A_REVIEW.md) at `d27f06b`.
 
 ### TC-056 — Admin MFA and recovery
 
@@ -494,7 +494,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-036, NFR-008, FR-031, NFR-013.
 - **Setup and steps:** Exercise user A/B read/write, report, export, goal link, cache and scheduler paths using guessed IDs and cross-owner references.
 - **Expected result:** No cross-user values, existence details or writes; server owner context and database relationships agree.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`; a subset does not pass the case.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`.
 
 ### TC-059 — Manual observations and revisions
 
@@ -502,7 +502,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-037, FR-049.
 - **Setup and steps:** Save opening cash/holdings, revise a balance with reason, remove a holding through zero observation and reopen history.
 - **Expected result:** No transaction ledger is required; opening adds no contribution, original is retained, account total is not added twice.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`; a subset does not pass the case.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`.
 
 ### TC-060 — Savings classification and internal movements
 
