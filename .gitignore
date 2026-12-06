@@ -1,5 +1,6 @@
 # Local agent and cloud configuration
 .agents/
+.claude/
 .codex/
 .aws/
 
@@ -36,6 +37,7 @@ dist/
 .coverage
 .coverage.*
 htmlcov/
+graphify-out/
 
 # Logs and local editor / OS files
 *.log
