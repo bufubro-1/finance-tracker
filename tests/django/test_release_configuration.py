@@ -51,6 +51,7 @@ assert release.CSRF_COOKIE_SAMESITE == "Lax"
 assert release.X_FRAME_OPTIONS == "DENY" and release.SECURE_CONTENT_TYPE_NOSNIFF
 assert release.AUTH_USER_MODEL == "identity.User" and release.LANGUAGE_CODE == "tr"
 assert release.EMAIL_BACKEND.endswith("dummy.EmailBackend")
+assert len(release.AUTH_PASSWORD_VALIDATORS) == 4 and release.PASSWORD_RESET_TIMEOUT == 3600
 assert release.SECURE_HSTS_SECONDS == 0 and not release.SECURE_HSTS_PRELOAD
 assert "django.db.backends.postgresql.base" not in sys.modules
 assert not any(m.startswith(("psycopg", "google.genai", "telegram")) for m in sys.modules)

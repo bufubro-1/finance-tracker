@@ -89,7 +89,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-025B — Invite-only release authentication
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Review (owner-authorized 2026-12-07; branch `feat/TASK-025B-invite-auth`; Red round 2 approved; see the [TASK-025B review](../testing/TASK-025B_REVIEW.md)). Not accepted.
 - **WBS / estimate:** 1.7.2 / 16 h, focused tests and notes included.
 - **Dependencies:** TASK-025A, TASK-022B.
 - **Related requirements:** FR-033, FR-034, NFR-013; applicable tests in RTM.
@@ -282,7 +282,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 - **WBS / estimate:** 7.2 / 24 h, focused tests and notes included.
 - **Dependencies:** TASK-019, TASK-024.
 - **Related requirements:** FR-001, FR-029, FR-030, FR-032, FR-045, FR-047, NFR-001, NFR-002, NFR-009, NFR-011; applicable tests in RTM.
-- **Acceptance criteria:** After separate infrastructure/deployment authorization, validate ARM64 Compose app/database/runner/tunnel lifecycle on intended Pi/CasaOS host, private listeners/volumes, HTTPS/session settings, backup restoration, rollback and sanitized health. No sensitive data before the release gate.
+- **Acceptance criteria:** After separate infrastructure/deployment authorization, validate ARM64 Compose app/database/runner/tunnel lifecycle on intended Pi/CasaOS host, private listeners/volumes, HTTPS/session settings, backup restoration, rollback and sanitized health. Implement and verify client-address resolution for authentication throttles behind the tunnel, trusting forwarded addresses only from the tunnel, per [DEC-031](../DECISION_LOG.md#dec-031-interim-release-identity-choices). No sensitive data before the release gate.
 - **Decision gates:** OQ-003, OQ-006, OQ-008, OQ-009, OQ-010.
 
 ### TASK-021 — Release documentation and acceptance

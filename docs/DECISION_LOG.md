@@ -57,6 +57,20 @@ The owner-run host test showed pyarrow 26.0.1 working on the Pi 5 16K-page kerne
 
 The change to `pyproject.toml`, the lock and CI is a dependency and packaging change. It needs a separately prepared and authorized task before TASK-020 and adds no hours to the DEC-025 baseline. CI keeps testing both the Django-only set and the development set with Streamlit.
 
+## DEC-031 Interim release identity choices
+
+- **Status** — Accepted owner decisions, 2026-12-07, made at the TASK-025B Human Review Gate before integration. OQ-010 stays open for Admin MFA, bootstrap and last-Admin recovery.
+- **Approval and scope** — The owner chose among options presented for the [TASK-025B review](testing/TASK-025B_REVIEW.md). The scope covers invitation issuing, throttle and expiry values, link origin, password wording and the client-address resolution check assigned to TASK-020.
+- **Related records** — [TASK-025B](planning/BACKLOG.md), [TASK-020](planning/BACKLOG.md), [TASK-026](planning/BACKLOG.md), [TASK-027](planning/BACKLOG.md), [OQ-010](#open-decisions-and-implementation-gates) and [TASK-034](planning/BACKLOG.md).
+
+The values are approved as implemented: invitations expire after 72 hours and reset links after one hour. Throttles use a 15-minute window: 5 login attempts per email and 30 per client address; 3 reset requests per email and 20 per client address.
+
+Issuing invitations stays a development-only operator command. Release invitations remain closed until the TASK-026 Admin interface and TASK-027 Admin MFA exist. A dedicated public-origin setting for invitation links is introduced when release invitations are enabled. Invitation links no longer derive from the CSRF trusted origins.
+
+Behind Cloudflare Tunnel all clients can share one address, so per-address counters could lock out every member. TASK-020 acceptance therefore implements and verifies client-address resolution for authentication throttles before remote release, trusting a forwarded client address only from the tunnel.
+
+The interface uses "şifre" consistently, including Django validator and mismatch messages, ahead of TASK-034.
+
 ## Governance approval evidence
 
 **Phase 3 agent harness, 2026-11-28.** In the dated “Phase 3 — Advanced AI Agent Harness Engineering” owner authorization and review, the owner authorized implementation and later accepted the reviewed eight-file diff. The scope was `AGENTS.md`, `docs/README.md`, and the `AGENT_WORKFLOW.md`, `AI_REVIEW.md`, `CONTEXT_MANAGEMENT.md`, `DELEGATION.md`, `TOOL_POLICY.md`, and `VERIFICATION.md` guides under `docs/agents/`. The owner requested integration and push and separately authorized staging and committing. The original private owner messages support the historical authorization and were checked locally. They were unavailable in the independent review evidence. Git revision `34487113a8c1ef52a538152d1cd17999e309a025` corroborates the file scope and integration.
@@ -142,7 +156,7 @@ Scope: package/configuration, minimal loopback Streamlit shell, adapters disable
 | OQ-007 | Original ledger-opening replay fields deferred; review equivalent atomic update/version/replay mechanism. | Owner/key uniqueness plus canonical payload fingerprint and version checks; same intent once, different payload rejected. | TASK-003/004A2/028. |
 | OQ-008 | Verify intended Pi 5/CasaOS/OS/Compose/Tunnel environment and persistent storage. | Record versions/images/ARM64 availability, Docker/socket/network/volume isolation, scheduled command operation and rollback. No compatibility claim yet. | TASK-024 and separately authorized TASK-020. Evidence, open: [TASK-024 review](testing/TASK-024_REVIEW.md). |
 | OQ-009 | Select domain, SMTP provider, delivery credentials and verified sender; document provider data transit. | Generic reminders with authenticated application link, no financial details, report attachments or bearer access. | TASK-033/020 before live sending or remote release. |
-| OQ-010 | Review release identity/MFA lifecycle and recovery implementation/library. | Standard Django foundations; no Admin superuser/impersonation/password-setting/email-change takeover; safe bootstrap/last-Admin recovery. | TASK-025B/026/027 before release. |
+| OQ-010 | Review release identity/MFA lifecycle and recovery implementation/library. | Standard Django foundations; no Admin superuser/impersonation/password-setting/email-change takeover; safe bootstrap/last-Admin recovery. | TASK-025B/026/027 before release. Interim TASK-025B choices: [DEC-031](#dec-031-interim-release-identity-choices); open. |
 | OQ-011 | Later Gemini configuration, cost and safe explanation acceptance. | Fakes in tests; exact request-specific user consent; no scheduled AI or personalized security buy/sell recommendations. | TASK-014/015, outside MVP. |
 
 ## Change control
