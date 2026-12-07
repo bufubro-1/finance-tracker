@@ -233,6 +233,8 @@ responses.add((response.status_code, response.url))
 assert responses == {(302, "/password_reset/done/")}
 assert [message.to for message in mail.outbox] == [[user.email]]
 assert not mail.outbox[0].attachments
+assert mail.outbox[0].subject == "Finance Tracker şifre sıfırlama"
+assert "&" not in mail.outbox[0].body and "<" not in mail.outbox[0].body
 assert client.get("/password_reset/done/").status_code == 200
 assert client.post("/password_reset/", {"email": user.email}).status_code == 403
 ''')
@@ -247,6 +249,11 @@ link = reset_path()
 response = client.get(link)
 assert response.status_code == 302 and response.url.endswith("/set-password/")
 form_url = response.url
+for first, second in (("8302917465", "8302917465"), ("k7!q", "other")):
+    page = client.post(form_url, {"new_password1": first, "new_password2": second,
+                                  "csrfmiddlewaretoken": csrf(client, form_url)})
+    html = page.content.decode().lower()
+    assert page.context["form"].errors and "şifre" in html and "parola" not in html
 new = secrets.token_urlsafe(24)
 data = {"new_password1": new, "new_password2": new, "csrfmiddlewaretoken": csrf(client, form_url)}
 response = client.post(form_url, data)

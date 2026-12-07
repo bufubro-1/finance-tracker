@@ -25,12 +25,12 @@ TEMPLATES = [{
 }]
 AUTH_USER_MODEL = "identity.User"
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation." + name} for name in (
+    {"NAME": "finance_tracker.django_app.identity.validators." + name} for name in (
         "UserAttributeSimilarityValidator", "MinimumLengthValidator",
         "CommonPasswordValidator", "NumericPasswordValidator",
     )
 ]
-PASSWORD_RESET_TIMEOUT = 60 * 60  # Proposed: one hour, pending owner review (OQ-010).
+PASSWORD_RESET_TIMEOUT = 60 * 60  # Owner-approved 2026-12-07 (DEC-031).
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "dashboard"
 LOGOUT_REDIRECT_URL = "login"

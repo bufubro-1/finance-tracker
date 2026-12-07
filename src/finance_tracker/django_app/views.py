@@ -44,8 +44,8 @@ def accept_invitation(request, token):
 class ThrottledPasswordResetView(PasswordResetView):
     form_class = VerifiedPasswordResetForm
     template_name = "prototype/auth_form.html"
-    email_template_name = "prototype/password_reset_email.txt"
-    subject_template_name = "prototype/password_reset_subject.txt"
+    email_template_name = "prototype/password_reset_email.html"
+    subject_template_name = "prototype/password_reset_subject.html"
     extra_context = {
         "heading": "Şifremi unuttum", "submit": "Sıfırlama bağlantısı iste",
         "intro": "Hesabınızın e-posta adresini girin.",

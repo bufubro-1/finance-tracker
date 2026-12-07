@@ -1,6 +1,6 @@
 # TASK-025B — Invite-only release authentication review
 
-Status: **Implemented and independently reviewed (Red round 2: approve); awaiting owner review. Not accepted or integrated.**
+Status: **Independently reviewed: Red round 4 approves the whole branch diff after fixing round-3 blocker B1. Awaiting owner review; not accepted or integrated.**
 No requirement, test case or milestone is marked complete.
 
 ## Authorization, baseline and scope
@@ -15,6 +15,11 @@ No requirement, test case or milestone is marked complete.
 - Owner decisions: invitations come from an operator command until the Admin UI;
   throttling uses a database counter; `User.email_verified` defaults to false, is
   set by invitation acceptance and is required for reset mail.
+- Later owner decisions (2026-12-07, [DEC-031](../DECISION_LOG.md#dec-031-interim-release-identity-choices)):
+  the expiry and throttle values are approved; issuing is development-only until
+  TASK-026/027; invitation links are path-only and a public-origin setting waits for
+  release invitations; client-address resolution joins TASK-020 acceptance; the
+  interface says "şifre" throughout.
 - Excluded: Admin UI, MFA, SMTP delivery, PostgreSQL, deployment, new dependencies.
 
 ## Implementation
@@ -24,13 +29,14 @@ No requirement, test case or milestone is marked complete.
 - `identity/services.py`: issue, revoke, accept, suspend and throttle writes with an
   injectable clock. Reissuing revokes the earlier unused link for that address.
 - Commands: `python -m django issue_invitation <email>`, `revoke_invitation <email>`,
-  `suspend_user <email>`. `issue_invitation` prints the link once: the first CSRF
-  trusted origin plus path under release settings, the path only in development.
+  `suspend_user <email>`. `issue_invitation` runs only with the development settings
+  module and prints the invitation path once. Revoke and suspend are not restricted.
 - Routes: `/invite/<token>/`, `/password_reset/`, `/password_reset/done/`,
   `/reset/<uidb64>/<token>/`, `/reset/done/`. Login uses a throttled form.
 - Django password validators are enabled. `EMAIL_BACKEND` remains dummy, so reset
   mail cannot be observed in the development runtime; tests use the memory backend.
-  Django's own validator and mismatch messages say "parola" while page labels say "şifre".
+  `identity/validators.py` and `NewPasswordForm` replace Django's validator, help and
+  mismatch texts so the pages say "şifre".
 - Changed existing test: `test_only_scoped_routes_exist` no longer expects
   `/password_reset/` to be absent, because this task adds it. `/register/`,
   `/signup/`, `/password_change/` and `/admin/` must still return 404.
@@ -41,7 +47,7 @@ No requirement, test case or milestone is marked complete.
 Modified:
 
 - `docs/SETUP.md`, `docs/testing/TEST_PLAN.md`
-- `docs/planning/BACKLOG.md` (status line, edited by the orchestrator)
+- `docs/planning/BACKLOG.md`, `docs/DECISION_LOG.md` (edited by the orchestrator)
 - `src/finance_tracker/django_app/identity/forms.py`, `identity/models.py`
 - `src/finance_tracker/django_app/settings_common.py`, `urls.py`, `views.py`
 - `src/finance_tracker/django_app/templates/prototype/login.html`
@@ -51,16 +57,19 @@ New:
 
 - `docs/testing/TASK-025B_REVIEW.md`
 - `src/finance_tracker/django_app/identity/services.py`,
-  `identity/migrations/0002_invitations.py`
+  `identity/migrations/0002_invitations.py`, `identity/validators.py`
 - `identity/management/commands/_member.py`, `issue_invitation.py`,
   `revoke_invitation.py`, `suspend_user.py`
 - `templates/prototype/auth_form.html`, `auth_message.html`,
-  `password_reset_email.txt`, `password_reset_subject.txt`
-- `tests/django/test_invitations.py`
+  `password_reset_email.html`, `password_reset_subject.html` (renamed from `.txt`
+  after `961fd6b`)
+- `tests/django/test_invitations.py`, `test_packaging.py`
 
-## Proposed values (not approved)
+## Approved values (DEC-031)
 
-| Setting | Proposed value |
+Owner-approved 2026-12-07 (DEC-031).
+
+| Setting | Value |
 |---|---|
 | Invitation lifetime | 72 hours |
 | Password reset link lifetime | 1 hour |
@@ -68,21 +77,24 @@ New:
 | Login attempts per email / per address | 5 / 30; success clears the email counter |
 | Reset requests per email / per address | 3 / 20 |
 
-## Open release gate (owner)
+## Shared-address throttle (assigned to TASK-020 acceptance by DEC-031)
 
 **Client-address resolution for the auth throttles MUST be verified before remote
 release.** The limits use `REMOTE_ADDR`. Behind a proxy or tunnel every client may
 share one address. Successful logins also count toward the per-address login limit,
 so one attacker, or ordinary traffic, could block all logins. The per-address reset
 limit silently stops reset mail while showing the normal response. Forwarded headers
-are not trusted. TASK-020 acceptance criteria do not currently name this check and
-were not changed here.
+are not trusted. This is assigned to TASK-020 acceptance by DEC-031 and remains
+unverified.
 
 ## Gaps and risks
 
 - **UC-019 is only partly met.** It requires an MFA-authorized Admin. The operator
-  command is an interim substitute with host access as its only authorization.
-  Admin UI and MFA remain with TASK-026/027. OQ-010 stays open.
+  command is a development-only interim substitute with host access as its only
+  authorization, and the application offers no release issuing path until
+  TASK-026/027. A release host operator could still call the service or write an
+  invitation row from a shell; that is operator authority the application cannot
+  prevent. OQ-010 stays open for Admin MFA, bootstrap and last-Admin recovery.
 - No mail is delivered: invitation links are handed over by the operator and reset
   mail goes to the dummy backend (OQ-009 open). Email ownership is established only
   by possession of the operator-delivered link and the matching address.
@@ -110,12 +122,14 @@ invitation and authentication scenarios.
 |---|---|---|
 | Baseline `python -m pytest -q` at `f3ea145` | PASSED | 221 passed. |
 | New tests before implementation | FAILED (expected) | 17 failed for the missing feature. |
-| Final `python -m pytest -q` | PASSED | 242 passed in 66.95 s. |
+| Final `python -m pytest -q` | PASSED | 244 passed. |
 | `django check`, `makemigrations --check --dry-run`, `migrate --check` | PASSED | No issues; no changes detected. |
 | Command smoke on a temporary database | PASSED | Link issued (redacted here), revoked; unknown address refused. |
 | Scoped TC-054 scenarios (`tests/django/test_invitations.py`) | PASSED | Single use, intended email, expired/revoked/superseded/replayed/unknown, no raw token in database, logs or errors, no signup. |
 | Scoped TC-055 scenarios (`tests/django/test_authentication.py`) | PASSED | Reset eligibility and generic response, single-use and expired links, old sessions rejected after reset or suspension, throttles, no superuser path. |
 | Redaction test with the private log formatter temporarily removed | FAILED (expected) | The raw token reached stderr and the test failed; formatter restored. |
+| `test_packaging.py` before / after the template rename | PASSED | Failed listing both `.txt` files before; passed after. |
+| Offline wheel build from a scratch copy of the source | PASSED | Both reset mail templates are inside the wheel. |
 | Release secure cookies and CSRF | PASSED | Existing `test_release_configuration.py`, isolated SQLite storage. |
 | Browser layout and accessibility check | NOT RUN | New pages were exercised through the test client only. |
 | Mail delivery, PostgreSQL, HTTPS topology | NOT RUN | Outside this task. |
@@ -128,14 +142,19 @@ invitation and authentication scenarios.
 - Reviewed: base `f3ea145` plus the uncommitted round-1 diff of this worktree.
 - Round 1 result: no blocking findings; changes requested, four substantive findings.
   Three are addressed (redaction test, review record, setup instructions). The
-  shared-address lockout is recorded as the open release gate above, not resolved.
+  shared-address lockout was recorded for the owner, not resolved.
 - Round 2 reviewed these corrections: verdict approve, no blocking or substantive findings.
   The orchestrator then applied only this status update and Red's three optional wording nits.
   Technical review only; not owner acceptance.
+- The DEC-031 changes (round 3, on top of `961fd6b`) were made after that review and
+  went to round 3.
+- Round 3 found blocker B1: the reset mail templates were `.txt`, outside the
+  `package-data` globs, so an installed release would answer 500 for a verified member
+  and 302 for an unknown address, revealing membership. Fixed by renaming them to
+  `.html`; `test_packaging.py` now checks every template and static file against the
+  globs. Round 4: approve, approval restored for the whole branch diff. Later edits are limited to this status wording.
 
-Remaining owner decisions: the release gate above; the proposed values; the interim
-operator command in place of Admin/MFA (OQ-010); linking from the first CSRF trusted
-origin; "parola" versus "şifre" wording; and final acceptance.
+Remaining owner decisions: final acceptance and integration. OQ-010 stays open for
+Admin MFA, bootstrap and last-Admin recovery.
 
-**Stopped at the Human Review Gate.** Acceptance, commit, push and merge are not
-claimed here.
+**Stopped at the Human Review Gate.**

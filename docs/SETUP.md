@@ -49,7 +49,7 @@ python -m django revoke_invitation member@example.invalid
 python -m django suspend_user member@example.invalid
 ~~~
 
-`issue_invitation` prints the link once. The link is a bearer secret: hand it only to the intended person, keep it out of retained scrollback and logs, and never redirect or pipe it to a file. Development prints the path only; open it under `http://127.0.0.1:8000`. Under release settings the first `CSRF_TRUSTED_ORIGINS` entry prefixes the link, so it MUST be the canonical origin members use. Issuing again revokes the earlier unused link. `suspend_user` deactivates the member and deletes their sessions; there is no reactivation command. Password reset mail is not delivered: the email backend is dummy.
+Issuing is development-only for now: `issue_invitation` refuses any other settings module, and release invitations stay closed until the Admin interface and Admin MFA exist (TASK-026/027). It prints the invitation path once; open it under `http://127.0.0.1:8000`. The path is a bearer secret: hand it only to the intended person, keep it out of retained scrollback and logs, and never redirect or pipe it to a file. Issuing again revokes the earlier unused invitation. `suspend_user` deactivates the member and deletes their sessions; there is no reactivation command. Password reset mail is not delivered: the email backend is dummy.
 
 After signing in, open **Hesaplar → Birikim hesabı oluştur**, enter a synthetic account name, choose **USD**, and enter an amount such as `1000.00`. **Genel Bakış** shows the subtotal of saved openings. **Koyu tema** toggles a browser-local display preference. The illustrative preview contributes nothing to totals. The opening is a starting position and produces no savings movement.
 

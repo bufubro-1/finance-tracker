@@ -14,7 +14,7 @@ from django.db import IntegrityError, transaction
 from ..services import utc_now
 from .models import AuthThrottle, Invitation
 
-# Proposed values pending owner review (OQ-010).
+# Owner-approved 2026-12-07 (DEC-031).
 INVITATION_LIFETIME = timedelta(hours=72)
 THROTTLE_WINDOW = timedelta(minutes=15)
 THROTTLE_LIMITS = {"login-email": 5, "login-ip": 30, "reset-email": 3, "reset-ip": 20}

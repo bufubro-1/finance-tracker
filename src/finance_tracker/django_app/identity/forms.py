@@ -48,10 +48,13 @@ class VerifiedPasswordResetForm(PasswordResetForm):
 class NewPasswordForm(SetPasswordForm):
     """Use the interface's "şifre" wording instead of Django's catalog labels."""
 
+    error_messages = {**SetPasswordForm.error_messages, "password_mismatch": "İki şifre alanı eşleşmiyor."}
+
     def __init__(self, user, *args, **kwargs):
         super().__init__(user, *args, **kwargs)
         self.fields["new_password1"].label = "Yeni şifre"
         self.fields["new_password2"].label = "Yeni şifre (tekrar)"
+        self.fields["new_password2"].help_text = "Doğrulama için aynı şifreyi tekrar girin."
 
 
 class InvitationForm(NewPasswordForm):

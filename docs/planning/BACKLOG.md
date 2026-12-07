@@ -282,7 +282,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 - **WBS / estimate:** 7.2 / 24 h, focused tests and notes included.
 - **Dependencies:** TASK-019, TASK-024.
 - **Related requirements:** FR-001, FR-029, FR-030, FR-032, FR-045, FR-047, NFR-001, NFR-002, NFR-009, NFR-011; applicable tests in RTM.
-- **Acceptance criteria:** After separate infrastructure/deployment authorization, validate ARM64 Compose app/database/runner/tunnel lifecycle on intended Pi/CasaOS host, private listeners/volumes, HTTPS/session settings, backup restoration, rollback and sanitized health. No sensitive data before the release gate.
+- **Acceptance criteria:** After separate infrastructure/deployment authorization, validate ARM64 Compose app/database/runner/tunnel lifecycle on intended Pi/CasaOS host, private listeners/volumes, HTTPS/session settings, backup restoration, rollback and sanitized health. Implement and verify client-address resolution for authentication throttles behind the tunnel, trusting forwarded addresses only from the tunnel, per [DEC-031](../DECISION_LOG.md#dec-031-interim-release-identity-choices). No sensitive data before the release gate.
 - **Decision gates:** OQ-003, OQ-006, OQ-008, OQ-009, OQ-010.
 
 ### TASK-021 — Release documentation and acceptance

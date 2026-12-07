@@ -139,13 +139,37 @@ print(token)
     assert token not in result.stderr
 
 
-def test_issued_link_uses_the_release_origin(run_django, migrated_prototype):
+def test_release_settings_refuse_to_issue_invitations(run_django, migrated_prototype):
     run_django(INVITE_SETUP + r'''
 from django.test import override_settings
-out = io.StringIO()
-with override_settings(CSRF_TRUSTED_ORIGINS=["https://finance.example.invalid"]):
-    call_command("issue_invitation", email, stdout=out)
-assert out.getvalue().startswith("https://finance.example.invalid/invite/")
+out, err = io.StringIO(), io.StringIO()
+# The lock has no PostgreSQL driver, so select release the way the provisioning tests do.
+with override_settings(SETTINGS_MODULE="finance_tracker.django_app.settings_release"):
+    try:
+        call_command("issue_invitation", "PRIVATE-SENTINEL@example.invalid", stdout=out, stderr=err)
+    except CommandError as error:
+        assert "PRIVATE-SENTINEL" not in str(error)
+    else:
+        raise AssertionError("Release issued an invitation")
+assert not out.getvalue() and not err.getvalue() and not Invitation.objects.exists()
+''')
+
+
+def test_password_help_and_errors_say_sifre(run_django, migrated_prototype):
+    run_django(INVITE_SETUP + r'''
+token = services.issue_invitation(email)
+pages = [client.get(f"/invite/{token}/")]
+pages += [accept(token, secret=secret) for secret in (email, "k7!q", "password", "8302917465")]
+pages.append(accept(token, confirm=password + "x"))
+for page in pages:
+    html = page.content.decode().lower()
+    assert "şifre" in html and "parola" not in html
+codes = set()
+for page in pages[1:]:
+    for errors in page.context["form"].errors.as_data().values():
+        codes |= {error.code for error in errors}
+assert codes == {"password_too_similar", "password_too_short", "password_too_common",
+                 "password_entirely_numeric", "password_mismatch"}, codes
 ''')
 
 
