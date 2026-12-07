@@ -1,6 +1,6 @@
 # TASK-024 — Pi and deployment compatibility assessment
 
-Status: **In progress. Independent (Red) review and the Human Review Gate are pending.** No OS, image or package version is selected, nothing was deployed, and no compatibility acceptance is claimed.
+Status: **Accepted and integrated.** On 2026-12-07 the owner reviewed and accepted `3150fdc` and `c1ee2ec`, approved the dispositions below and approved integration into `main` at `88d72d5`. Hosted CI passed on the branch (runs 47805980519, 47814715525) and on `main` (run 47815345961). No OS, image or package version is selected and nothing was deployed. OQ-004 and OQ-008 stay open for TASK-020. The review-time sections below are historical.
 
 ## Authorization and baseline
 
@@ -107,15 +107,15 @@ Proposed by the orchestrating session. "Met" means the element was checked and r
 
 | Criterion element | Proposed disposition | Owner decision |
 |---|---|---|
-| Pi 5 8 GB host | Met | Pending |
-| CasaOS | Met: version and service state | Pending |
-| Docker Compose | Met: Compose v2.40.1, daemon 28.5.1 | Pending |
-| Cloudflare environment | Partly met: connector running; routes and HTTPS unverified. Defer them to TASK-020. | Pending |
-| ARM64 Python, dependency and image compatibility | Partly executed: wheels published for all 41 pins; only pyarrow 26.0.1 on CPython 3.14.8 ran on the host | Pending |
-| PostgreSQL driver and application server | Gap, not selected; TASK-003 and TASK-020 | Pending |
-| Storage assumptions | Recorded; microSD risk open (OQ-006, OQ-008) | Pending |
-| Unsupported combinations recorded | Met: none found among those checked | Pending |
-| No silent selection or deployment | Met | Pending |
+| Pi 5 8 GB host | Met | Accepted |
+| CasaOS | Met: version and service state | Accepted |
+| Docker Compose | Met: Compose v2.40.1, daemon 28.5.1 | Accepted |
+| Cloudflare environment | Partly met: connector running; routes and HTTPS unverified. Defer them to TASK-020. | Accepted; routes and HTTPS deferred to TASK-020 |
+| ARM64 Python, dependency and image compatibility | Partly executed: wheels published for all 41 pins; only pyarrow 26.0.1 on CPython 3.14.8 ran on the host | Accepted as partial; remaining runtime checks in TASK-020 |
+| PostgreSQL driver and application server | Gap, not selected; TASK-003 and TASK-020 | Accepted as gap; deferred to TASK-003 and TASK-020 |
+| Storage assumptions | Recorded; microSD risk open (OQ-006, OQ-008) | Accepted as open risk; storage decision before TASK-020 |
+| Unsupported combinations recorded | Met: none found among those checked | Accepted |
+| No silent selection or deployment | Met | Accepted |
 
 ## Verification
 

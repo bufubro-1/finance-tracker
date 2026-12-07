@@ -47,6 +47,16 @@ Review the exact documentation diff independently before final owner acceptance.
 
 Agents may use an existing, sufficiently current graph to locate code and documents. They confirm material conclusions against tracked sources and fall back to local search when the graph is missing, stale or incomplete. Generated `graphify-out/` content stays outside task diffs unless the owner authorizes it. Making Graphify mandatory or committing its output requires a new owner decision.
 
+## DEC-030 Django-only release image
+
+- **Status** — Accepted packaging direction, 2026-12-07. Implementation pending.
+- **Approval and scope** — During TASK-024 acceptance on 2026-12-07 the owner approved option 1 of the pyarrow and 16K-page assessment: the release image carries the Django dependencies only. Streamlit moves to an optional extra for the historical loopback shell.
+- **Related records** — [TASK-024 review](testing/TASK-024_REVIEW.md), [OQ-004](#open-decisions-and-implementation-gates), [RISK-020](planning/RISK_REGISTER.md) and [TASK-020](planning/BACKLOG.md).
+
+The owner-run host test showed pyarrow 26.0.1 working on the Pi 5 16K-page kernel. Removing Streamlit and its native dependencies from the release image removes the need to repeat that check on every upgrade and reduces image size and dependency surface. The 4K-page kernel switch is not adopted.
+
+The change to `pyproject.toml`, the lock and CI is a dependency and packaging change. It needs a separately prepared and authorized task before TASK-020 and adds no hours to the DEC-025 baseline. CI keeps testing both the Django-only set and the development set with Streamlit.
+
 ## Governance approval evidence
 
 **Phase 3 agent harness, 2026-11-28.** In the dated “Phase 3 — Advanced AI Agent Harness Engineering” owner authorization and review, the owner authorized implementation and later accepted the reviewed eight-file diff. The scope was `AGENTS.md`, `docs/README.md`, and the `AGENT_WORKFLOW.md`, `AI_REVIEW.md`, `CONTEXT_MANAGEMENT.md`, `DELEGATION.md`, `TOOL_POLICY.md`, and `VERIFICATION.md` guides under `docs/agents/`. The owner requested integration and push and separately authorized staging and committing. The original private owner messages support the historical authorization and were checked locally. They were unavailable in the independent review evidence. Git revision `34487113a8c1ef52a538152d1cd17999e309a025` corroborates the file scope and integration.

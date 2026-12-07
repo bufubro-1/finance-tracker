@@ -1,6 +1,6 @@
 # Finance Tracker — Development Backlog
 
-Status: Owner-approved DEC-025 planning baseline. TASK-001, TASK-022A, TASK-025A, TASK-004A1 and TASK-022B are Completed — Accepted and Integrated within their recorded scopes. M-009 is Completed — Accepted within the scope of the [M-009 closure record](../testing/M-009_CLOSURE.md), which covers its three prototype leaves. TASK-022B was accepted and integrated separately at `a338168`. Deferred/superseded work is not completed.
+Status: Owner-approved DEC-025 planning baseline. TASK-001, TASK-022A, TASK-025A, TASK-004A1, TASK-022B, TASK-023 and TASK-024 are Completed — Accepted and Integrated within their recorded scopes. M-009 is Completed — Accepted within the scope of the [M-009 closure record](../testing/M-009_CLOSURE.md), which covers its three prototype leaves. TASK-022B was accepted and integrated separately at `a338168`. Deferred/superseded work is not completed.
 
 ## Baseline and prototype allocation
 
@@ -79,13 +79,13 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-024 — Pi and deployment compatibility assessment
 
-- **Type / priority / status:** Executable leaf / Must / In Progress — Implementation under review.
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated.
 - **WBS / estimate:** 1.6 / 6 h, focused tests and notes included.
 - **Dependencies:** TASK-022B.
 - **Related requirements:** FR-047, NFR-007, NFR-009; applicable tests in RTM.
 - **Acceptance criteria:** Check intended Pi 5 8 GB/CasaOS/Docker Compose/Cloudflare environment, ARM64 Python/dependency/image compatibility and storage assumptions using synthetic data. Record unsupported combinations; no silently selected OS/image versions or deployment.
 - **Decision gates:** OQ-004, OQ-008 as acceptance gates. This task produces their evidence; they need not close before it starts.
-- **Evidence in review:** [TASK-024 review](../testing/TASK-024_REVIEW.md); acceptance pending.
+- **Accepted evidence:** On 2026-12-07 the owner accepted source revisions `3150fdc` and `c1ee2ec` and approved integration into `main` at `88d72d5`. Hosted CI passed on the branch (runs 47805980519, 47814715525) and on `main` (run 47815345961). See the [TASK-024 review](../testing/TASK-024_REVIEW.md). Cloudflare routes/HTTPS, remaining runtime checks and the storage decision are deferred to TASK-020; driver and server selection to TASK-003/TASK-020. OQ-004 and OQ-008 stay open. Release-image packaging follows [DEC-030](../DECISION_LOG.md#dec-030-django-only-release-image).
 
 ### TASK-025B — Invite-only release authentication
 
