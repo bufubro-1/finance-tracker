@@ -1,4 +1,4 @@
-"""TASK-025A: P1-02 and scoped TC-053/055 authentication/session scenarios."""
+"""TASK-025A/025B: P1-02 and scoped TC-053/055 authentication, recovery and session scenarios."""
 
 import json
 import pytest
@@ -198,7 +198,169 @@ assert client.get("/accounts/").status_code == 200
 
 def test_only_scoped_routes_exist(run_django, migrated_prototype):
     run_django(AUTH_SETUP + r'''
-for path in ("/register/", "/signup/", "/password_reset/", "/password_change/", "/admin/",
+for path in ("/register/", "/signup/", "/password_change/", "/admin/",
              "/accounts/1/edit/", "/accounts/1/delete/"):
     assert client.get(path).status_code == 404
+''')
+
+
+RECOVERY_SETUP = AUTH_SETUP + r"""
+from django.core import mail
+from finance_tracker.django_app.identity import services
+from finance_tracker.django_app.identity.models import AuthThrottle
+user.email_verified = True
+user.save()
+def request_reset(address, client=client):
+    return client.post("/password_reset/", {
+        "email": address, "csrfmiddlewaretoken": csrf(client, "/password_reset/")})
+def reset_path():
+    return re.search(r"http://127\.0\.0\.1(/reset/\S+)", mail.outbox[-1].body)[1]
+"""
+
+
+def test_password_reset_mails_only_verified_active_addresses_with_one_response(run_django, migrated_prototype):
+    run_django(RECOVERY_SETUP + r'''
+User = get_user_model()
+User.objects.create_user("unverified@example.invalid", password)
+User.objects.create_user("suspended@example.invalid", password, email_verified=True, is_active=False)
+responses = set()
+for address in ("unverified@example.invalid", "suspended@example.invalid", "unknown@example.invalid"):
+    response = request_reset(address)
+    responses.add((response.status_code, response.url))
+    assert not mail.outbox, address
+response = request_reset("  SAMPLE@example.invalid ")
+responses.add((response.status_code, response.url))
+assert responses == {(302, "/password_reset/done/")}
+assert [message.to for message in mail.outbox] == [[user.email]]
+assert not mail.outbox[0].attachments
+assert client.get("/password_reset/done/").status_code == 200
+assert client.post("/password_reset/", {"email": user.email}).status_code == 403
+''')
+
+
+def test_password_reset_is_single_use_and_kills_old_sessions(run_django, migrated_prototype):
+    run_django(RECOVERY_SETUP + r'''
+old = Client(HTTP_HOST="127.0.0.1", enforce_csrf_checks=True)
+assert login(old).status_code == 302
+assert request_reset(user.email).status_code == 302
+link = reset_path()
+response = client.get(link)
+assert response.status_code == 302 and response.url.endswith("/set-password/")
+form_url = response.url
+new = secrets.token_urlsafe(24)
+data = {"new_password1": new, "new_password2": new, "csrfmiddlewaretoken": csrf(client, form_url)}
+response = client.post(form_url, data)
+assert response.status_code == 302 and response.url == "/reset/done/"
+assert client.get("/reset/done/").status_code == 200
+assert "_auth_user_id" not in client.session
+assert old.get("/").status_code == 302
+assert login(client, password=password).status_code == 200
+assert login(client, password=new).status_code == 302
+replay = Client(HTTP_HOST="127.0.0.1").get(link)
+assert replay.status_code == 200 and not replay.context["validlink"]
+''')
+
+
+def test_expired_or_suspended_reset_link_is_rejected(run_django, migrated_prototype):
+    run_django(RECOVERY_SETUP + r'''
+request_reset(user.email)
+link = reset_path()
+with django.test.override_settings(PASSWORD_RESET_TIMEOUT=-1):
+    assert not client.get(link).context["validlink"]
+services.suspend_user(user.email)
+assert not client.get(link).context["validlink"]
+''')
+
+
+def test_suspension_deletes_sessions_and_blocks_login(run_django, migrated_prototype):
+    run_django(RECOVERY_SETUP + r'''
+from django.core.management import call_command
+other = get_user_model().objects.create_user("other@example.invalid", password)
+bystander = Client(HTTP_HOST="127.0.0.1")
+bystander.force_login(other)
+assert login(client).status_code == 302
+cookie = client.cookies[settings.SESSION_COOKIE_NAME].value
+call_command("suspend_user", "SAMPLE@example.invalid", verbosity=0)
+user.refresh_from_db()
+assert not user.is_active and not Session.objects.filter(session_key=cookie).exists()
+assert client.get("/").status_code == 302
+assert login(client).status_code == 200 and "_auth_user_id" not in client.session
+assert bystander.get("/").status_code == 200
+''')
+
+
+def test_login_throttle_blocks_even_correct_password_until_window_ends(run_django, migrated_prototype):
+    run_django(RECOVERY_SETUP + r'''
+for _ in range(services.THROTTLE_LIMITS["login-email"]):
+    assert login(client, password="wrong").status_code == 200
+blocked = login(client)
+assert blocked.status_code == 200 and "_auth_user_id" not in client.session
+errors = blocked.context["form"].non_field_errors().as_data()
+assert [error.code for error in errors] == ["invalid_login"]
+assert user.email not in str(list(AuthThrottle.objects.values()))
+AuthThrottle.objects.update(window_start=django.utils.timezone.now() - services.THROTTLE_WINDOW)
+assert login(client).status_code == 302
+''')
+
+
+def test_login_success_clears_email_counter_and_ip_limit_spans_emails(run_django, migrated_prototype):
+    run_django(RECOVERY_SETUP + r'''
+for _ in range(2):
+    for _ in range(services.THROTTLE_LIMITS["login-email"] - 1):
+        assert login(client, password="wrong").status_code == 200
+    assert login(client).status_code == 302
+    client = Client(HTTP_HOST="127.0.0.1", enforce_csrf_checks=True)
+AuthThrottle.objects.all().delete()
+for number in range(services.THROTTLE_LIMITS["login-ip"]):
+    login(client, username=f"nobody{number}@example.invalid", password="wrong")
+assert login(client).status_code == 200
+elsewhere = Client(HTTP_HOST="127.0.0.1", enforce_csrf_checks=True, REMOTE_ADDR="192.0.2.7")
+assert login(elsewhere).status_code == 302
+''')
+
+
+def test_password_reset_throttle_keeps_the_generic_response(run_django, migrated_prototype):
+    run_django(RECOVERY_SETUP + r'''
+limit = services.THROTTLE_LIMITS["reset-email"]
+for _ in range(limit + 2):
+    response = request_reset(user.email)
+    assert (response.status_code, response.url) == (302, "/password_reset/done/")
+assert len(mail.outbox) == limit
+''')
+
+
+def test_successful_reset_lifts_the_login_email_throttle(run_django, migrated_prototype):
+    run_django(RECOVERY_SETUP + r'''
+for _ in range(services.THROTTLE_LIMITS["login-email"]):
+    login(client, password="wrong")
+assert login(client).status_code == 200
+request_reset(user.email)
+form_url = client.get(reset_path()).url
+new = secrets.token_urlsafe(24)
+assert client.post(form_url, {"new_password1": new, "new_password2": new,
+                              "csrfmiddlewaretoken": csrf(client, form_url)}).status_code == 302
+assert login(client, password=new).status_code == 302
+''')
+
+
+def test_password_reset_address_limit_spans_emails(run_django, migrated_prototype):
+    run_django(RECOVERY_SETUP + r'''
+for number in range(services.THROTTLE_LIMITS["reset-ip"]):
+    request_reset(f"nobody{number}@example.invalid")
+response = request_reset(user.email)
+assert (response.status_code, response.url) == (302, "/password_reset/done/") and not mail.outbox
+elsewhere = Client(HTTP_HOST="127.0.0.1", enforce_csrf_checks=True, REMOTE_ADDR="192.0.2.7")
+request_reset(user.email, client=elsewhere)
+assert len(mail.outbox) == 1
+''')
+
+
+def test_application_has_no_superuser_path(run_django, migrated_prototype):
+    run_django(AUTH_SETUP + r'''
+try:
+    get_user_model().objects.create_superuser("admin@example.invalid", password)
+except ValueError:
+    pass
+else:
+    raise AssertionError("Superuser was created")
 ''')

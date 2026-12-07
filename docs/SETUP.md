@@ -41,6 +41,16 @@ Provisioning prompts for a development-only password twice using hidden input an
 
 Open `http://127.0.0.1:8000`. The launcher forces loopback and development settings, accepts an optional `--port`, and does not run migrations or provision users. Use Ctrl+C to stop it. On later starts, reuse the database path and activate the environment. Reuse the same signing key to retain sessions across restarts.
 
+Invite-only membership uses three operator commands, run in a shell with the same environment, including `DJANGO_SETTINGS_MODULE`:
+
+~~~bash
+python -m django issue_invitation member@example.invalid
+python -m django revoke_invitation member@example.invalid
+python -m django suspend_user member@example.invalid
+~~~
+
+`issue_invitation` prints the link once. The link is a bearer secret: hand it only to the intended person, keep it out of retained scrollback and logs, and never redirect or pipe it to a file. Development prints the path only; open it under `http://127.0.0.1:8000`. Under release settings the first `CSRF_TRUSTED_ORIGINS` entry prefixes the link, so it MUST be the canonical origin members use. Issuing again revokes the earlier unused link. `suspend_user` deactivates the member and deletes their sessions; there is no reactivation command. Password reset mail is not delivered: the email backend is dummy.
+
 After signing in, open **Hesaplar → Birikim hesabı oluştur**, enter a synthetic account name, choose **USD**, and enter an amount such as `1000.00`. **Genel Bakış** shows the subtotal of saved openings. **Koyu tema** toggles a browser-local display preference. The illustrative preview contributes nothing to totals. The opening is a starting position and produces no savings movement.
 
 The prototype accepts nonnegative USD amounts with up to two fractional places and stores exact integer minor units. Use a decimal point without commas or exponent notation. Names are normalized and unique per owner. Treat this SQLite store as disposable development data. It MUST NOT contain real identities or records or serve as a production migration source.

@@ -1,14 +1,18 @@
-"""Authenticated synthetic account pages; all owner context comes from the session."""
+"""Invitation, recovery and synthetic account pages; owner context comes from the session."""
 
 from uuid import uuid4
 
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import PasswordResetConfirmView, PasswordResetView
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_safe
 
 from .forms import AccountCreationForm
+from .identity import services as identity
+from .identity.forms import InvitationForm, NewPasswordForm, VerifiedPasswordResetForm
 from .services import CreationError, create_savings_account, recorded_accounts, require_owner
 
 
@@ -16,6 +20,59 @@ from .services import CreationError, create_savings_account, recorded_accounts, 
 def csrf_failure(request, reason=""):
     # Do not reflect the middleware reason or submitted values into the response.
     return render(request, "prototype/csrf_error.html", status=403)
+
+
+@sensitive_post_parameters("new_password1", "new_password2")
+@never_cache
+@require_http_methods(["GET", "POST"])
+def accept_invitation(request, token):
+    # GET renders for any token, so a URL cannot be probed for validity.
+    form = InvitationForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            identity.accept_invitation(token, form.cleaned_data["email"], form.cleaned_data["new_password1"])
+        except identity.InvitationError:
+            form.add_error(None, identity.INVALID_INVITATION)
+        else:
+            return redirect("login")
+    return render(request, "prototype/auth_form.html", {
+        "form": form, "heading": "Daveti kabul et", "submit": "Hesabı oluştur",
+        "intro": "Davet edilen e-posta adresinizi girin ve bir şifre belirleyin.",
+    })
+
+
+class ThrottledPasswordResetView(PasswordResetView):
+    form_class = VerifiedPasswordResetForm
+    template_name = "prototype/auth_form.html"
+    email_template_name = "prototype/password_reset_email.txt"
+    subject_template_name = "prototype/password_reset_subject.txt"
+    extra_context = {
+        "heading": "Şifremi unuttum", "submit": "Sıfırlama bağlantısı iste",
+        "intro": "Hesabınızın e-posta adresini girin.",
+    }
+
+    def form_valid(self, form):
+        email = identity.normalize_email(form.cleaned_data["email"])
+        if not (identity.throttle_allows("reset-ip", self.request.META.get("REMOTE_ADDR", ""))
+                and identity.throttle_allows("reset-email", email)):
+            return redirect(self.get_success_url())  # Same response, no mail.
+        return super().form_valid(form)
+
+
+class VerifiedPasswordResetConfirmView(PasswordResetConfirmView):
+    form_class = NewPasswordForm
+    template_name = "prototype/auth_form.html"
+    extra_context = {"heading": "Yeni şifre belirle", "submit": "Şifreyi değiştir"}
+
+    def get_user(self, uidb64):
+        # Django's reset token ignores is_active, so a suspended user's link is refused here.
+        user = super().get_user(uidb64)
+        return user if user and user.is_active and user.email_verified else None
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        identity.clear_throttle("login-email", self.user.email)
+        return response
 
 
 @never_cache

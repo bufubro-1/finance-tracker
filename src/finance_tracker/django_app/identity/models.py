@@ -1,4 +1,4 @@
-"""Define the project's user before the first migration; no financial models."""
+"""The project user, invitations and auth throttle counters; no financial models."""
 
 from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser
@@ -28,6 +28,7 @@ class UserManager(BaseUserManager):
 class User(AbstractUser):
     username = None
     email = models.EmailField(unique=True)
+    email_verified = models.BooleanField(default=False)
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
     objects = UserManager()
@@ -42,3 +43,19 @@ class User(AbstractUser):
     def save(self, *args, **kwargs):
         self.email = type(self).objects.normalize_email(self.email)
         super().save(*args, **kwargs)
+
+
+class Invitation(models.Model):
+    email = models.EmailField()
+    token_hash = models.CharField(max_length=64, unique=True)  # SHA-256; the raw token is never stored.
+    created_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    accepted_user = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL)
+
+
+class AuthThrottle(models.Model):
+    key = models.CharField(max_length=64, unique=True)  # SHA-256 of scope and email or address.
+    window_start = models.DateTimeField()
+    count = models.PositiveIntegerField(default=0)

@@ -2,9 +2,8 @@
 {% block title %}Giriş yap{% endblock %}
 {% block content %}
 <section class="login-panel" aria-labelledby="login-heading">
-  <p class="eyebrow">Yerel geliştirme</p>
   <h1 id="login-heading">Giriş yap</h1>
-  <p class="intro">Finance Tracker'ı denemek için örnek kullanıcı hesabınızla giriş yapın.</p>
+  <p class="intro">E-posta adresiniz ve şifrenizle giriş yapın.</p>
   <form method="post" action="{% url 'login' %}" class="login-form">
     {% csrf_token %}
     {% if form.non_field_errors %}
@@ -20,5 +19,6 @@
     <input type="hidden" name="next" value="{{ next }}">
     <button class="button" type="submit">Giriş yap</button>
   </form>
+  <p><a href="{% url 'password_reset' %}">Şifremi unuttum</a></p>
 </section>
 {% endblock %}

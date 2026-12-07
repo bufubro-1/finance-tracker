@@ -89,7 +89,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-025B — Invite-only release authentication
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Review (owner-authorized 2026-12-07; branch `feat/TASK-025B-invite-auth`; Red round 2 approved; see the [TASK-025B review](../testing/TASK-025B_REVIEW.md)). Not accepted.
 - **WBS / estimate:** 1.7.2 / 16 h, focused tests and notes included.
 - **Dependencies:** TASK-025A, TASK-022B.
 - **Related requirements:** FR-033, FR-034, NFR-013; applicable tests in RTM.

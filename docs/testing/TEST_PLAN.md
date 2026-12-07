@@ -462,7 +462,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-033, NFR-013.
 - **Setup and steps:** Use valid, expired, revoked and replayed invitations; attempt open enrollment.
 - **Expected result:** Only intended email can enroll once through a valid token; hashes/logs do not expose tokens; no public signup.
-- **Status:** Planned — Not Executed.
+- **Status:** Planned — Not Executed as a whole case; not accepted. [TASK-025B](TASK-025B_REVIEW.md) exercised the lifecycle with synthetic identities on SQLite and an operator command; the Admin UI/MFA path (TASK-026/027) and PostgreSQL are not covered.
 
 ### TC-055 — Authentication, recovery and session revocation
 
@@ -470,7 +470,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-034, NFR-013.
 - **Setup and steps:** Test login/logout, suspension, reset, throttling, secure-cookie/CSRF settings and attempted admin-induced takeover.
 - **Expected result:** Release controls pass; generic reset goes to existing verified address; revoked identity/session cannot access private data.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-025A](TASK-025A_REVIEW.md) at `d27f06b`.
+- **Status:** Planned — Not Executed as a whole case; not accepted. [TASK-025B](TASK-025B_REVIEW.md) covers suspension, reset, throttling and cookie/CSRF settings on SQLite; mail delivery and Admin UI/MFA takeover scenarios (TASK-026/027) are not covered. Open release gate: client-address resolution for the auth throttles must be verified before remote release. Earlier subsets were exercised by [TASK-025A](TASK-025A_REVIEW.md) at `d27f06b`.
 
 ### TC-056 — Admin MFA and recovery
 
