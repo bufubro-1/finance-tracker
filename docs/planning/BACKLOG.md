@@ -1,6 +1,6 @@
 # Finance Tracker — Development Backlog
 
-Status: Owner-approved DEC-025 planning baseline. TASK-001, TASK-022A, TASK-025A, TASK-004A1, TASK-022B, TASK-023 and TASK-024 are Completed — Accepted and Integrated within their recorded scopes. M-009 is Completed — Accepted within the scope of the [M-009 closure record](../testing/M-009_CLOSURE.md), which covers its three prototype leaves. TASK-022B was accepted and integrated separately at `a338168`. Deferred/superseded work is not completed.
+Status: Owner-approved DEC-025 planning baseline. TASK-001, TASK-022A, TASK-025A, TASK-004A1, TASK-022B, TASK-023, TASK-024 and TASK-025B are Completed — Accepted and Integrated within their recorded scopes. M-009 is Completed — Accepted within the scope of the [M-009 closure record](../testing/M-009_CLOSURE.md), which covers its three prototype leaves. TASK-022B was accepted and integrated separately at `a338168`. Deferred/superseded work is not completed.
 
 ## Baseline and prototype allocation
 
@@ -89,12 +89,13 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-025B — Invite-only release authentication
 
-- **Type / priority / status:** Executable leaf / Must / In Review (owner-authorized 2026-12-07; branch `feat/TASK-025B-invite-auth`; Red round 2 approved; see the [TASK-025B review](../testing/TASK-025B_REVIEW.md)). Not accepted.
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated.
 - **WBS / estimate:** 1.7.2 / 16 h, focused tests and notes included.
 - **Dependencies:** TASK-025A, TASK-022B.
 - **Related requirements:** FR-033, FR-034, NFR-013; applicable tests in RTM.
 - **Acceptance criteria:** Extend existing Django identity model to email/password membership, expiring hashed single-use invitations, verified-email reset, throttling, suspension/session revocation and secure-cookie/CSRF tests. Synthetic tests only.
 - **Decision gates:** OQ-010.
+- **Accepted evidence:** On 2026-12-07 the owner accepted source revisions `961fd6b` and `0c3d53e` and approved integration into `main` at `0a6dfa0`. Hosted CI passed on the branch (runs 47854863809, 47858850066) and on `main` (run 47860116876). Red independent review round 4 approved the whole branch diff. See the [TASK-025B review](../testing/TASK-025B_REVIEW.md). Interim choices follow [DEC-031](../DECISION_LOG.md#dec-031-interim-release-identity-choices): release invitations stay closed until TASK-026/027, and client-address resolution for throttles is TASK-020 acceptance. OQ-010 stays open.
 
 ### TASK-026 — Roles, ownership policy and private health
 

@@ -1,6 +1,6 @@
 # TASK-025B — Invite-only release authentication review
 
-Status: **Independently reviewed: Red round 4 approves the whole branch diff after fixing round-3 blocker B1. Awaiting owner review; not accepted or integrated.**
+Status: **Accepted and integrated.** On 2026-12-07 the owner accepted `961fd6b` and `0c3d53e` and approved integration into `main` at `0a6dfa0`; hosted CI passed on the branch (runs 47854863809, 47858850066) and on `main` (run 47860116876). Red round 4 approved the whole branch diff. OQ-010 stays open.
 No requirement, test case or milestone is marked complete.
 
 ## Authorization, baseline and scope
