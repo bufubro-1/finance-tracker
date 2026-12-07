@@ -366,7 +366,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** NFR-007.
 - **Setup and steps:** On intended host exercise 10 synthetic users and 3 active sessions with the proposed per-user fixture.
 - **Expected result:** Record real host/versions/read/write timings; compare with approved OQ-003 thresholds without claiming unmeasured support.
-- **Status:** Planned — Not Executed.
+- **Status:** Planned — Not Executed. [TASK-024](TASK-024_REVIEW.md) recorded host and version facts only (review pending); no timings were measured and the OQ-003 thresholds are unapproved.
 
 ### TC-043 — Schema, numeric and ownership integrity
 
@@ -382,7 +382,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-047, NFR-009.
 - **Setup and steps:** After separate authorization follow intended Pi/CasaOS/Compose procedure with synthetic fixtures; restart app/database/jobs.
 - **Expected result:** Private persistent volumes, version compatibility, startup, restart and documented limitations have actual evidence; development server is not deployed.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b`.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b`. [TASK-024](TASK-024_REVIEW.md) recorded intended-host facts and one synthetic runtime smoke test (review pending); no deployment or restart was rehearsed.
 
 ### TC-045 — External failure matrix
 
