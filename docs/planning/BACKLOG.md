@@ -69,12 +69,13 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-023 — GitHub Actions CI
 
-- **Type / priority / status:** Executable leaf / Must / In Progress — Implementation under review.
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated.
 - **WBS / estimate:** 1.5 / 6 h, focused tests and notes included.
 - **Dependencies:** TASK-022B.
 - **Related requirements:** FR-046; applicable tests in RTM.
 - **Acceptance criteria:** Reviewed CI runs applicable synthetic checks without production secrets; add PostgreSQL integration coverage as persistence is introduced. No automatic deployment.
 - **Decision gates:** None.
+- **Accepted evidence:** On 2026-12-07 the owner accepted source revisions `c14f19e` and `2232f09` and approved integration into `main` at `a728464`. Hosted CI passed on the branch (run 47799774491) and on `main` (run 47801114129). See the [TASK-023 review](../testing/TASK-023_REVIEW.md). PostgreSQL coverage remains owed when a driver enters the lock.
 
 ### TASK-024 — Pi and deployment compatibility assessment
 

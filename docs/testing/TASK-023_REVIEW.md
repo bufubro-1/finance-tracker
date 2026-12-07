@@ -1,6 +1,6 @@
 # TASK-023 — GitHub Actions CI review
 
-Status: **Implemented and pushed to the task branch for human review; not accepted or integrated.**
+Status: **Accepted and integrated.** On 2026-12-07 the owner accepted the task and approved its integration into `main` at `a728464`, where hosted CI run [47801114129](https://github.com/bufubro-1/finance-tracker/actions/runs/47801114129) passed. The review-time sections below are historical.
 
 ## Authorization and baseline
 
