@@ -8,7 +8,7 @@ Status: **In progress. Independent (Red) review and the Human Review Gate are pe
 - On 2026-12-07 the owner authorized the task, branch, worktree, task-branch commit and push in the orchestrating session's chat. A separate session wrote this record. Integration into `main` is not authorized.
 - Baseline: `origin/main` at `f7e19bc`. Branch `feat/TASK-024-pi-compatibility`, in a transient task worktree.
 - Predecessor TASK-022B is accepted and integrated. OQ-004 and OQ-008 are acceptance gates and remain open.
-- Scope: documentation only. No Dockerfile or Compose file (TASK-020), no dependency or lock change, no image pull or run, no emulation.
+- Scope: documentation only. No Dockerfile or Compose file (TASK-020), no dependency or lock change, no emulation. Agents pulled and ran no image; the owner ran one synthetic test container on the host.
 
 The two evidence sections below are separate. The [Test Plan](TEST_PLAN.md#strategy-environments-and-fixtures) states: "Do not extrapolate x86 evidence to the Pi."
 
@@ -27,9 +27,9 @@ Collected on 2026-12-07 by the orchestrating session on a local x86_64 Linux mac
 
 No qemu or binfmt emulation was used. Emulation would not be Pi evidence.
 
-## Intended-host evidence (owner-run, read-only, 2026-12-07)
+## Intended-host evidence (owner-run, 2026-12-07)
 
-The owner ran read-only commands on the owner's Pi 5 and supplied the output. Agents did not access the host.
+The owner ran read-only commands and one disposable container test on the owner's Pi 5 and supplied the output. Agents did not access the host and did not reproduce these results.
 
 | Item | Observed |
 |---|---|
@@ -39,21 +39,54 @@ The owner ran read-only commands on the owner's Pi 5 and supplied the output. Ag
 | Host glibc | 2.41. A host fact only; it says nothing about the glibc inside an image. |
 | CasaOS | v0.4.15; systemd service active |
 | Docker Compose | v2.40.1 |
-| Docker daemon | **Not verified.** The login user got "permission denied" on `/var/run/docker.sock` (not in the `docker` group). This limits that user's host access. It does not verify container, mount or network isolation. |
-| Storage | One 59.5 GiB microSD card: 512 MiB boot partition and 59 GiB ext4 root with 31 GiB free (45% used). No SSD or USB disk. |
+| Docker daemon | Client and server 28.5.1, API 1.51, linux/arm64; overlay2; systemd cgroup v2; built-in seccomp profile and cgroup namespaces; live restore off; no `daemon.json`; data root on the microSD root filesystem (30 GiB free, 47% used, later reading) |
+| Docker socket | Owner root, group `docker`, mode 0660; the group has no members; no daemon TCP listener |
+| Existing containers | Seven unrelated containers; none privileged, none mounts the Docker socket, all restart `unless-stopped`; one anonymous local volume |
+| Cloudflare Tunnel | A tunnel connector container is running. Ingress routes, HTTPS and proxy headers and caching rules were not collected. |
+| Storage | One 59.5 GiB microSD card: 512 MiB boot partition and 59 GiB ext4 root with 31 GiB free (45% used, earlier reading). No SSD or USB disk. |
 | Swap | 2 GiB loop device and 2 GiB zram |
+
+### Container runtime smoke test
+
+`docker run --rm` of `python:3.14.8-slim-trixie` (linux/arm64, digest `sha256:fbecd461fc72d21b2143c6eaba25143738079154a6d0ea3da3aec724f50eed4a`), binary-only install of pyarrow 26.0.1, then synthetic arrays (four sums over 5 million int64 values and 20,000 small string arrays).
+
+- CPython 3.14.8, aarch64, page size 16384.
+- Default memory pool: mimalloc. The mimalloc and system pools both completed (peak 170169024 bytes each).
+- jemalloc: `ArrowNotImplementedError`, "This Arrow build does not enable jemalloc".
+
+This is an import and runtime smoke test, not a Streamlit application run or a performance measurement. The image is not selected.
+
+### Host isolation and tunnel
+
+The host is shared with unrelated services. Isolation suitable for real financial data is **not established** at host level. Network findings are recorded privately for the owner under [SECURITY.md](../../SECURITY.md); the owner decides on any host change.
+
+Owner-reported, not agent-verified (2026-12-07): services reached through the tunnel are protected by Cloudflare Access for users the owner allows. The Access policies were not inspected. Access covers only traffic through the tunnel hostnames, not direct network access to the host; direct reachability from the internet was not tested.
+
+Recommendations for TASK-020, not decisions:
+
+- Give Finance Tracker its own Compose network and database container, with no published database port and no shared database or database tool.
+- Run the official `cloudflare/cloudflared` image, pinned by digest, inside that network and route only to the application service. Make the application reachable only through the tunnel with Access.
+- Keep the CasaOS management UI and Docker socket outside every application route.
 
 ## Unsupported and unverified combinations
 
-No combination was shown to be unsupported. None was run on the host, so these are unverified:
+No combination was shown to be unsupported.
 
-- **pyarrow 26.0.1 on the 16K-page kernel.** A wheel that bundles an allocator built for 4K pages may fail on a 16K kernel. Static desk evidence (x86_64, reproduced by the Red reviewer and the orchestrator): the aarch64 wheel's `libarrow.so.2600` contains the string "jemalloc support is not built" and references mimalloc; no wheel among the 41 pins contains a jemalloc file. The jemalloc concern therefore does not apply, but mimalloc on a 16K kernel has not been executed. No import was run on the host, so this stays unverified. pyarrow comes from Streamlit, not Django. Options for the owner, none chosen:
-  1. Build the release image with the Django dependencies only, without Streamlit. Streamlit is a main dependency in `pyproject.toml`, so this needs a packaging and dependency change.
-  2. Test the import on the host under TASK-020.
-  3. Switch the host to the 4K-page kernel (`kernel=kernel8.img`).
+Executed on the host (smoke test only):
+
+- CPython 3.14.8 in the `slim-trixie` ARM64 image. The pyarrow `manylinux_2_28` wheel installed and ran, so this image meets that glibc floor.
+- pyarrow 26.0.1 on the 16K-page kernel with the mimalloc and system pools. This matches the earlier static desk check (jemalloc not built; no jemalloc file in any of the 41 wheels). Valid for this version only; test again on a pyarrow upgrade.
+
+Unverified:
+
 - Every other ARM64 wheel and candidate image on this host: published, never executed.
-- CPython 3.14.8, the development target in DEC-017, inside an ARM64 image.
 - PostgreSQL on this kernel and storage.
+
+pyarrow comes from Streamlit, not Django. Options for the owner, **decision pending, none chosen**:
+
+1. Build the release image with the Django dependencies only and move Streamlit to an optional extra. The orchestrating session recommends this before TASK-020, as a separately approved dependency and packaging change.
+2. Test on the host: done for 26.0.1, passed.
+3. Switch the host to the 4K-page kernel (`kernel=kernel8.img`): not recommended by the orchestrating session.
 
 ## Gaps
 
@@ -64,23 +97,41 @@ No combination was shown to be unsupported. None was run on the host, so these a
 
 ## Open items
 
-- Docker daemon version: needs an owner-run check with elevated rights.
-- Not collected: Cloudflare Tunnel state, Docker socket, network and volume isolation, scheduled command operation, rollback and performance. Host Python was not collected because the intended runtime is containerized.
+- Not collected: tunnel ingress routes, HTTPS and proxy headers, caching rules, isolation of a Finance Tracker stack (none exists), scheduled command operation, rollback and performance. Host Python was not collected because the intended runtime is containerized.
 - Performance is not measured; the OQ-003 thresholds are unapproved.
 - **Storage risk (OQ-008, RISK-020):** PostgreSQL writes on a microSD card raise wear and corruption risk. The persistent-volume location and backup device are undecided (see also OQ-006). Recommendation only: use an SSD for the database volume and keep backups off the device. The owner decides.
+
+## Acceptance-criteria disposition (proposed, owner decides)
+
+Proposed by the orchestrating session. "Met" means the element was checked and recorded; it is not compatibility acceptance or an owner decision.
+
+| Criterion element | Proposed disposition | Owner decision |
+|---|---|---|
+| Pi 5 8 GB host | Met | Pending |
+| CasaOS | Met: version and service state | Pending |
+| Docker Compose | Met: Compose v2.40.1, daemon 28.5.1 | Pending |
+| Cloudflare environment | Partly met: connector running; routes and HTTPS unverified. Defer them to TASK-020. | Pending |
+| ARM64 Python, dependency and image compatibility | Partly executed: wheels published for all 41 pins; only pyarrow 26.0.1 on CPython 3.14.8 ran on the host | Pending |
+| PostgreSQL driver and application server | Gap, not selected; TASK-003 and TASK-020 | Pending |
+| Storage assumptions | Recorded; microSD risk open (OQ-006, OQ-008) | Pending |
+| Unsupported combinations recorded | Met: none found among those checked | Pending |
+| No silent selection or deployment | Met | Pending |
 
 ## Verification
 
 | Check | Environment | Status | Outcome |
 |---|---|---|---|
 | `git diff --check`, including the new file | Task worktree | PASSED | No whitespace errors |
-| Relative links and anchors in changed files | Task worktree | PASSED | 50 relative links resolved, 0 broken |
+| Relative links and anchors in changed files | Task worktree | PASSED | All relative links resolved, 0 broken (rechecked after round 2) |
 | `python -m pytest -q` (docs-only sanity run) | x86_64, existing environment of the main checkout, which supplies the installed package | PASSED | 221 passed; not task-relevant evidence for this docs-only change |
 | Full diff and new file: scope and sensitive data | Task worktree, manual review and pattern search | PASSED | Documentation only; no IP addresses, hostnames or usernames |
-| TC-044, TC-042 | Intended host | NOT RUN | Only host facts were recorded; both cases remain Planned — Not Executed. |
+| Docker daemon, socket and container settings | Intended host, owner-run | NOT APPLICABLE | Fact collection with no pass criterion; host isolation not established |
+| pyarrow 26.0.1 runtime smoke test | Intended host, owner-run container | PASSED | pyarrow 26.0.1 import/runtime smoke test: mimalloc and system pools completed |
+| TC-044, TC-042 | Intended host | NOT RUN | Host facts and one smoke test only; both cases remain Planned — Not Executed. |
 
 ## Review
 
-- Independent (Red) review: a separate read-only Claude Code session reviewed `f7e19bc` plus the uncommitted diff on 2026-12-07 under [AI Review](../agents/AI_REVIEW.md). No blocking findings. It reproduced the wheel check (41/41) and narrowed the pyarrow allocator item, which was applied. Its other notes were applied except as stated below.
-- Acceptance criteria are not fully covered: Cloudflare Tunnel state, Docker daemon version and socket, network and volume isolation were not collected. Before any move to Completed, the owner decides each criterion: met, deferred to TASK-020, or open.
+- Independent (Red) review: a separate read-only Claude Code session reviewed `f7e19bc` plus the uncommitted diff on 2026-12-07 under [AI Review](../agents/AI_REVIEW.md). No blocking findings. It reproduced the wheel check (41/41) and narrowed the pyarrow allocator item, which was applied. Its other notes were applied.
+- The same session reviewed the later host evidence (`3150fdc` plus the uncommitted diff) on 2026-12-07: no blocking findings; its wording, status and attribution notes were applied.
+- Acceptance criteria are not fully covered. Before any move to Completed, the owner decides each row of the disposition table: met, deferred to TASK-020, or open.
 - Owner's Human Review Gate and acceptance: pending.

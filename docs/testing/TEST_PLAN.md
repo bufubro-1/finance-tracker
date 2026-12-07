@@ -382,7 +382,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-047, NFR-009.
 - **Setup and steps:** After separate authorization follow intended Pi/CasaOS/Compose procedure with synthetic fixtures; restart app/database/jobs.
 - **Expected result:** Private persistent volumes, version compatibility, startup, restart and documented limitations have actual evidence; development server is not deployed.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b`. [TASK-024](TASK-024_REVIEW.md) recorded intended-host facts only (review pending); no deployment or restart was rehearsed.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b`. [TASK-024](TASK-024_REVIEW.md) recorded intended-host facts and one synthetic runtime smoke test (review pending); no deployment or restart was rehearsed.
 
 ### TC-045 — External failure matrix
 
