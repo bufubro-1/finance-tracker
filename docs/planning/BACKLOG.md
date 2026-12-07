@@ -79,12 +79,13 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-024 — Pi and deployment compatibility assessment
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Progress — Implementation under review.
 - **WBS / estimate:** 1.6 / 6 h, focused tests and notes included.
 - **Dependencies:** TASK-022B.
 - **Related requirements:** FR-047, NFR-007, NFR-009; applicable tests in RTM.
 - **Acceptance criteria:** Check intended Pi 5 8 GB/CasaOS/Docker Compose/Cloudflare environment, ARM64 Python/dependency/image compatibility and storage assumptions using synthetic data. Record unsupported combinations; no silently selected OS/image versions or deployment.
 - **Decision gates:** OQ-004, OQ-008 as acceptance gates. This task produces their evidence; they need not close before it starts.
+- **Evidence in review:** [TASK-024 review](../testing/TASK-024_REVIEW.md); acceptance pending.
 
 ### TASK-025B — Invite-only release authentication
 
