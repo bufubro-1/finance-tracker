@@ -33,7 +33,7 @@ Use Open, In progress, Ready for verification, Resolved or Dismissed. A resoluti
 
 | Identifier | Record | Status |
 |---|---|---|
-| GOV-AUD-001 | [Main history protection](#gov-aud-001--main-history-protection) | Open |
+| GOV-AUD-001 | [Main history protection](#gov-aud-001--main-history-protection) | Resolved 2026-12-07 |
 | GOV-AUD-002 | [External private reporting](#external-private-reporting) and its [2026-12-02 follow-up](#2026-12-02-follow-up-for-gov-aud-002) | Open |
 | GOV-AUD-003, GOV-AUD-004, GOV-AUD-010, GOV-AUD-011 | No record in the repository | Pending owner information |
 | GOV-AUD-005 to GOV-AUD-009, GOV-AUD-012, GOV-AUD-013, B2-REV-001 | Scope in [Decision Log governance approval evidence](../DECISION_LOG.md#governance-approval-evidence); Batch 2 integrated at `2a17579` | Owner acceptance and GOV-AUD-005 independent re-review confirmed 2026-12-06 |
@@ -65,4 +65,4 @@ Use Open, In progress, Ready for verification, Resolved or Dismissed. A resoluti
 - **Accepted limitation** — Under [DEC-028](../DECISION_LOG.md#dec-028-shared-github-identity), GitHub cannot distinguish actions by the owner and by agents using the same authenticated account. Separate identities and owner-only update restrictions are outside the finding's acceptance requirements. Owner approval for each push still follows the [Git operation authorization](../../BRANCH.md#operation-authorization) process.
 - **Post-enablement push** — On 2026-12-06 the normal authorized integration push of the two-parent merge `f288b56` fast-forwarded `main` from `606096a`. GitHub accepted it. No non-fast-forward or deletion attempt was made.
 - **CI evidence** — [TASK-023](../planning/BACKLOG.md#task-023--github-actions-ci) was accepted and integrated at `a728464` on 2026-12-07. Hosted CI under [FR-046](../requirements/SRS.md#fr-046--ci-verification) and [TC-070](TEST_PLAN.md#tc-070--ci-controls) passed on `main` in run 47801114129. Closing this finding remains an owner decision. The [M-007 release gate](../planning/PROJECT_SCHEDULE.md#milestone-acceptance-and-admission-gates) remains in force.
-- **Status** — Open. Live configuration verification passed. On 2026-12-06 the owner confirmed acceptance of this follow-up as integrated at `606096a`. The owner also confirmed its independent review on 2026-12-06. Remediation is partial pending CI evidence.
+- **Status** — Resolved. Live configuration verification passed. On 2026-12-06 the owner confirmed acceptance of this follow-up as integrated at `606096a`. The owner also confirmed its independent review on 2026-12-06. CI evidence was recorded at `bdde8ac`. On 2026-12-07 the owner resolved this finding: the main history ruleset, post-enablement push evidence and hosted CI evidence satisfy its criteria.
