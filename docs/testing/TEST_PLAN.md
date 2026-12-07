@@ -590,7 +590,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-046.
 - **Setup and steps:** Review/run applicable CI with synthetic fixtures and no deployment secrets.
 - **Expected result:** Applicable tests/checks run; no automatic deploy or production credentials.
-- **Status:** Planned — Not Executed. Workflow implemented in [ci.yml](../../.github/workflows/ci.yml), awaiting first run.
+- **Status:** Executed — Passed for the TASK-023 revision; owner acceptance pending. See the [TASK-023 review](TASK-023_REVIEW.md) and [ci.yml](../../.github/workflows/ci.yml). PostgreSQL coverage is not applicable until a driver enters the lock.
 
 ### TC-071 — Goal value without reservations
 
