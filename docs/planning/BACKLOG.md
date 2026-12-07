@@ -69,7 +69,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-023 — GitHub Actions CI
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Progress — Implementation under review.
 - **WBS / estimate:** 1.5 / 6 h, focused tests and notes included.
 - **Dependencies:** TASK-022B.
 - **Related requirements:** FR-046; applicable tests in RTM.

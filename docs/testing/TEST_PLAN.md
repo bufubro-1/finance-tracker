@@ -590,7 +590,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-046.
 - **Setup and steps:** Review/run applicable CI with synthetic fixtures and no deployment secrets.
 - **Expected result:** Applicable tests/checks run; no automatic deploy or production credentials.
-- **Status:** Planned — Not Executed.
+- **Status:** Planned — Not Executed. Workflow implemented in [ci.yml](../../.github/workflows/ci.yml), awaiting first run.
 
 ### TC-071 — Goal value without reservations
 
