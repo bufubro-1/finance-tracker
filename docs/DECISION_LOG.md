@@ -4,6 +4,14 @@
 
 Historical baseline note (2026-11-05): The owner approved the Savings and Wealth MVP, Early Working Prototype strategy and 264-hour remaining development planning baseline, then authorized this documentation revision. Revised document acceptance remains at the Human Review Gate. Only historical TASK-001 is implemented/accepted; no new application, infrastructure or deployment is authorized by this record.
 
+## DEC-035 ARM64 container test job
+
+- **Status** — Accepted owner decisions, 2026-12-08, given when authorizing TASK-035.
+- **Approval and scope** — The owner asked for Docker-based testing for the ARM64 images and a second CI workflow for it, and approved the task, its records and feature commit and push.
+- **Related records** — [TASK-035](planning/BACKLOG.md), [TASK-023](planning/BACKLOG.md), [DEC-024](#current-approved-revision-decisions), [DEC-030](#dec-030-django-only-release-image) and the [TASK-035 review](testing/TASK-035_REVIEW.md).
+
+`docker/test.Dockerfile` is a test image only, based on `python:3.14.8-slim-trixie` pinned by its multi-arch index digest. It installs `requirements.lock` from binary wheels only and runs the same checks as the CI test job, with no network at run time. The `ARM64 container` workflow builds and runs it on GitHub's native `ubuntu-24.04-arm` runner, so no emulation is involved. The release image, Compose, the PostgreSQL service and deployment stay with TASK-020 under DEC-030. Local ARM64 emulation through QEMU is an optional host step for the owner; agents do not install it.
+
 ## Current approved revision decisions
 
 | ID | Decision | Status / source | Consequences |

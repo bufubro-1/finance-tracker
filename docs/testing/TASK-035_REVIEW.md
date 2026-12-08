@@ -1,0 +1,31 @@
+# TASK-035 — ARM64 container test job review
+
+Status: **Implemented; independent review pending.**
+
+## Authorization and baseline
+
+- Task: TASK-035 — ARM64 container test job; executable Should leaf; 3 h, outside the DEC-025 baseline.
+- On 2026-12-08 the owner asked for Docker-based testing for the ARM64 images and a second CI workflow, and authorized the task, its records ([DEC-035](../DECISION_LOG.md#dec-035-arm64-container-test-job)), implementation and feature commit and push. Merge was not authorized.
+- Baseline: `0a37757`. Branch `feat/TASK-035-arm64-container-ci`, worktree `/tmp/finance-tracker-task-035`. The orchestrator session implemented it, because the implementer session was busy with TASK-027.
+
+## Changes
+
+- `docker/test.Dockerfile`: `python:3.14.8-slim-trixie` pinned by its multi-arch index digest `sha256:fbecd461…eed4a`, the image the owner ran on the Pi under TASK-024. It installs `requirements.lock` with `--only-binary=:all:`, so a missing ARM64 wheel fails the build. Then it does the editable dev install and `pip check`, and runs as an unprivileged user.
+- `docker/run-checks.sh`: the CI test job steps, which are pytest, `django check` and `makemigrations --check --dry-run`, with a temporary SQLite path and a per-run synthetic key. It also prints the machine architecture.
+- `.dockerignore`: an allowlist containing `pyproject.toml`, `requirements.lock`, `src/`, `tests/` and the run script. Secrets, local databases, `.git` and agent folders never enter the build context.
+- `.github/workflows/arm64.yml`: runs on the native `ubuntu-24.04-arm` runner. It has read-only `contents` permission and SHA-pinned checkout with `persist-credentials: false`. It builds the image and runs it with `--network none`. No secrets, registry push or deployment.
+- Records: DEC-035, BACKLOG, SETUP container checks, TESTING, TC-070.
+
+## Verification
+
+| Check | Environment | Status | Outcome |
+|---|---|---|---|
+| Image build | Local Linux x86_64, Docker 29.10.1 legacy builder | PASSED | Binary-only locked install and `pip check` succeeded |
+| Container checks, no network | Same, linux/amd64 | PASSED | 254 passed; Django check clean; no migration changes |
+| Hosted ARM64 workflow | GitHub `ubuntu-24.04-arm` | PENDING | Recorded after the first branch run |
+
+## Limitations
+
+- Local ARM64 emulation was not run: QEMU binfmt is not registered on this host, and registering it is a privileged owner step.
+- The test image is not the release image. Release packaging, Compose, PostgreSQL and deployment stay with TASK-020.
+- The base image digest is a pin. Updating it is a reviewed change.
