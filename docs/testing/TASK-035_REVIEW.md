@@ -22,7 +22,8 @@ Status: **Implemented; independent review pending.**
 |---|---|---|---|
 | Image build | Local Linux x86_64, Docker 29.10.1 legacy builder | PASSED | Binary-only locked install and `pip check` succeeded |
 | Container checks, no network | Same, linux/amd64 | PASSED | 254 passed; Django check clean; no migration changes |
-| Hosted ARM64 workflow | GitHub `ubuntu-24.04-arm` | PENDING | Recorded after the first branch run |
+| Hosted ARM64 workflow | GitHub `ubuntu-24.04-arm`, run 48084381041 at `e345828` | PASSED | `aarch64`, CPython 3.14.8; 254 passed; Django check clean; no migration changes |
+| Hosted x86 CI | GitHub `ubuntu-24.04`, run 48084381006 at `e345828` | PASSED | Existing workflow unchanged |
 
 ## Limitations
 
