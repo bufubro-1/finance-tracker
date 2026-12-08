@@ -109,12 +109,13 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-027 — Required Admin MFA
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated (`v0.7.0`).
 - **WBS / estimate:** 1.9 / 12 h, focused tests and notes included.
 - **Dependencies:** TASK-026.
 - **Related requirements:** FR-051, NFR-013; applicable tests in RTM.
 - **Acceptance criteria:** Admin enrollment/challenge/recovery and session invalidation work; no Admin operations before MFA; lost-factor process does not grant financial access.
 - **Decision gates:** OQ-010.
+- **Accepted evidence:** On 2026-12-08 the owner accepted source revisions `9ddf859`, `640d427` and `262ac4f` under [DEC-034](../DECISION_LOG.md#dec-034-admin-mfa-with-webauthn) and approved integration into `main`. Hosted CI and the ARM64 container run passed at `6fe7d06` (runs 48090042879, 48090042844; aarch64, 271 passed). See the [TASK-027 review](../testing/TASK-027_REVIEW.md). OQ-010 stays open only for Admin address verification (TASK-033).
 
 ### TASK-002 — Exact wealth, savings and date rules
 

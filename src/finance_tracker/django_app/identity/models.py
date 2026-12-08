@@ -1,4 +1,4 @@
-"""The project user, invitations and auth throttle counters; no financial models."""
+"""The project user, invitations, Admin MFA and auth throttle counters; no financial models."""
 
 from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser
@@ -53,6 +53,26 @@ class Invitation(models.Model):
     used_at = models.DateTimeField(null=True, blank=True)
     revoked_at = models.DateTimeField(null=True, blank=True)
     accepted_user = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL)
+
+
+class AdminCredential(models.Model):
+    """One WebAuthn key of the Admin (DEC-034); holds public material only."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="admin_credentials")
+    credential_id = models.CharField(max_length=1364, unique=True)  # Base64url of at most 1023 bytes.
+    public_key = models.BinaryField()
+    sign_count = models.PositiveBigIntegerField(default=0)  # Unsigned 32-bit; synced passkeys stay at 0.
+    nickname = models.CharField(max_length=50, blank=True)
+    created_at = models.DateTimeField()
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+
+class AdminEnrollmentCode(models.Model):
+    """The one live operator-issued code; issuing replaces it and enrollment deletes it."""
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    code_hash = models.CharField(max_length=64)  # SHA-256; the raw code is never stored.
+    expires_at = models.DateTimeField()
 
 
 class AuthThrottle(models.Model):

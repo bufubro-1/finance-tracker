@@ -478,7 +478,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-051, NFR-013.
 - **Setup and steps:** Try Admin operations before enrollment/challenge, after enrollment and after factor recovery.
 - **Expected result:** MFA is required; recovery is controlled and invalidates sessions; it grants no financial access.
-- **Status:** Planned — Not Executed.
+- **Status:** Executed — Passed for the [TASK-027](TASK-027_REVIEW.md) revision on SQLite with a faked WebAuthn boundary, a software-authenticator library round trip and a headless-browser run with a virtual authenticator; owner accepted and integrated on 2026-12-08 (`v0.7.0`). Physical keys, PostgreSQL and the release origin remain unverified.
 
 ### TC-057 — Admin/User access matrix
 

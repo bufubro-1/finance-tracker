@@ -23,7 +23,9 @@ All Django paths are under [the Django package](../../src/finance_tracker/django
 3. The service enforces the owner boundary and transaction scope. SQLite stores the account, exact opening observation in integer minor units, and the submission guard. A matching replay returns the existing account. The opening produces no movement.
 4. Owner-scoped reads feed account cards and the dashboard subtotal. Staff and superuser identities are denied access to financial pages.
 
-Under [DEC-032](../DECISION_LOG.md#dec-032-application-admin-boundary), `admin_views.py` serves membership, pending-invitation revocation and sanitized health pages under `/yonetim/` to non-superuser staff. These routes answer 404 unless the prototype settings enable them, so release settings keep them closed.
+Under [DEC-032](../DECISION_LOG.md#dec-032-application-admin-boundary), `admin_views.py` serves membership, pending-invitation revocation and sanitized health pages under `/yonetim/` to non-superuser staff, in both settings modes.
+
+Under [DEC-034](../DECISION_LOG.md#dec-034-admin-mfa-with-webauthn), an Admin's correct password stores only a short-lived pending login; Django `login()` runs after a WebAuthn assertion in `mfa_views.py`. Every `/yonetim/` request also requires the key that started the session to still exist. `identity/webauthn_adapter.py` is the only module that imports py_webauthn. Keys and enrollment codes are identity models. Each settings mode names one relying-party ID and origin, and a system check rejects an unusable pair. `reset_admin_mfa` is the operator's lost-factor recovery.
 
 ### Prototype schema differences from the data model
 
@@ -45,6 +47,6 @@ The [Python package](../../src/finance_tracker/) retains TASK-001's `__main__.py
 
 ## Release boundary
 
-Release settings define a PostgreSQL configuration contract. The PostgreSQL driver, verified production storage, complete identity lifecycle and authorization, Admin MFA, backup and recovery, reporting, and deployment remain later work. The planned production stack uses Raspberry Pi 5 (8 GB), CasaOS, Docker Compose, and Cloudflare Tunnel with HTTPS. Deployment and compatibility remain subject to their task gates. Generic reminder email is planned, Gemini is later and consent-gated, and Telegram is deferred.
+Release settings define a PostgreSQL configuration contract. The PostgreSQL driver, verified production storage, complete identity lifecycle and authorization, backup and recovery, reporting, and deployment remain later work. The planned production stack uses Raspberry Pi 5 (8 GB), CasaOS, Docker Compose, and Cloudflare Tunnel with HTTPS. Deployment and compatibility remain subject to their task gates. Generic reminder email is planned, Gemini is later and consent-gated, and Telegram is deferred.
 
 See [local setup](../SETUP.md) for the available commands and configuration.

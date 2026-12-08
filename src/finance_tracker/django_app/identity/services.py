@@ -1,10 +1,10 @@
-"""Invitation, membership, health and throttle operations; raw tokens are returned, never stored."""
+"""Invitation, membership, Admin MFA, health and throttle operations; raw tokens are returned, never stored."""
 
 from datetime import timedelta
 import hashlib
 import secrets
 
-from django.contrib.auth import get_user_model
+from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.sessions.models import Session
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -15,12 +15,17 @@ from django.db.models import Q
 from django.views.decorators.debug import sensitive_variables
 
 from ..services import utc_now
-from .models import AuthThrottle, Invitation
+from . import webauthn_adapter
+from .models import AdminCredential, AdminEnrollmentCode, AuthThrottle, Invitation
 
 # Owner-approved 2026-12-07 (DEC-031).
 INVITATION_LIFETIME = timedelta(hours=72)
 THROTTLE_WINDOW = timedelta(minutes=15)
-THROTTLE_LIMITS = {"login-email": 5, "login-ip": 30, "reset-email": 3, "reset-ip": 20}
+THROTTLE_LIMITS = {
+    "login-email": 5, "login-ip": 30, "reset-email": 3, "reset-ip": 20,
+    "mfa-user": 5, "mfa-ip": 30, "enroll-email": 5, "enroll-ip": 30,
+}
+ENROLLMENT_LIFETIME = timedelta(minutes=15)  # DEC-034.
 
 INVALID_INVITATION = "Davet bağlantısı geçersiz veya süresi dolmuş. Yeni bir davet isteyin."
 
@@ -39,6 +44,10 @@ class LastAdminError(MembershipError):
 
 class InvitationError(ValueError):
     pass
+
+
+class MfaError(ValueError):
+    """One generic rejection for every key or enrollment failure."""
 
 
 def is_admin(user):
@@ -129,6 +138,17 @@ def _locked_member(email):
     return user
 
 
+def _end_sessions(user):
+    """Delete the user's signed-in sessions and any login waiting for their key."""
+    # shortcut: decodes every session row, index sessions by user if membership grows large.
+    ended = []
+    for session in Session.objects.iterator():
+        data = session.get_decoded()
+        if data.get("_auth_user_id") == str(user.pk) or data.get("mfa_pending", {}).get("user") == user.pk:
+            ended.append(session.pk)
+    Session.objects.filter(pk__in=ended).delete()
+
+
 def suspend_user(email, *, actor=None):
     with transaction.atomic():
         # DEC-032 allows one Admin, so this protects it; locking in one order also covers extra rows.
@@ -142,11 +162,7 @@ def suspend_user(email, *, actor=None):
             raise LastAdminError("That is the last active Admin; nothing changed.")
         user.is_active = False
         user.save(update_fields=["is_active"])
-        # shortcut: decodes every session row, index sessions by user if membership grows large.
-        Session.objects.filter(pk__in=[
-            session.pk for session in Session.objects.iterator()
-            if session.get_decoded().get("_auth_user_id") == str(user.pk)
-        ]).delete()
+        _end_sessions(user)
 
 
 def reactivate_user(email, *, actor):
@@ -176,7 +192,111 @@ def create_admin(email, password):
             raise MembershipError("An Admin already exists; only one Admin is allowed. Nothing changed.")
         if User.objects.filter(email__iexact=email).exists():
             raise MembershipError("That address already belongs to a member; no Admin created.")
-        User.objects.create_user(email, password, is_staff=True)  # Unverified: no mail proved the address.
+        user = User.objects.create_user(email, password, is_staff=True)  # Unverified: no mail proved the address.
+        return issue_enrollment_code(user)
+
+
+def mfa_verified(user, credential_pk):
+    """An Admin session counts only while the key that started it still exists."""
+    return is_admin(user) and AdminCredential.objects.filter(pk=credential_pk, user=user).exists()
+
+
+def credential_ids(user):
+    return list(user.admin_credentials.order_by("pk").values_list("credential_id", flat=True))
+
+
+def issue_enrollment_code(user, *, clock=utc_now):
+    """Operator commands only; the new code replaces any earlier one."""
+    code = secrets.token_urlsafe(16)
+    AdminEnrollmentCode.objects.update_or_create(user=user, defaults={
+        "code_hash": _digest(code), "expires_at": clock() + ENROLLMENT_LIFETIME,
+    })
+    return code
+
+
+@sensitive_variables("password", "code")
+def check_enrollment(email, password, code, *, clock=utc_now):
+    """Return (Admin, code digest) for a correct password and live code, else None."""
+    user = authenticate(username=email, password=password)
+    if user is None or not is_admin(user):
+        return None
+    row = AdminEnrollmentCode.objects.filter(user=user, expires_at__gt=clock()).first()
+    if row is None or not secrets.compare_digest(row.code_hash, _digest(code)):
+        return None
+    return user, row.code_hash
+
+
+def register_credential(user, response, challenge, *, code_hash=None, session_credential=None,
+                        nickname="", clock=utc_now):
+    """Store a new key, authorized by an enrollment code or by a key-verified session."""
+    try:
+        credential_id, public_key, sign_count = webauthn_adapter.verify_registration(response, challenge)
+        with transaction.atomic():
+            # Same row reset_admin_mfa locks, so a key cannot slip in behind a reset.
+            get_user_model().objects.select_for_update().get(pk=user.pk)
+            if code_hash is None:
+                authorized = mfa_verified(user, session_credential)
+            else:  # Conditional delete: exactly one request can consume the code.
+                authorized, _ = AdminEnrollmentCode.objects.filter(
+                    user=user, code_hash=code_hash, expires_at__gt=clock(),
+                ).delete()
+            if not authorized:
+                raise MfaError
+            AdminCredential.objects.create(
+                user=user, credential_id=credential_id, public_key=public_key,
+                sign_count=sign_count, nickname=nickname.strip()[:50], created_at=clock(),
+            )
+    except (webauthn_adapter.WebAuthnError, IntegrityError):
+        raise MfaError from None
+
+
+def verify_assertion(user, response, challenge, *, clock=utc_now):
+    """Return this user's key that signed the challenge, with its counter advanced."""
+    try:
+        credential_id = webauthn_adapter.credential_id(response)
+        with transaction.atomic():
+            key = AdminCredential.objects.select_for_update().filter(
+                user=user, credential_id=credential_id,
+            ).first()
+            if key is None:
+                raise MfaError
+            count = webauthn_adapter.verify_authentication(
+                response, challenge, bytes(key.public_key), key.sign_count,
+            )
+            # A counter that does not advance suggests a cloned key; 0 and 0 means it never counts.
+            if (count or key.sign_count) and count <= key.sign_count:
+                raise MfaError
+            key.sign_count, key.last_used_at = count, clock()
+            key.save(update_fields=["sign_count", "last_used_at"])
+    except webauthn_adapter.WebAuthnError:
+        raise MfaError from None
+    return key
+
+
+def remove_credential(user, pk):
+    """Remove one of several keys; return False for a key that is not this user's."""
+    with transaction.atomic():
+        keys = {key.pk: key for key in user.admin_credentials.select_for_update().order_by("pk")}
+        if pk not in keys:
+            return False
+        if len(keys) == 1:
+            raise MfaError  # Only reset_admin_mfa removes the last key.
+        keys[pk].delete()
+    return True
+
+
+def reset_admin_mfa(email):
+    """Operator lost-factor recovery (DEC-034): no keys, no sessions, one new code."""
+    with transaction.atomic():
+        user = _locked_member(email)
+        if not user.is_staff or user.is_superuser:
+            raise MembershipError("That address is not the Admin; nothing changed.")
+        user.admin_credentials.all().delete()
+        _end_sessions(user)
+        code = issue_enrollment_code(user)
+        clear_throttle("enroll-email", user.email)
+        clear_throttle("mfa-user", user.pk)
+    return code
 
 
 def health():

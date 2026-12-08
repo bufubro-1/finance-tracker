@@ -50,7 +50,7 @@ python -m finance_tracker.django_app
 
 Provisioning prompts for a development-only password twice using hidden input and creates the ordinary `sample@example.invalid` identity. It leaves an existing identity and password intact. It requires the prototype settings module, SQLite, and explicit migrations. Run provisioning on first setup, then use the existing synthetic identity.
 
-Open `http://127.0.0.1:8000`. The launcher forces loopback and development settings, accepts an optional `--port`, and does not run migrations or provision users. Use Ctrl+C to stop it. On later starts, reuse the database path and activate the environment. Reuse the same signing key to retain sessions across restarts.
+Open `http://127.0.0.1:8000`; use `http://localhost:8000` for anything involving the Admin (see below). The launcher forces loopback and development settings, accepts an optional `--port`, and does not run migrations or provision users. Use Ctrl+C to stop it. On later starts, reuse the database path and activate the environment. Reuse the same signing key to retain sessions across restarts.
 
 Invite-only membership uses three operator commands, run in a shell with the same environment, including `DJANGO_SETTINGS_MODULE`:
 
@@ -60,9 +60,23 @@ python -m django revoke_invitation member@example.invalid
 python -m django suspend_user member@example.invalid
 ~~~
 
-Issuing is development-only for now: `issue_invitation` refuses any other settings module, and release invitations stay closed until the Admin interface and Admin MFA exist (TASK-026/027) and until mail delivery to the invited address exists (DEC-032). It prints the invitation path once; open it under `http://127.0.0.1:8000`. The path is a bearer secret: hand it only to the intended person, keep it out of retained scrollback and logs, and never redirect or pipe it to a file. Issuing again revokes the earlier unused invitation. `suspend_user` deactivates the member and deletes their sessions; there is no reactivation command. Password reset mail is not delivered: the email backend is dummy.
+Issuing is development-only for now: `issue_invitation` refuses any other settings module, and release invitations stay closed until mail delivery to the invited address exists (DEC-032). It prints the invitation path once; open it under `http://127.0.0.1:8000`. The path is a bearer secret: hand it only to the intended person, keep it out of retained scrollback and logs, and never redirect or pipe it to a file. Issuing again revokes the earlier unused invitation. `suspend_user` deactivates the member and deletes their sessions; there is no reactivation command. Password reset mail is not delivered: the email backend is dummy.
 
-`python -m django create_admin admin@example.invalid` creates a separate Admin identity with a hidden password prompt; it works once, because only one Admin is allowed. Until reset mail exists, the host operator recovers a lost password with `python -m django changepassword admin@example.invalid`, typing the address in lowercase in an interactive terminal. With the prototype settings, signing in as that Admin opens `/yonetim/` (members, suspension, pending-invitation revocation and system status); only ordinary members can be reactivated there.
+### Application Admin and its security key
+
+The Admin is a separate identity that signs in with a password and a WebAuthn security key or passkey ([DEC-034](DECISION_LOG.md#dec-034-admin-mfa-with-webauthn)). A password alone signs nobody in. Open every Admin page at `http://localhost:8000`, not `127.0.0.1`: a WebAuthn relying-party ID cannot be an IP address. The prototype expects port 8000, so `--port` breaks key operations. A database created before TASK-027 needs `python -m django migrate --noinput` first.
+
+~~~bash
+python -m django create_admin admin@example.invalid       # first setup; works once
+python -m django reset_admin_mfa admin@example.invalid    # lost key, or an Admin created before TASK-027
+~~~
+
+1. Either command prints a single-use enrollment code, valid for 15 minutes. Keep it out of retained scrollback and logs, and never redirect or pipe it to a file.
+2. Open `http://localhost:8000/login/anahtar-kaydi/`, enter the Admin email, password and code, then register the key.
+3. Sign in at `http://localhost:8000/login/` and confirm with the key. This opens `/yonetim/` (members, suspension, pending-invitation revocation, system status and keys); only ordinary members can be reactivated there.
+4. Under **Anahtarlar**, add a second key as a backup. This is recommended, not required. Adding or removing a key needs a key confirmation from the last five minutes, and the last key cannot be removed there. Removing a key ends every session that signed in with it, including your own.
+
+If a code expires, run `reset_admin_mfa` again. There are no backup codes. `reset_admin_mfa` removes every Admin key, ends every Admin session and prints a new code; it grants no financial access. Until reset mail exists, the host operator recovers a lost password with `python -m django changepassword admin@example.invalid`, typing the address in lowercase in an interactive terminal. That does not remove or bypass the key.
 
 After signing in, open **Hesaplar → Birikim hesabı oluştur**, enter a synthetic account name, choose **USD**, and enter an amount such as `1000.00`. **Genel Bakış** shows the subtotal of saved openings. **Koyu tema** toggles a browser-local display preference. The illustrative preview contributes nothing to totals. The opening is a starting position and produces no savings movement.
 
@@ -117,6 +131,8 @@ TASK-022B implements explicit release selection through `DJANGO_SETTINGS_MODULE=
 | `SECRET_KEY` or `SECRET_KEY_FILE` | Required independent signing key. At least 50 characters after trimming whitespace and five distinct characters. Exclude line breaks and the `django-insecure-` prefix. Generate it privately. |
 | `ALLOWED_HOSTS` | Required comma-separated exact lowercase hosts or IP literals. Bracket IPv6. Exclude schemes, ports, wildcards, and suffix rules. |
 | `CSRF_TRUSTED_ORIGINS` | Required comma-separated exact HTTPS origins matching allowed hosts. An explicit port is allowed. Exclude paths, queries, fragments, credentials, and wildcards. |
+| `WEBAUTHN_ORIGIN` | Required. The one HTTPS origin where the Admin uses a key; it must be one of `CSRF_TRUSTED_ORIGINS`. Never derived from the request. |
+| `WEBAUTHN_RP_ID` | Required domain name equal to the WebAuthn origin's host or a parent of it, never an IP address. Registered keys are bound to it; changing it requires `reset_admin_mfa` and new enrollment. |
 | `DB_NAME`, `DB_USER` | Required ASCII identifiers, up to 63 characters. Start with a letter or underscore, then use letters, digits, or underscores. Review limited runtime privileges during release preparation. |
 | `DB_PASSWORD` or `DB_PASSWORD_FILE` | Required nonblank password without NUL or line breaks. |
 | `DB_HOST` | Required exact host or IP for the later reviewed private service. Validate network isolation separately. |

@@ -1,12 +1,15 @@
-# Linux x86_64 / Python 3.14.8 environment, also verified on aarch64 (TASK-035); TASK-022A adds Django foundations.
+# Linux x86_64 / Python 3.14.8 environment, also verified on aarch64 (TASK-035); TASK-022A adds Django foundations, TASK-027 WebAuthn.
 # Exact direct, transitive, build, and test versions; install with pip.
 altair==6.3.0
 asgiref==3.13.0
 anyio==4.16.0
 attrs==26.1.0
+cbor2==6.3.0
 certifi==2026.10.23
+cffi==2.1.1
 charset-normalizer==3.5.2
 click==8.5.0
+cryptography==51.0.1
 Django==5.2.19
 h11==0.16.0
 idna==3.20
@@ -25,8 +28,12 @@ pip==26.2.1
 pluggy==1.7.0
 protobuf==7.36.2
 pyarrow==26.0.1
+pyasn1==0.6.5
+pyasn1_modules==0.4.2
+pycparser==3.12
 pydeck==0.9.3
 Pygments==2.21.0
+pyOpenSSL==26.5.1
 pytest==9.2.0
 python-dateutil==4.0.0
 python-multipart==0.0.33
@@ -42,4 +49,5 @@ tzdata==2026.6
 urllib3==2.8.0
 uvicorn==0.54.0
 watchdog==6.0.0
+webauthn==3.0.1
 websockets==17.4

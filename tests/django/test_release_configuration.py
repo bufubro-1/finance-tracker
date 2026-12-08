@@ -19,6 +19,8 @@ def release_env(prototype_env):
         PREFIX + "DB_USER": "synthetic_runtime",
         PREFIX + "DB_PASSWORD": "synthetic-db-PRIVATE-SENTINEL",
         PREFIX + "DB_HOST": "postgres",
+        PREFIX + "WEBAUTHN_RP_ID": "finance.example.invalid",
+        PREFIX + "WEBAUTHN_ORIGIN": "https://finance.example.invalid",
         PREFIX + "STATIC_ROOT": str(Path(prototype_env["FINANCE_TRACKER_PROTOTYPE_DATABASE_PATH"]).parent / "static-assets"),
     })
     return env
@@ -39,6 +41,8 @@ socket.socket.connect = reject
 import finance_tracker.django_app.settings_release as release
 assert not release.DEBUG
 assert release.ALLOWED_HOSTS == ["finance.example.invalid"]
+assert release.WEBAUTHN_RP_ID == "finance.example.invalid"
+assert release.WEBAUTHN_ORIGIN == "https://finance.example.invalid"
 assert release.CSRF_TRUSTED_ORIGINS == ["https://finance.example.invalid"]
 db = release.DATABASES["default"]
 assert db["ENGINE"] == "django.db.backends.postgresql"
@@ -62,6 +66,7 @@ assert not any(m.startswith(("psycopg", "google.genai", "telegram")) for m in sy
 
 @pytest.mark.parametrize("name", [
     "SECRET_KEY", "ALLOWED_HOSTS", "CSRF_TRUSTED_ORIGINS", "DB_NAME", "DB_USER", "DB_PASSWORD", "DB_HOST", "STATIC_ROOT",
+    "WEBAUTHN_RP_ID", "WEBAUTHN_ORIGIN",
 ])
 def test_missing_release_inputs_fail_without_development_fallback(run_django, release_env, name):
     release_env.pop(PREFIX + name)
@@ -73,6 +78,11 @@ def test_missing_release_inputs_fail_without_development_fallback(run_django, re
 
 @pytest.mark.parametrize("name,value", [
     ("SECRET_KEY", "short-PRIVATE-SENTINEL"),
+    ("WEBAUTHN_RP_ID", "other-PRIVATE-SENTINEL.invalid"),
+    ("WEBAUTHN_RP_ID", "invalid"),
+    ("WEBAUTHN_RP_ID", "127.0.0.1"),
+    ("WEBAUTHN_ORIGIN", "http://finance.example.invalid"),
+    ("WEBAUTHN_ORIGIN", "https://PRIVATE-SENTINEL.example.invalid"),
     ("SECRET_KEY", "x" * 60),
     ("SECRET_KEY", "django-insecure-" + "synthetic-PRIVATE-SENTINEL" * 3),
     ("SECRET_KEY", "synthetic-PRIVATE-SENTINEL\n" * 3),
@@ -133,8 +143,9 @@ assert development.DATABASES is not release.DATABASES
     ("127.0.0.1", "https://127.0.0.1"),
 ])
 def test_exact_hosts_and_explicit_https_ports(run_django, release_env, host, origin):
-    release_env[PREFIX + "ALLOWED_HOSTS"] = host
-    release_env[PREFIX + "CSRF_TRUSTED_ORIGINS"] = origin
+    # The WebAuthn relying party needs a domain name, so IP forms are listed beside one.
+    release_env[PREFIX + "ALLOWED_HOSTS"] = host + ",finance.example.invalid"
+    release_env[PREFIX + "CSRF_TRUSTED_ORIGINS"] = origin + ",https://finance.example.invalid"
     release_env[PREFIX + "DB_HOST"] = "[::1]"
     run_django('''
 import finance_tracker.django_app.settings_release as release

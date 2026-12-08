@@ -1,0 +1,16 @@
+{% load static %}
+<form method="post" action="{{ action }}" class="login-form" data-webauthn="{{ mode }}">
+  {% csrf_token %}
+  <input type="hidden" name="credential">
+  {% if nickname %}
+  <div class="form-field">
+    <label for="id_nickname">Anahtar adı (isteğe bağlı)</label>
+    <input type="text" id="id_nickname" name="nickname" maxlength="50" autocomplete="off">
+  </div>
+  {% endif %}
+  <p data-webauthn-status role="alert"></p>
+  <noscript><p role="alert">Güvenlik anahtarı için JavaScript gerekli.</p></noscript>
+  <button class="button" type="submit">{{ button }}</button>
+</form>
+{{ options|json_script:"webauthn-options" }}
+<script src="{% static 'prototype/webauthn.js' %}" defer></script>

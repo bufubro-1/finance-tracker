@@ -13,7 +13,8 @@ class Command(MemberCommand):
     def run(self, email):
         password = read_password("Admin password")
         try:
-            create_admin(email, password)
+            code = create_admin(email, password)
         except ValidationError as error:
             raise CommandError(" ".join(error.messages) + " No user created.") from None
         self.stdout.write(self.style.SUCCESS("Admin created."))
+        self.write_code(code)

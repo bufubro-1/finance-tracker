@@ -68,6 +68,21 @@ def host(value):
         ))
 
 
+def relying_party_matches(rp_id, origin):
+    """A domain RP ID equal to or above the origin's host; HTTPS except on localhost."""
+    try:
+        parts = urlsplit(origin)
+        origin_host = parts.hostname or ""
+        if not host(rp_id) or (rp_id != "localhost" and "." not in rp_id):
+            return False
+        if rp_id.replace(".", "").isdigit():  # IPv4; IPv6 literals fail the dot rule above.
+            return False
+    except ValueError:
+        return False
+    return ((origin_host == rp_id or origin_host.endswith("." + rp_id))
+            and (parts.scheme == "https" or (parts.scheme == "http" and rp_id == "localhost")))
+
+
 def release_configuration(env):
     """Return a settings dictionary, without loading the PostgreSQL driver."""
     prefix = "FINANCE_TRACKER_RELEASE_"
@@ -93,6 +108,14 @@ def release_configuration(env):
                 raise ValueError
     except ValueError:
         invalid(origins_name, "requires exact HTTPS origins matching allowed hosts, without paths or credentials")
+    origin_name = prefix + "WEBAUTHN_ORIGIN"
+    webauthn_origin = required(env, origin_name)
+    if webauthn_origin not in origins:
+        invalid(origin_name, "requires one of the trusted HTTPS origins")
+    rp_name = prefix + "WEBAUTHN_RP_ID"
+    rp_id = required(env, rp_name)
+    if not relying_party_matches(rp_id, webauthn_origin):
+        invalid(rp_name, "requires the WebAuthn origin's domain name or a parent domain of it")
     db = {}
     for option in ("NAME", "USER"):
         name = prefix + "DB_" + option
@@ -123,6 +146,7 @@ def release_configuration(env):
         invalid(static_name, "requires a dedicated absolute static-assets directory")
     return {
         "SECRET_KEY": key, "ALLOWED_HOSTS": hosts, "CSRF_TRUSTED_ORIGINS": origins,
+        "WEBAUTHN_RP_ID": rp_id, "WEBAUTHN_ORIGIN": webauthn_origin,
         "DATABASES": {"default": db}, "STATIC_ROOT": static_root,
         "SECURE_PROXY_SSL_HEADER": ("HTTP_X_FORWARDED_PROTO", "https") if proxy == "true" else None,
     }
