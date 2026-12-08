@@ -15,7 +15,7 @@ COPY requirements.lock ./
 # Binary wheels only, so a missing ARM64 wheel fails the build instead of compiling.
 RUN python -m pip install --only-binary=:all: -r requirements.lock
 
-COPY --chown=tester:tester . .
+COPY . .
 RUN python -m pip install --no-build-isolation --no-deps -e '.[dev]' \
     && python -m pip check
 

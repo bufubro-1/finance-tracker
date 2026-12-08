@@ -1,6 +1,6 @@
 # TASK-035 — ARM64 container test job review
 
-Status: **Implemented; independent review found no blockers. The fix round addresses Important 1 (page-size scope) and nits 2–5.**
+Status: **Implemented; independent review and fix-round re-check found no blockers; every finding is closed.**
 
 ## Authorization and baseline
 
@@ -10,7 +10,7 @@ Status: **Implemented; independent review found no blockers. The fix round addre
 
 ## Changes
 
-- `docker/test.Dockerfile`: `python:3.14.8-slim-trixie` pinned by its multi-arch index digest `sha256:fbecd461…eed4a`, the image the owner ran on the Pi under TASK-024. It installs `requirements.lock` with `--only-binary=:all:`, so a missing ARM64 wheel fails the build. Then it does the editable dev install and `pip check`, and runs as an unprivileged user.
+- `docker/test.Dockerfile`: `python:3.14.8-slim-trixie` pinned by its multi-arch index digest `sha256:fbecd461…eed4a`, the image the owner ran on the Pi under TASK-024. The source tree stays root-owned, so it is read-only for the test user. It installs `requirements.lock` with `--only-binary=:all:`, so a missing ARM64 wheel fails the build. Then it does the editable dev install and `pip check`, and runs as an unprivileged user.
 - `docker/run-checks.sh`: the CI test job steps, which are pytest, `django check` and `makemigrations --check --dry-run`, with a temporary SQLite path and a per-run synthetic key. It also prints the machine architecture.
 - `.dockerignore`: an allowlist containing `pyproject.toml`, `requirements.lock`, `src/`, `tests/` and the run script. Secrets, local databases, `.git` and agent folders never enter the build context.
 - `.github/workflows/arm64.yml`: runs on the native `ubuntu-24.04-arm` runner. It has read-only `contents` permission and SHA-pinned checkout with `persist-credentials: false`. It builds the image and runs it with `--network none`. No secrets, registry push or deployment.
@@ -24,6 +24,7 @@ Status: **Implemented; independent review found no blockers. The fix round addre
 | Container checks, no network | Same, linux/amd64 | PASSED | 254 passed; Django check clean; no migration changes |
 | Hosted ARM64 workflow | GitHub `ubuntu-24.04-arm`, run 48084381041 at `e345828` | PASSED | `aarch64`, CPython 3.14.8; 254 passed; Django check clean; no migration changes |
 | Hosted x86 CI | GitHub `ubuntu-24.04`, run 48084381006 at `e345828` | PASSED | Existing workflow unchanged |
+| Fix round, hosted | ARM64 run 48086173891 and CI run 48086173894 at `5fd38c4` | PASSED | `aarch64`, pagesize 4096, 254 passed |
 
 ## Limitations
 
