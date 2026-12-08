@@ -109,7 +109,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-027 — Required Admin MFA
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Progress (owner authorized implementation 2026-12-08; WebAuthn per DEC-034).
 - **WBS / estimate:** 1.9 / 12 h, focused tests and notes included.
 - **Dependencies:** TASK-026.
 - **Related requirements:** FR-051, NFR-013; applicable tests in RTM.

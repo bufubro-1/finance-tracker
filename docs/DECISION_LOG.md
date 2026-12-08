@@ -4,6 +4,22 @@
 
 Historical baseline note (2026-11-05): The owner approved the Savings and Wealth MVP, Early Working Prototype strategy and 264-hour remaining development planning baseline, then authorized this documentation revision. Revised document acceptance remains at the Human Review Gate. Only historical TASK-001 is implemented/accepted; no new application, infrastructure or deployment is authorized by this record.
 
+## DEC-034 Admin MFA with WebAuthn
+
+- **Status** — Accepted owner decisions, 2026-12-08, given when authorizing TASK-027 implementation. Resolves OQ-010 except Admin address verification (TASK-033).
+- **Approval and scope** — The owner chose the second factor, lost-factor recovery, enrollment bootstrap and release opening for TASK-027, and approved the new dependency.
+- **Related records** — [TASK-027](planning/BACKLOG.md), [OQ-010](#open-decisions-and-implementation-gates), [DEC-032](#dec-032-application-admin-boundary), [DEC-024](#current-approved-revision-decisions) and [DEC-030](#dec-030-django-only-release-image).
+
+The Admin second factor is WebAuthn (security key or passkey). The owner approved the `webauthn==3.0.1` dependency (Duo Labs py_webauthn) and its transitive packages in the release dependency set. The Admin may register more than one key; a second key is recommended, not required.
+
+A password alone never authenticates an Admin. The Admin session starts only after a successful WebAuthn assertion. No `/yonetim/` operation is reachable before it.
+
+First enrollment needs the password and a single-use enrollment code. The operator commands `create_admin` and `reset_admin_mfa` print the code; it expires after 15 minutes and is stored only as a digest.
+
+Lost-factor recovery is operator-only. The host operator runs `reset_admin_mfa`, which removes the Admin's keys, ends every Admin session and issues a new enrollment code. Recovery grants no financial access. There are no backup codes.
+
+The release settings open the `/yonetim/` surface under this MFA, superseding DEC-032's "release refuses every `/yonetim/` route until TASK-027". The WebAuthn relying-party ID and origin come from configuration. Release startup fails when they are unset. Under DEC-024 the release origin is the HTTPS Cloudflare Tunnel hostname. Keys are bound to that hostname. The prototype uses `localhost`. Real users and sensitive data still wait for M-007.
+
 ## Current approved revision decisions
 
 | ID | Decision | Status / source | Consequences |
@@ -184,7 +200,7 @@ Scope: package/configuration, minimal loopback Streamlit shell, adapters disable
 | OQ-007 | Original ledger-opening replay fields deferred; review equivalent atomic update/version/replay mechanism. | Owner/key uniqueness plus canonical payload fingerprint and version checks; same intent once, different payload rejected. | TASK-003/004A2/028. |
 | OQ-008 | Verify intended Pi 5/CasaOS/OS/Compose/Tunnel environment and persistent storage. | Record versions/images/ARM64 availability, Docker/socket/network/volume isolation, scheduled command operation and rollback. No compatibility claim yet. | TASK-024 and separately authorized TASK-020. Evidence, open: [TASK-024 review](testing/TASK-024_REVIEW.md). |
 | OQ-009 | Select domain, SMTP provider, delivery credentials and verified sender; document provider data transit. | Generic reminders with authenticated application link, no financial details, report attachments or bearer access. | TASK-033/020 before live sending or remote release. |
-| OQ-010 | Review release identity/MFA lifecycle and recovery implementation/library. | Standard Django foundations; no Admin superuser/impersonation/password-setting/email-change takeover; safe bootstrap/last-Admin recovery. | TASK-025B/026/027 before release. Interim TASK-025B choices: [DEC-031](#dec-031-interim-release-identity-choices). Admin boundary, bootstrap and last-Admin rules: [DEC-032](#dec-032-application-admin-boundary). One Admin only. Interim lost-password recovery is the host operator's `changepassword`. Open: Admin MFA, lost-factor recovery and Admin address verification for mail reset (TASK-027/033). |
+| OQ-010 | Review release identity/MFA lifecycle and recovery implementation/library. | Standard Django foundations; no Admin superuser/impersonation/password-setting/email-change takeover; safe bootstrap/last-Admin recovery. | TASK-025B/026/027 before release. Interim TASK-025B choices: [DEC-031](#dec-031-interim-release-identity-choices). Admin boundary, bootstrap and last-Admin rules: [DEC-032](#dec-032-application-admin-boundary). One Admin only. Interim lost-password recovery is the host operator's `changepassword`. Admin MFA, enrollment and lost-factor recovery: [DEC-034](#dec-034-admin-mfa-with-webauthn). Open: Admin address verification for mail reset (TASK-033). |
 | OQ-011 | Later Gemini configuration, cost and safe explanation acceptance. | Fakes in tests; exact request-specific user consent; no scheduled AI or personalized security buy/sell recommendations. | TASK-014/015, outside MVP. |
 
 ## Change control
