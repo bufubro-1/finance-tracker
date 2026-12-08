@@ -1,0 +1,35 @@
+# Finance Tracker ARM64 container checks (TASK-035, DEC-035): synthetic checks only.
+# Runs the CI test job inside docker/test.Dockerfile on a native ARM64 runner,
+# the Raspberry Pi 5 instruction set family (DEC-024). The runner uses 4K pages
+# and a newer CPU: this shows aarch64 wheel, install and test compatibility, not
+# Pi 5 (16K pages, Cortex-A76) runtime compatibility (TASK-024/TASK-020).
+# No repository secrets, no registry push, no deployment, no environments.
+name: ARM64 container
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arm64-${{ github.ref }}
+  # Keep every main run so each main commit has a result.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build test image
+        run: docker build --pull -f docker/test.Dockerfile -t finance-tracker-test:ci .
+
+      - name: Run checks without network
+        run: docker run --rm --network none finance-tracker-test:ci

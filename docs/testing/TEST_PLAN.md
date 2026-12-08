@@ -590,7 +590,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-046.
 - **Setup and steps:** Review/run applicable CI with synthetic fixtures and no deployment secrets.
 - **Expected result:** Applicable tests/checks run; no automatic deploy or production credentials.
-- **Status:** Executed — Passed for the TASK-023 revision; owner accepted and integrated at `a728464`. See the [TASK-023 review](TASK-023_REVIEW.md) and [ci.yml](../../.github/workflows/ci.yml). PostgreSQL coverage is not applicable until a driver enters the lock.
+- **Status:** Executed — Passed for the TASK-023 revision; owner accepted and integrated at `a728464`. See the [TASK-023 review](TASK-023_REVIEW.md) and [ci.yml](../../.github/workflows/ci.yml). PostgreSQL coverage is not applicable until a driver enters the lock. TASK-035 adds the ARM64 container workflow; see the [TASK-035 review](TASK-035_REVIEW.md).
 
 ### TC-071 — Goal value without reservations
 

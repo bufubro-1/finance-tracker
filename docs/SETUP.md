@@ -19,6 +19,17 @@ Fish uses `source .venv/bin/activate.fish`. The install commands are otherwise t
 
 [pyproject.toml](../pyproject.toml) declares direct requirements, developer extras, and the setuptools build backend. [requirements.lock](../requirements.lock) pins the Linux/Python 3.14 dependencies and tools. Resolve approved dependency changes in a fresh environment, review direct and transitive changes, regenerate the pins, and rerun relevant checks. Report compatibility failures against the approved Python range. Pi ARM64, Python and driver packages, host OS, images, Compose, and storage compatibility remain under TASK-024. TASK-020 covers separately authorized deployment and recovery rehearsal.
 
+### Container checks
+
+The test image runs the CI checks inside a container (TASK-035, DEC-035). It is not the release image. From the repository root:
+
+~~~bash
+docker build -f docker/test.Dockerfile -t finance-tracker-test:local .
+docker run --rm --network none finance-tracker-test:local
+~~~
+
+The build context is an allowlist in [.dockerignore](../.dockerignore), so only the listed paths enter it, without `.git`, local `.env*` files or databases. The hosted runner shows aarch64 compatibility, not Pi 5 runtime compatibility (4K pages and a newer CPU). The hosted [ARM64 workflow](../.github/workflows/arm64.yml) runs the same image on a native ARM64 runner. To run the ARM64 variant on an x86 host, the owner first registers QEMU emulation, a privileged host change (`docker run --privileged --rm tonistiigi/binfmt:<reviewed version tag or digest> --install arm64`; pin the image before running it), then adds `--platform linux/arm64` to both commands. Emulated runs are much slower.
+
 ## Django prototype
 
 Use a fresh shell or ensure the signing key and its `_FILE` alternative are mutually exclusive. Run the following in Bash from the reviewed checkout with its environment active:

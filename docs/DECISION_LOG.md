@@ -20,6 +20,14 @@ Lost-factor recovery is operator-only. The host operator runs `reset_admin_mfa`,
 
 The release settings open the `/yonetim/` surface under this MFA, superseding DEC-032's "release refuses every `/yonetim/` route until TASK-027". The WebAuthn relying-party ID and origin come from configuration. Release startup fails when they are unset. Under DEC-024 the release origin is the HTTPS Cloudflare Tunnel hostname. Keys are bound to that hostname. The prototype uses `localhost`. Real users and sensitive data still wait for M-007.
 
+## DEC-035 ARM64 container test job
+
+- **Status** — Accepted owner decisions, 2026-12-08, given when authorizing TASK-035.
+- **Approval and scope** — The owner asked for Docker-based testing for the ARM64 images and a second CI workflow for it, and approved the task, its records and feature commit and push.
+- **Related records** — [TASK-035](planning/BACKLOG.md), [TASK-023](planning/BACKLOG.md), [DEC-024](#current-approved-revision-decisions), [DEC-030](#dec-030-django-only-release-image) and the [TASK-035 review](testing/TASK-035_REVIEW.md).
+
+`docker/test.Dockerfile` is a test image only, based on `python:3.14.8-slim-trixie` pinned by its multi-arch index digest. It installs `requirements.lock` from binary wheels only and runs the same checks as the CI test job, with no network at run time; the version stays in sync with `.python-version`. The run script adds only `-p no:cacheprovider`, because the source tree is read-only for the test user. The `ARM64 container` workflow builds and runs it on GitHub's native `ubuntu-24.04-arm` runner, so no emulation is involved. The hosted runner uses 4K pages and a newer CPU than the Pi 5. It shows aarch64 wheel, install and test compatibility, not Pi 5 runtime compatibility (16K pages, Cortex-A76), which stays with TASK-024/TASK-020 on-device evidence. The release image, Compose, the PostgreSQL service and deployment stay with TASK-020 under DEC-030. Local ARM64 emulation through QEMU is an optional host step for the owner; agents do not install it.
+
 ## Current approved revision decisions
 
 | ID | Decision | Status / source | Consequences |
