@@ -8,6 +8,7 @@ The accepted local runtime includes the historical TASK-001 Streamlit shell, the
 |---|---|
 | [Decision Log](DECISION_LOG.md) and [Charter](CHARTER.md) | Approved decisions, constraints, supersessions, and task gates |
 | [Decision template](DECISION_TEMPLATE.md) | Format for proposed and accepted decisions in the Decision Log |
+| [MVP content](mvp/MVP.md) | Owner MVP screen, asset and content decisions; later additions |
 | [SRS](requirements/SRS.md), [user stories](requirements/USER_STORIES.md), and [use cases](requirements/USE_CASES.md) | Requirements, business rules, roles, workflows, and acceptance |
 | [Architecture](design/ARCHITECTURE.md) and [data model](design/DATA_MODEL.md) | Approved target direction and proposed details at their recorded gates |
 | [Current architecture](design/CURRENT_ARCHITECTURE.md) | Implemented boundaries and data flow |

@@ -17,6 +17,7 @@ Tool availability, host permissions, skill activation and connector access grant
 | Caveman | Use targeted exploration and concise reporting where supported. Preserve critical evidence, blockers, security constraints and owner decisions. Use local file and symbol search plus a concise evidence report. |
 | Ponytail | Prefer the existing stack and simplest sufficient change while preserving requirements and verification. Apply [Coding Standards](../CODING_STANDARDS.md) directly. |
 | Graphify | Use an authorized index to locate symbols, dependencies or tests. Treat graph results as derived information. Follow [Context Management](CONTEXT_MANAGEMENT.md) for freshness, coverage and confirmation of material conclusions against source. Fall back to tracked paths, local searches and direct source reads. |
+| ui-ux-pro-max | **Required** for UI/UX design, review and restyling under [DEC-037](../DECISION_LOG.md#dec-037-uiux-design-skill) when the client provides it. Treat its output as design guidance under licensing, security, accessibility and architecture rules. Without it, follow the recorded design decisions and report the gap. |
 | MCP and external tools | Use only within authorized data, destination and operation boundaries. When access is unavailable or unauthorized, use authorized local evidence or report the verification gap. |
 
 Use [Delegation](DELEGATION.md) for orchestration. Making any optional integration a project dependency requires an owner policy decision.

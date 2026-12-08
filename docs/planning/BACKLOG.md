@@ -317,6 +317,20 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 - **Decision gates:** None.
 - **Accepted evidence:** On 2026-12-08 the owner accepted source revisions `e345828`, `c1ccfba`, `5fd38c4` and `422c237` under [DEC-035](../DECISION_LOG.md#dec-035-arm64-container-test-job) and approved integration into `main`. Hosted ARM64 runs 48084381041 and 48086173891 passed on `aarch64` (4K pages). See the [TASK-035 review](../testing/TASK-035_REVIEW.md). Pi 5 runtime compatibility stays with TASK-024/TASK-020.
 
+### TASK-036 — Remember-me sign-in and session lifetime
+
+- **Status:** Not Started. Issue #40; adds no hours to the DEC-025 baseline (3 h estimate).
+- **Dependencies:** TASK-025B, TASK-027.
+- **Related requirements:** FR-034, NFR-013.
+- **Acceptance criteria:** Under [DEC-036](../DECISION_LOG.md#dec-036-mvp-content-decisions), a checked **Beni hatırla** keeps the User signed in until sign-out with a 30-day inactivity limit renewed on each visit; unchecked sessions and every Admin session end when the browser closes. Password change, suspension and `reset_admin_mfa` still end sessions. Tests cover each case.
+
+### TASK-037 — UI mockups and Tabler-based design selection
+
+- **Status:** Not Started. Issue #41; adds no hours to the DEC-025 baseline.
+- **Dependencies:** [MVP content](../mvp/MVP.md).
+- **Related requirements:** NFR-004; FR-012, FR-014, FR-015.
+- **Acceptance criteria:** Two or three Tabler-based static mockup directions built with the ui-ux-pro-max skill ([DEC-037](../DECISION_LOG.md#dec-037-uiux-design-skill)) against the MVP content. The owner selects one in the issue, and the choice is recorded as a DEC covering the Tabler version, an MIT or Apache-2.0 chart library, tokens and components. Server-rendered, no CDN and no Node build unless approved. Implementation follows in later tasks.
+
 ## Documentation and governance work outside the baseline
 
 Owner-requested documentation and governance batches, such as "Phase 3" and "Phase 5 Batch N", are owner request labels, not backlog tasks or WBS packages. They carry zero hours in the DEC-025 baseline and consume the same weekly capacity. Their scope, authorization and acceptance are recorded in the [Decision Log](../DECISION_LOG.md#governance-approval-evidence) and their integration commits. A batch that changes product scope, hours or milestones requires a separate planning decision.

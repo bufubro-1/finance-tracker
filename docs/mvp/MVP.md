@@ -1,0 +1,50 @@
+# Finance Tracker MVP content
+
+Status: **Owner decisions of 2026-12-08** from the MVP question-and-answer session, recorded under [DEC-036](../DECISION_LOG.md#dec-036-mvp-content-decisions). This folder collects MVP content decisions; add later additions here as new dated sections and route each durable change through the [Decision Log](../DECISION_LOG.md). Where this page and the [SRS](../requirements/SRS.md) differ, the SRS wins until it is updated.
+
+## Goal
+
+Make the user's financial position easy to understand at a glance with clear charts. The reference is Turkish mobile banking apps.
+
+## Screens and layout
+
+- **Mobile first**, responsive to desktop. Phones get bottom navigation and a single column. Desktop uses the Tabler sidebar layout ([TASK-037](../planning/BACKLOG.md), issue #41).
+- **Genel Bakış (dashboard):** a large donut chart in the center with the total wealth in the reporting currency in its middle, and a small **Hesap oluştur** action below it.
+- **Donut slices** are user-configurable: by asset type (default) or by account. Unpriced or unknown values appear as a separate slice, never as invented percentages (FR-014).
+- **History:** a line chart of total wealth with a point at every update and every month end. Nothing is backfilled and gaps stay visible (FR-015).
+- UI/UX design work uses the ui-ux-pro-max skill ([DEC-037](../DECISION_LOG.md#dec-037-uiux-design-skill)).
+
+## Money and assets
+
+| Topic | Decision |
+|---|---|
+| Reporting currency | Chosen per user, TRY by default (TRY, USD, EUR, GBP, JPY, KWD). Locked once records exist (FR-002). |
+| MVP asset types | TL cash and deposits, USD, EUR, gold. |
+| Gold units | Grams by default. Optional çeyrek, yarım and tam units; choosing one asks for the karat (ayar). Each unit and karat has its own dated manual price. |
+| Later assets | Funds, stocks, other currencies and precious metals, offered as options after the MVP, with prices fetched from an API. Not in the MVP. |
+| Prices | Entered manually with a date. A price older than 7 days is flagged as stale (OQ-003, price freshness only). |
+| Precision and rounding | OQ-002 defaults: integer minor units; at most 8 fractional digits for quantities and prices; half-even rounding per holding; indicative monthly saving rounds up. |
+
+## Recording and planning
+
+- **Balance updates**, not transactions. The user enters the current amount per account and may mark part of a change as new savings or a withdrawal (FR-037/038). Transaction-by-transaction entry stays deferred (DEC-020).
+- **Goals are in the MVP:** linked to one or more accounts, with a target, a deadline, a progress bar and an indicative monthly saving. Funds are never locked.
+- **Optional profile:** estimated monthly income and expenses shown as a labeled estimate. An empty profile never blocks anything.
+
+## Reports and reminders
+
+- A saved monthly report for the previous month inside the app.
+- A reminder email 3 days before the user's chosen day. It carries no financial details, only a link to the app. The SMTP provider is chosen in TASK-033 (OQ-009).
+
+## Sessions
+
+- **User:** a **Beni hatırla** option. When checked, the user stays signed in until they sign out. After **30 days without use** the password is required again; each visit restarts the 30 days. Signing out ends remember-me. Unchecked, the session ends when the browser closes ([TASK-036](../planning/BACKLOG.md), issue #40).
+- **Admin:** no remember-me. The session ends when the browser closes, and WebAuthn is required at each sign-in (DEC-034).
+
+## Operations
+
+- **Backups (OQ-006):** daily, encrypted, copied off the Pi (external disk or cloud storage), kept for 30 days, with a restore rehearsal every month. Accepted data loss is at most one day. The recovery time objective stays open.
+
+## Later additions
+
+Add new dated sections below.

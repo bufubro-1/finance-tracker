@@ -51,7 +51,7 @@ The system shall create, rename, list and archive owned savings and investment a
 
 ### FR-004 — Asset definitions
 
-The system shall maintain owned instrument definitions for cash, currencies, gold, stocks and funds with declared units.
+The system shall maintain owned instrument definitions for TL cash, USD, EUR and gold with declared units. Gold uses grams by default, with optional çeyrek, yarım and tam units that record the karat. Stocks, funds, other currencies and precious metals follow after the MVP ([DEC-036](../DECISION_LOG.md#dec-036-mvp-content-decisions)).
 
 - **Priority / release:** Must / MVP
 - **Rationale:** Support the approved savings/wealth scope and privacy boundaries.
@@ -99,7 +99,7 @@ The system shall display composition consistent with the priced wealth subtotal.
 
 - **Priority / release:** Must / MVP
 - **Rationale:** Support the approved savings/wealth scope and privacy boundaries.
-- **Acceptance criteria:** Distribution sums to that subtotal; unknown values appear separately; empty or zero-value portfolios show guidance rather than invented percentages.
+- **Acceptance criteria:** Distribution sums to that subtotal; unknown values appear separately; empty or zero-value portfolios show guidance rather than invented percentages. The dashboard donut groups by asset type by default or by account at the user's choice ([DEC-036](../DECISION_LOG.md#dec-036-mvp-content-decisions)).
 - **Dependencies:** Applicable ownership/currency prerequisites and task DAG in the backlog; no deferred ledger or reservation dependency.
 - **Trace:** TASK-008B; US-009; UC-008; TC-014.
 - **Source:** Charter D1 and DEC-020 through DEC-026; BR-005.
@@ -264,7 +264,7 @@ The system shall authenticate using Django password/session foundations, then co
 
 - **Priority / release:** Must / MVP
 - **Rationale:** Support the approved savings/wealth scope and privacy boundaries.
-- **Acceptance criteria:** Prototype uses a locally provisioned synthetic identity; release verifies email ownership, generic reset responses, revocation and secure cookies; suspended users lose access.
+- **Acceptance criteria:** Prototype uses a locally provisioned synthetic identity; release verifies email ownership, generic reset responses, revocation and secure cookies; suspended users lose access. A remembered User session lasts until sign-out but requires the password after 30 days without use; unremembered and Admin sessions end when the browser closes ([DEC-036](../DECISION_LOG.md#dec-036-mvp-content-decisions)).
 - **Dependencies:** Applicable ownership/currency prerequisites and task DAG in the backlog; no deferred ledger or reservation dependency.
 - **Trace:** TASK-025A, TASK-025B; US-023; UC-020; TC-055, TC-053.
 - **Source:** Charter D8 and DEC-020 through DEC-026; BR-024.
@@ -440,7 +440,7 @@ The system shall track observation dates, recording dates and explicit profile r
 
 - **Priority / release:** Must / MVP
 - **Rationale:** Support the approved savings/wealth scope and privacy boundaries.
-- **Acceptance criteria:** Viewing a page never refreshes data; confirming unchanged information is explicit; missing/stale data stays visible in dashboards, goals and reports.
+- **Acceptance criteria:** Viewing a page never refreshes data; confirming unchanged information is explicit; missing/stale data stays visible in dashboards, goals and reports. A manual price older than 7 days is stale ([DEC-036](../DECISION_LOG.md#dec-036-mvp-content-decisions)).
 - **Dependencies:** Applicable ownership/currency prerequisites and task DAG in the backlog; no deferred ledger or reservation dependency.
 - **Trace:** TASK-008A, TASK-010, TASK-030, TASK-031; US-009, US-029, US-031; UC-008, UC-026, UC-028; TC-072, TC-062.
 - **Source:** Charter D1/D7/D9 and DEC-020 through DEC-026; BR-013, BR-021.
