@@ -1,6 +1,6 @@
 # TASK-035 — ARM64 container test job review
 
-Status: **Implemented; independent review and fix-round re-check found no blockers; every finding is closed.**
+Status: **Implemented; independent review and fix-round re-check found no blockers; every finding is closed. On 2026-12-08 the owner accepted the task and approved integration into `main` as `v0.6.0`.**
 
 ## Authorization and baseline
 
