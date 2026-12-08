@@ -57,6 +57,12 @@ Prefer squash merges through GitHub. An explicitly approved local merge MAY use 
 
 Local rules apply in every checkout. Remote branch protections and settings apply on GitHub. Surface conflicts or enforcement gaps to the owner. Agents MUST obtain explicit authorization before changing repository settings, deleting branches or worktrees, rewriting history, or performing other destructive Git operations.
 
+## Versions and tags
+
+Finance Tracker uses Semantic Versioning under [DEC-033](docs/DECISION_LOG.md#dec-033-task-release-versioning). Each accepted task integrated into `main` releases the next minor version `v0.N.0`. An integrated fix to a released task releases a patch version. Documentation, governance and housekeeping integrations release no version. TASK-021 at M-007 releases `v1.0.0`; later Gemini work continues in 1.x.
+
+The task's acceptance commit sets `version` in [pyproject.toml](pyproject.toml) to the release number. After the merge and a passing `main` CI run, tag the resulting `main` commit with an annotated `vX.Y.Z` tag naming the task, push the tag, and record the version in the GitHub Project `Version` field. The field holds the planned version until the card is Done. The owner's merge and push authorization for the task covers its tag. Tags are never moved or deleted without separate owner authorization.
+
 ## GitHub main history protection
 
 GitHub ruleset `main-history-protection` (ID `28574772`) actively targets only `refs/heads/main`. It blocks non-fast-forward updates (`non_fast_forward`) and deletion (`deletion`). Its bypass list is empty.

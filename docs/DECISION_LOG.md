@@ -91,6 +91,14 @@ The web pages do not issue invitations until mail delivery to the invited addres
 
 **Admin password recovery, owner direction of 2026-12-08.** Password reset by email over SMTP is the target for every identity, including the Admin. Real SMTP stays gated by OQ-009 and TASK-033/020, and the Admin address must be verified first, because `create_admin` leaves it unverified and reset mail goes only to verified addresses. Until then the host operator recovers a password with Django's `changepassword` command. That is host-operator authority outside the application, not an Admin capability. MFA, lost-factor recovery and Admin address verification stay with OQ-010 (TASK-027/033).
 
+## DEC-033 Task release versioning
+
+- **Status** — Accepted owner decisions, 2026-12-08.
+- **Approval and scope** — The owner requested Semantic Versioning tags per completed task, approved the version mapping and `pyproject.toml` synchronization, and asked to record the rule in [Branch Workflow](../BRANCH.md#versions-and-tags).
+- **Related records** — [Branch Workflow](../BRANCH.md#versions-and-tags) and [schedule](planning/PROJECT_SCHEDULE.md).
+
+Each accepted task integrated into `main` releases the next minor version `v0.N.0`; fixes release patch versions; TASK-021 at M-007 releases `v1.0.0`. Retroactive annotated tags were pushed on 2026-12-08: `v0.1.0` at `743cbd3` (M-009 closure, covering TASK-001, TASK-022A, TASK-025A, TASK-004A1 and TASK-022B), `v0.2.0` TASK-023, `v0.3.0` TASK-024, `v0.4.0` TASK-025B and `v0.5.0` TASK-026. Planned versions follow the schedule order and are adjusted if the order changes. A version number grants no release, deployment or real-data authority.
+
 ## Governance approval evidence
 
 **Phase 3 agent harness, 2026-11-28.** In the dated “Phase 3 — Advanced AI Agent Harness Engineering” owner authorization and review, the owner authorized implementation and later accepted the reviewed eight-file diff. The scope was `AGENTS.md`, `docs/README.md`, and the `AGENT_WORKFLOW.md`, `AI_REVIEW.md`, `CONTEXT_MANAGEMENT.md`, `DELEGATION.md`, `TOOL_POLICY.md`, and `VERIFICATION.md` guides under `docs/agents/`. The owner requested integration and push and separately authorized staging and committing. The original private owner messages support the historical authorization and were checked locally. They were unavailable in the independent review evidence. Git revision `34487113a8c1ef52a538152d1cd17999e309a025` corroborates the file scope and integration.
