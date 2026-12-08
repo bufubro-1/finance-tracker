@@ -1,7 +1,6 @@
 """Presentation and email normalization around Django's authentication form."""
 
 from django import forms
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm, SetPasswordForm
 
@@ -29,8 +28,9 @@ class PrototypeAuthenticationForm(AuthenticationForm):
 class ThrottledAuthenticationForm(PrototypeAuthenticationForm):
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)
-        # DEC-032: no Admin sign-in while the surface is closed; same message, so roles stay hidden.
-        if (user.is_staff or user.is_superuser) and not settings.ADMIN_SURFACE_ENABLED:
+        # DEC-034: a superuser is never the Admin, and an Admin without a key must enroll first.
+        # Same message as a wrong password, so roles stay hidden.
+        if user.is_superuser or (user.is_staff and not user.admin_credentials.exists()):
             raise self.get_invalid_login_error()
 
     def clean(self):
@@ -45,6 +45,17 @@ class ThrottledAuthenticationForm(PrototypeAuthenticationForm):
         if self.user_cache:
             services.clear_throttle("login-email", email)
         return cleaned
+
+
+class EnrollmentForm(forms.Form):
+    email = forms.EmailField(label="E-posta", widget=forms.EmailInput(attrs={"autocomplete": "username"}))
+    password = forms.CharField(
+        label="Şifre", strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+    )
+    code = forms.CharField(label="Kayıt kodu", widget=forms.TextInput(attrs={"autocomplete": "off"}))
+
+    def clean_email(self):
+        return get_user_model().objects.normalize_email(self.cleaned_data["email"])
 
 
 class VerifiedPasswordResetForm(PasswordResetForm):

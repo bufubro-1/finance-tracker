@@ -1,8 +1,9 @@
 """Shared Django presentation/identity settings; no storage or secret defaults."""
 
 DEBUG = False
-# DEC-032: /yonetim/ stays closed unless a settings module opens it; release waits for MFA.
-ADMIN_SURFACE_ENABLED = False
+# DEC-034: each entrypoint names its own WebAuthn relying party; the system check refuses these blanks.
+WEBAUTHN_RP_ID = ""
+WEBAUTHN_ORIGIN = ""
 INSTALLED_APPS = [
     "django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions",
     "django.contrib.staticfiles", "finance_tracker.django_app.identity",

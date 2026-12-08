@@ -1,11 +1,10 @@
-"""DEC-032 membership and health pages; no financial queries and no identity editing."""
+"""DEC-032 membership and health pages behind DEC-034 MFA; no financial queries and no identity editing."""
 
 from functools import wraps
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.http import Http404
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_safe
@@ -14,26 +13,27 @@ from .identity import services as identity
 from .identity.models import Invitation
 
 
-def admin_only(view):
-    @login_required
-    def authorized(request, *args, **kwargs):
-        identity.require_admin(request.user)
-        return view(request, *args, **kwargs)
+def _verified(request):
+    session = getattr(request, "session", None)
+    user = getattr(request, "user", None)
+    return bool(user and session is not None
+                and identity.mfa_verified(user, session.get("mfa_credential")))
 
+
+def admin_only(view):
     @never_cache
+    @login_required
     @wraps(view)
-    def gated(request, *args, **kwargs):
-        # Checked before login so a closed surface answers everyone with the same 404.
-        if not settings.ADMIN_SURFACE_ENABLED:
-            raise Http404
-        return authorized(request, *args, **kwargs)
-    return gated
+    def authorized(request, *args, **kwargs):
+        if not _verified(request):
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+    return authorized
 
 
 def navigation(request):
     """Context processor: the Admin nav appears only where its links work."""
-    user = getattr(request, "user", None)
-    return {"admin_nav": bool(settings.ADMIN_SURFACE_ENABLED and user and identity.is_admin(user))}
+    return {"admin_nav": _verified(request)}
 
 
 def _members(request, error=None):

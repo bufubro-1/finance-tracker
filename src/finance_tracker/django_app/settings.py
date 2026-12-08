@@ -10,4 +10,6 @@ ALLOWED_HOSTS = ["127.0.0.1", "localhost", "[::1]"]
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": prototype_database()}}
 SESSION_COOKIE_SECURE = False  # Guarded loopback HTTP development only.
 CSRF_COOKIE_SECURE = False
-ADMIN_SURFACE_ENABLED = True  # DEC-032: prototype only.
+# An RP ID cannot be an IP address: use the Admin pages at http://localhost:8000.
+WEBAUTHN_RP_ID = "localhost"
+WEBAUTHN_ORIGIN = "http://localhost:8000"

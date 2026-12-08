@@ -14,7 +14,9 @@ Initial prototype schema uses standard Django user/account/cash-observation mode
 
 | Entity | Minimum conceptual attributes | Integrity / purpose |
 |---|---|---|
-| APP_USER | Django user identity, normalized unique email, active/role flags, password hash; standard sessions and selected MFA storage remain framework-managed. | Admin/User is application policy; do not expose superuser capability. |
+| APP_USER | Django user identity, normalized unique email, active/role flags, password hash; standard sessions remain framework-managed. | Admin/User is application policy; do not expose superuser capability. |
+| ADMIN_CREDENTIAL | Admin FK, unique WebAuthn credential id, public key, signature counter, optional nickname, created/last-used times. | Public material only; one Admin may hold several. The last one is removed only by operator recovery ([DEC-034](../DECISION_LOG.md#dec-034-admin-mfa-with-webauthn)). |
+| ADMIN_ENROLLMENT_CODE | Admin unique FK, code digest, expiry. | Operator-issued, single-use, 15 minutes; a new code replaces the old one and use deletes it. No plaintext code. |
 | USER_SETTINGS | owner unique FK, reporting currency/scale, timezone, freshness settings, financial revision. | Currency locks after first financial record; per-user settings, not global dataset singleton. |
 | INVITATION | intended email, token hash, expiry, used/revoked timestamps, issuing Admin FK. | Single-use; no plaintext token in records/logs. |
 | ACCOUNT | id, owner FK, normalized name, savings/investment kind, archive time, version. | Name unique per owner; no authoritative independently editable investment-account total. |
@@ -36,7 +38,7 @@ Initial prototype schema uses standard Django user/account/cash-observation mode
 | EMAIL_DELIVERY | id, occurrence FK, verified recipient reference, attempts/status, provider acknowledgement, sanitized error/times. | Generic templates only; no financial body, reset/invitation token or prompt retention. |
 | SECURITY_EVENT | id, actor FK optional, event kind, timestamp, sanitized target/account-lifecycle metadata. | No financial values/payloads; necessary membership/MFA/recovery operational audit only. |
 
-The catalog defines conceptual responsibilities, not generated migrations or final field signatures. Django/framework session/MFA tables are implementation details reviewed under OQ-010.
+The catalog defines conceptual responsibilities, not generated migrations or final field signatures. Django/framework session tables are implementation details.
 
 ## Ownership, revisions and concurrency
 
@@ -54,6 +56,8 @@ The catalog defines conceptual responsibilities, not generated migrations or fin
 erDiagram
     APP_USER ||--o| USER_SETTINGS : configures
     APP_USER ||--o{ INVITATION : issues_as_admin
+    APP_USER ||--o{ ADMIN_CREDENTIAL : proves_with
+    APP_USER ||--o| ADMIN_ENROLLMENT_CODE : enrolls_with
     APP_USER ||--o{ ACCOUNT : owns
     APP_USER ||--o{ ASSET : defines
     APP_USER ||--o{ UPDATE_BATCH : submits

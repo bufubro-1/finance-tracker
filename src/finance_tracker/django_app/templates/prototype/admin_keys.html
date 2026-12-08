@@ -1,0 +1,30 @@
+{% extends 'prototype/base.html' %}
+{% block title %}Anahtarlar{% endblock %}
+{% block content %}
+<h1>Güvenlik anahtarları</h1>
+{% if error %}<div class="form-errors" role="alert">{{ error }}</div>{% endif %}
+<div class="table-scroll">
+  <table>
+    <thead><tr><th scope="col">Ad</th><th scope="col">Eklendi (UTC)</th><th scope="col">Son kullanım (UTC)</th><th scope="col">İşlem</th></tr></thead>
+    <tbody>
+    {% for credential in credentials %}
+      <tr>
+        <th scope="row">{{ credential.nickname|default:"Adsız anahtar" }}</th>
+        <td>{{ credential.created_at|date:"Y-m-d H:i" }}</td>
+        <td>{{ credential.last_used_at|date:"Y-m-d H:i"|default:"Hiç" }}</td>
+        <td>
+          {% if credentials|length == 1 %}Son anahtar{% elif fresh %}
+          <form method="post" action="{% url 'admin_remove_key' credential.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="logout-button" aria-label="{{ credential.nickname|default:'Adsız anahtar' }}: sil">Sil</button>
+          </form>
+          {% else %}Önce anahtarla doğrulayın{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="intro">{% if fresh %}Yedek olarak ikinci bir anahtar eklemeniz önerilir.{% else %}Anahtar eklemek veya silmek için önce anahtarınızla yeniden doğrulayın.{% endif %}</p>
+{% include 'prototype/webauthn_form.html' %}
+{% endblock %}

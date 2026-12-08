@@ -18,6 +18,7 @@
       <a href="{% url 'admin_members' %}"{% if active_page == 'members' %} aria-current="page"{% endif %}>Üyeler</a>
       <a href="{% url 'admin_invitations' %}"{% if active_page == 'invitations' %} aria-current="page"{% endif %}>Davetler</a>
       <a href="{% url 'admin_health' %}"{% if active_page == 'health' %} aria-current="page"{% endif %}>Sistem durumu</a>
+      <a href="{% url 'admin_keys' %}"{% if active_page == 'keys' %} aria-current="page"{% endif %}>Anahtarlar</a>
     </nav>
     {% elif user.is_authenticated %}
     <nav aria-label="Ana gezinme">

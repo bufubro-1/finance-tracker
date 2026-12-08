@@ -1,9 +1,5 @@
 """TASK-026: TC-057 access matrix and TC-073 sanitized health with synthetic identities only."""
 
-from pathlib import Path
-
-import pytest
-
 
 ADMIN_SETUP = r'''
 import io
@@ -21,14 +17,14 @@ from django.contrib.sessions.models import Session
 from django.core.exceptions import PermissionDenied
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import Client, override_settings
+from django.test import Client
 from django.test.utils import setup_test_environment
 from django.urls import URLPattern, get_resolver, reverse
 setup_test_environment()
 from finance_tracker.django_app.identity import services
-from finance_tracker.django_app.identity.models import Invitation
+from finance_tracker.django_app.identity.models import AdminCredential, Invitation
 from finance_tracker.django_app.models import Account
-from finance_tracker.django_app.services import create_savings_account
+from finance_tracker.django_app.services import create_savings_account, utc_now
 User = get_user_model()
 password = secrets.token_urlsafe(24)
 admin = User.objects.create_user("admin@example.invalid", password, is_staff=True)
@@ -36,15 +32,25 @@ member = User.objects.create_user("member@example.invalid", password, email_veri
 def signed_in(user):
     client = Client(HTTP_HOST="127.0.0.1")
     client.force_login(user)
+    if user.is_staff and not user.is_superuser:
+        verify_key(client, user)
     return client
+def verify_key(client, user):
+    # What a successful assertion leaves behind; test_mfa.py covers the ceremony itself.
+    key, _ = AdminCredential.objects.get_or_create(
+        user=user, credential_id=f"key{user.pk:04}", defaults={"public_key": b"x", "created_at": utc_now()})
+    session = client.session
+    session["mfa_credential"] = key.pk
+    session["mfa_at"] = utc_now().timestamp()
+    session.save()
 anonymous = Client(HTTP_HOST="127.0.0.1")
 as_admin, as_member = signed_in(admin), signed_in(member)
 
 PUBLIC = {"login", "logout", "accept_invitation", "password_reset", "password_reset_done",
-          "password_reset_confirm", "password_reset_complete"}
+          "password_reset_confirm", "password_reset_complete", "mfa_verify", "mfa_enroll"}
 FINANCIAL = {"dashboard", "accounts", "create_account"}
 ADMIN = {"admin_members", "admin_suspend", "admin_reactivate", "admin_invitations",
-         "admin_revoke", "admin_health"}
+         "admin_revoke", "admin_health", "admin_keys", "admin_step_up", "admin_remove_key"}
 def path_for(name):
     kwargs = {"token": "x", "uidb64": "MQ", "pk": member.pk}
     pattern = next(p for p in get_resolver().url_patterns if p.name == name)
@@ -125,6 +131,7 @@ suspend = f"/yonetim/uyeler/{member.pk}/askiya-al/"
 assert as_admin.get(suspend).status_code == 405
 csrf_client = Client(HTTP_HOST="127.0.0.1", enforce_csrf_checks=True)
 csrf_client.force_login(admin)
+verify_key(csrf_client, admin)
 assert csrf_client.post(suspend).status_code == 403
 member.refresh_from_db()
 assert member.is_active and Session.objects.filter(pk=as_member.session.session_key).exists()
@@ -210,22 +217,10 @@ assert as_second.get("/yonetim/").status_code == 302
 
 def test_login_sends_each_role_to_its_own_surface(run_django, migrated_prototype):
     run_django(ADMIN_SETUP + r'''
-for user, target in ((admin, "/yonetim/"), (member, "/")):
+AdminCredential.objects.create(user=admin, credential_id="keylogin", public_key=b"x", created_at=utc_now())
+for user, target in ((admin, "/login/anahtar/"), (member, "/")):
     response = Client(HTTP_HOST="127.0.0.1").post("/login/", {"username": user.email, "password": password})
     assert response.status_code == 302 and response.url == target, (user.email, response.url)
-''')
-
-
-def test_admin_routes_are_closed_without_the_development_flag(run_django, migrated_prototype):
-    run_django(ADMIN_SETUP + r'''
-assert settings.ADMIN_SURFACE_ENABLED
-with override_settings(ADMIN_SURFACE_ENABLED=False):
-    for name in ADMIN:
-        for client in (anonymous, as_member, as_admin):
-            assert client.get(path_for(name)).status_code == 404, name
-            assert client.post(path_for(name)).status_code == 404, name
-member.refresh_from_db()
-assert member.is_active and not Invitation.objects.exists()
 ''')
 
 
@@ -274,36 +269,6 @@ for change in ({}, {"is_active": False}, {"is_staff": False, "is_superuser": Tru
 ''')
 
 
-def test_release_settings_close_the_admin_surface_and_sign_in(run_django, prototype_env, migrated_prototype):
-    prefix = "FINANCE_TRACKER_RELEASE_"
-    env = prototype_env | {prefix + name: value for name, value in {
-        "SECRET_KEY": "synthetic-release-signing-key-for-admin-gate-" * 2,
-        "ALLOWED_HOSTS": "finance.example.invalid",
-        "CSRF_TRUSTED_ORIGINS": "https://finance.example.invalid",
-        "DB_NAME": "synthetic_finance", "DB_USER": "synthetic_runtime",
-        "DB_PASSWORD": "synthetic-db-password", "DB_HOST": "postgres",
-        "STATIC_ROOT": str(Path(prototype_env["FINANCE_TRACKER_PROTOTYPE_DATABASE_PATH"]).parent / "static"),
-    }.items()}
-    run_django(ADMIN_SETUP + r'''
-import finance_tracker.django_app.settings_release as release
-assert release.ADMIN_SURFACE_ENABLED is False
-superuser = User.objects.create_user("super@example.invalid", password, is_superuser=True)
-def sign_in(address, secret=password):
-    client = Client(HTTP_HOST="127.0.0.1")
-    response = client.post("/login/", {"username": address, "password": secret})
-    return response, "_auth_user_id" in client.session
-with override_settings(ADMIN_SURFACE_ENABLED=release.ADMIN_SURFACE_ENABLED):
-    wrong, _ = sign_in(member.email, "wrong-password")
-    expected = list(wrong.context["form"].non_field_errors())
-    for identity in (admin, superuser):
-        response, signed = sign_in(identity.email)
-        assert response.status_code == 200 and not signed, identity.email
-        assert list(response.context["form"].non_field_errors()) == expected
-    response, signed = sign_in(member.email)
-    assert response.status_code == 302 and signed
-''', env=env)
-
-
 def test_web_cannot_reactivate_an_admin(run_django, migrated_prototype):
     run_django(ADMIN_SETUP + r'''
 for flags in ({"is_staff": True}, {"is_superuser": True}):
@@ -322,13 +287,11 @@ for flags in ({"is_staff": True}, {"is_superuser": True}):
 ''')
 
 
-def test_admin_nav_requires_an_admin_on_an_open_surface(run_django, migrated_prototype):
+def test_admin_nav_requires_a_verified_admin(run_django, migrated_prototype):
     run_django(ADMIN_SETUP + r'''
 superuser = User.objects.create_user("super@example.invalid", password, is_staff=True, is_superuser=True)
 def nav(client):
     return 'href="/yonetim/' in client.get("/").content.decode()  # 403 or dashboard, both use base.html.
 assert nav(as_admin)
 assert not nav(signed_in(superuser)) and not nav(as_member)
-with override_settings(ADMIN_SURFACE_ENABLED=False):
-    assert not nav(as_admin)
 ''')

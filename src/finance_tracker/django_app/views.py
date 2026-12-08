@@ -13,6 +13,7 @@ from django.views.decorators.http import require_http_methods, require_safe
 from .forms import AccountCreationForm
 from .identity import services as identity
 from .identity.forms import InvitationForm, NewPasswordForm, VerifiedPasswordResetForm
+from .mfa_views import start_pending
 from .services import CreationError, create_savings_account, recorded_accounts, require_owner
 
 
@@ -23,10 +24,12 @@ def csrf_failure(request, reason=""):
 
 
 class RoleLoginView(LoginView):
-    def get_default_redirect_url(self):
-        if identity.is_admin(self.request.user):  # Sign-in is refused while the surface is closed.
-            return reverse("admin_members")
-        return super().get_default_redirect_url()
+    def form_valid(self, form):
+        user = form.get_user()
+        if user.is_staff:  # DEC-034: a password alone never signs an Admin in.
+            start_pending(self.request, user)
+            return redirect("mfa_verify")
+        return super().form_valid(form)
 
 
 @sensitive_post_parameters("new_password1", "new_password2")

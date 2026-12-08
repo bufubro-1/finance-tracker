@@ -7,7 +7,7 @@ name = "finance-tracker"
 version = "0.5.0"
 description = "Local-first Finance Tracker runtime skeleton"
 requires-python = ">=3.14,<3.15"
-dependencies = ["streamlit==1.66.1", "Django==5.2.19"]
+dependencies = ["streamlit==1.66.1", "Django==5.2.19", "webauthn==3.0.1"]
 
 [project.optional-dependencies]
 dev = ["pytest==9.2.0"]

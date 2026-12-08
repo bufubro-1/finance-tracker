@@ -5,7 +5,7 @@ from django.contrib.auth.views import (
 )
 from django.urls import path
 
-from . import admin_views, views
+from . import admin_views, mfa_views, views
 from .identity.forms import ThrottledAuthenticationForm
 
 urlpatterns = [
@@ -13,6 +13,8 @@ urlpatterns = [
         template_name="prototype/login.html",
         authentication_form=ThrottledAuthenticationForm,
     ), name="login"),
+    path("login/anahtar/", mfa_views.verify, name="mfa_verify"),
+    path("login/anahtar-kaydi/", mfa_views.enroll, name="mfa_enroll"),
     path("logout/", LogoutView.as_view(redirect_field_name=None), name="logout"),
     path("invite/<str:token>/", views.accept_invitation, name="accept_invitation"),
     path("password_reset/", views.ThrottledPasswordResetView.as_view(), name="password_reset"),
@@ -38,4 +40,7 @@ urlpatterns = [
     path("yonetim/davetler/", admin_views.invitations, name="admin_invitations"),
     path("yonetim/davetler/<int:pk>/iptal/", admin_views.revoke, name="admin_revoke"),
     path("yonetim/saglik/", admin_views.health, name="admin_health"),
+    path("yonetim/anahtarlar/", mfa_views.keys, name="admin_keys"),
+    path("yonetim/anahtarlar/dogrula/", mfa_views.step_up, name="admin_step_up"),
+    path("yonetim/anahtarlar/<int:pk>/sil/", mfa_views.remove_key, name="admin_remove_key"),
 ]

@@ -7,6 +7,7 @@
   {% if intro %}<p class="intro">{{ intro }}</p>{% endif %}
   <form method="post" class="login-form">
     {% csrf_token %}
+    {% if error %}<div class="form-errors" role="alert">{{ error }}</div>{% endif %}
     {% if form.non_field_errors %}
     <div class="form-errors" role="alert">{{ form.non_field_errors }}</div>
     {% endif %}

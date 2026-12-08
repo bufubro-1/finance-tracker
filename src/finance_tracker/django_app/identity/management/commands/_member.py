@@ -1,4 +1,4 @@
-"""Shared operator-command guard; interim until the MFA-protected Admin (TASK-026/027)."""
+"""Shared guard for host-operator commands."""
 
 import getpass
 from pathlib import Path
@@ -30,6 +30,11 @@ def read_password(label):
 
 
 class MemberCommand(BaseCommand):
+    def write_code(self, code):
+        """Terminal only: the code is never logged or stored."""
+        self.stdout.write(f"Enrollment code: {code}")
+        self.stdout.write("Single use, valid 15 minutes. Enter it at /login/anahtar-kaydi/ with the Admin password.")
+
     def add_arguments(self, parser):
         parser.add_argument("email")
 
