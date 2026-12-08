@@ -4,30 +4,6 @@
 
 Historical baseline note (2026-11-05): The owner approved the Savings and Wealth MVP, Early Working Prototype strategy and 264-hour remaining development planning baseline, then authorized this documentation revision. Revised document acceptance remains at the Human Review Gate. Only historical TASK-001 is implemented/accepted; no new application, infrastructure or deployment is authorized by this record.
 
-## DEC-034 Admin MFA with WebAuthn
-
-- **Status** — Accepted owner decisions, 2026-12-08, given when authorizing TASK-027 implementation. Resolves OQ-010 except Admin address verification (TASK-033).
-- **Approval and scope** — The owner chose the second factor, lost-factor recovery, enrollment bootstrap and release opening for TASK-027, and approved the new dependency.
-- **Related records** — [TASK-027](planning/BACKLOG.md), [OQ-010](#open-decisions-and-implementation-gates), [DEC-032](#dec-032-application-admin-boundary), [DEC-024](#current-approved-revision-decisions) and [DEC-030](#dec-030-django-only-release-image).
-
-The Admin second factor is WebAuthn (security key or passkey). The owner approved the `webauthn==3.0.1` dependency (Duo Labs py_webauthn) and its transitive packages in the release dependency set. The Admin may register more than one key; a second key is recommended, not required.
-
-A password alone never authenticates an Admin. The Admin session starts only after a successful WebAuthn assertion. No `/yonetim/` operation is reachable before it.
-
-First enrollment needs the password and a single-use enrollment code. The operator commands `create_admin` and `reset_admin_mfa` print the code; it expires after 15 minutes and is stored only as a digest.
-
-Lost-factor recovery is operator-only. The host operator runs `reset_admin_mfa`, which removes the Admin's keys, ends every Admin session and issues a new enrollment code. Recovery grants no financial access. There are no backup codes.
-
-The release settings open the `/yonetim/` surface under this MFA, superseding DEC-032's "release refuses every `/yonetim/` route until TASK-027". The WebAuthn relying-party ID and origin come from configuration. Release startup fails when they are unset. Under DEC-024 the release origin is the HTTPS Cloudflare Tunnel hostname. Keys are bound to that hostname. The prototype uses `localhost`. Real users and sensitive data still wait for M-007.
-
-## DEC-035 ARM64 container test job
-
-- **Status** — Accepted owner decisions, 2026-12-08, given when authorizing TASK-035.
-- **Approval and scope** — The owner asked for Docker-based testing for the ARM64 images and a second CI workflow for it, and approved the task, its records and feature commit and push.
-- **Related records** — [TASK-035](planning/BACKLOG.md), [TASK-023](planning/BACKLOG.md), [DEC-024](#current-approved-revision-decisions), [DEC-030](#dec-030-django-only-release-image) and the [TASK-035 review](testing/TASK-035_REVIEW.md).
-
-`docker/test.Dockerfile` is a test image only, based on `python:3.14.8-slim-trixie` pinned by its multi-arch index digest. It installs `requirements.lock` from binary wheels only and runs the same checks as the CI test job, with no network at run time; the version stays in sync with `.python-version`. The run script adds only `-p no:cacheprovider`, because the source tree is read-only for the test user. The `ARM64 container` workflow builds and runs it on GitHub's native `ubuntu-24.04-arm` runner, so no emulation is involved. The hosted runner uses 4K pages and a newer CPU than the Pi 5. It shows aarch64 wheel, install and test compatibility, not Pi 5 runtime compatibility (16K pages, Cortex-A76), which stays with TASK-024/TASK-020 on-device evidence. The release image, Compose, the PostgreSQL service and deployment stay with TASK-020 under DEC-030. Local ARM64 emulation through QEMU is an optional host step for the owner; agents do not install it.
-
 ## Current approved revision decisions
 
 | ID | Decision | Status / source | Consequences |
@@ -122,6 +98,30 @@ The web pages do not issue invitations until mail delivery to the invited addres
 - **Related records** — [Branch Workflow](../BRANCH.md#versions-and-tags) and [schedule](planning/PROJECT_SCHEDULE.md).
 
 Each accepted task integrated into `main` releases the next minor version `v0.N.0`; fixes release patch versions; TASK-021 at M-007 releases `v1.0.0`. Retroactive annotated tags were pushed on 2026-12-08: `v0.1.0` at `743cbd3` (M-009 closure, covering TASK-001, TASK-022A, TASK-025A, TASK-004A1 and TASK-022B), `v0.2.0` TASK-023, `v0.3.0` TASK-024, `v0.4.0` TASK-025B and `v0.5.0` TASK-026. Planned versions follow the schedule order and are adjusted if the order changes. A version number grants no release, deployment or real-data authority.
+
+## DEC-034 Admin MFA with WebAuthn
+
+- **Status** — Accepted owner decisions, 2026-12-08, given when authorizing TASK-027 implementation. Resolves OQ-010 except Admin address verification (TASK-033).
+- **Approval and scope** — The owner chose the second factor, lost-factor recovery, enrollment bootstrap and release opening for TASK-027, and approved the new dependency.
+- **Related records** — [TASK-027](planning/BACKLOG.md), [OQ-010](#open-decisions-and-implementation-gates), [DEC-032](#dec-032-application-admin-boundary), [DEC-024](#current-approved-revision-decisions) and [DEC-030](#dec-030-django-only-release-image).
+
+The Admin second factor is WebAuthn (security key or passkey). The owner approved the `webauthn==3.0.1` dependency (Duo Labs py_webauthn) and its transitive packages in the release dependency set. The Admin may register more than one key; a second key is recommended, not required.
+
+A password alone never authenticates an Admin. The Admin session starts only after a successful WebAuthn assertion. No `/yonetim/` operation is reachable before it.
+
+First enrollment needs the password and a single-use enrollment code. The operator commands `create_admin` and `reset_admin_mfa` print the code; it expires after 15 minutes and is stored only as a digest.
+
+Lost-factor recovery is operator-only. The host operator runs `reset_admin_mfa`, which removes the Admin's keys, ends every Admin session and issues a new enrollment code. Recovery grants no financial access. There are no backup codes.
+
+The release settings open the `/yonetim/` surface under this MFA, superseding DEC-032's "release refuses every `/yonetim/` route until TASK-027". The WebAuthn relying-party ID and origin come from configuration. Release startup fails when they are unset. Under DEC-024 the release origin is the HTTPS Cloudflare Tunnel hostname. Keys are bound to that hostname. The prototype uses `localhost`. Real users and sensitive data still wait for M-007.
+
+## DEC-035 ARM64 container test job
+
+- **Status** — Accepted owner decisions, 2026-12-08, given when authorizing TASK-035.
+- **Approval and scope** — The owner asked for Docker-based testing for the ARM64 images and a second CI workflow for it, and approved the task, its records and feature commit and push.
+- **Related records** — [TASK-035](planning/BACKLOG.md), [TASK-023](planning/BACKLOG.md), [DEC-024](#current-approved-revision-decisions), [DEC-030](#dec-030-django-only-release-image) and the [TASK-035 review](testing/TASK-035_REVIEW.md).
+
+`docker/test.Dockerfile` is a test image only, based on `python:3.14.8-slim-trixie` pinned by its multi-arch index digest. It installs `requirements.lock` from binary wheels only and runs the same checks as the CI test job, with no network at run time; the version stays in sync with `.python-version`. The run script adds only `-p no:cacheprovider`, because the source tree is read-only for the test user. The `ARM64 container` workflow builds and runs it on GitHub's native `ubuntu-24.04-arm` runner, so no emulation is involved. The hosted runner uses 4K pages and a newer CPU than the Pi 5. It shows aarch64 wheel, install and test compatibility, not Pi 5 runtime compatibility (16K pages, Cortex-A76), which stays with TASK-024/TASK-020 on-device evidence. The release image, Compose, the PostgreSQL service and deployment stay with TASK-020 under DEC-030. Local ARM64 emulation through QEMU is an optional host step for the owner; agents do not install it.
 
 ## Governance approval evidence
 
