@@ -1,0 +1,14 @@
+# Allowlist: the test image gets source, tests and locked metadata only.
+# Secrets, local databases, .git and agent folders never enter the build context.
+*
+!pyproject.toml
+!requirements.lock
+!src/
+!tests/
+!docker/run-checks.sh
+**/__pycache__
+**/*.py[cod]
+**/.env*
+**/*.db
+**/*.db-*
+**/*.sqlite*

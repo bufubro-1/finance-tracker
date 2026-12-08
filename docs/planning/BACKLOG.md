@@ -306,6 +306,16 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 - **Acceptance criteria:** First visit renders in Turkish. Users can choose English or return to Turkish before and after sign-in. The browser remembers the choice. In-scope pages, forms, validation and error messages follow the selected language, and the HTML language matches. Identical financial inputs produce equivalent persisted values and results in both languages.
 - **Scope:** Current Django sign-in, navigation, account pages and forms, and error pages. Implementation requires separate owner authorization.
 
+### TASK-035 — ARM64 container test job
+
+- **Type / priority / status:** Executable leaf / Should / Completed — Accepted and Integrated (`v0.6.0`).
+- **Estimate:** 3 h, outside the DEC-025 baseline; it adds no hours to it.
+- **Dependencies:** TASK-023, TASK-024.
+- **Related requirements:** FR-046; TC-070.
+- **Acceptance criteria:** A test-only image pinned by digest runs the locked install, `pip check`, pytest and the Django checks with synthetic data and no network. A second hosted workflow runs it on a native ARM64 runner with read-only permissions, SHA-pinned actions and no secrets, registry push or deployment. A missing ARM64 wheel fails the build instead of compiling. Not the release image (TASK-020, DEC-030).
+- **Decision gates:** None.
+- **Accepted evidence:** On 2026-12-08 the owner accepted source revisions `e345828`, `c1ccfba`, `5fd38c4` and `422c237` under [DEC-035](../DECISION_LOG.md#dec-035-arm64-container-test-job) and approved integration into `main`. Hosted ARM64 runs 48084381041 and 48086173891 passed on `aarch64` (4K pages). See the [TASK-035 review](../testing/TASK-035_REVIEW.md). Pi 5 runtime compatibility stays with TASK-024/TASK-020.
+
 ## Documentation and governance work outside the baseline
 
 Owner-requested documentation and governance batches, such as "Phase 3" and "Phase 5 Batch N", are owner request labels, not backlog tasks or WBS packages. They carry zero hours in the DEC-025 baseline and consume the same weekly capacity. Their scope, authorization and acceptance are recorded in the [Decision Log](../DECISION_LOG.md#governance-approval-evidence) and their integration commits. A batch that changes product scope, hours or milestones requires a separate planning decision.
