@@ -1,6 +1,6 @@
 # TASK-027 — Required Admin MFA (WebAuthn) review
 
-Status: **Implemented; independent review accepted `640d427` with no blocking or important findings. The owner's Human Review Gate is pending.**
+Status: **Implemented; independent review accepted `640d427` with no blocking or important findings. On 2026-12-08 the owner accepted the task and approved integration into `main` as `v0.7.0`; hosted CI and the ARM64 container run passed at `6fe7d06`.**
 
 ## Authorization and baseline
 
@@ -77,4 +77,4 @@ A separate session that did not write the change reviewed `640d427` and found no
 | N1 — the enrollment-throttle limitation said the password was needed | Limitation corrected; code unchanged |
 | N2 — the passkey `user_name` is the Admin email, so a synced provider stores it | Accepted; no change |
 
-- The owner's Human Review Gate and acceptance remain pending.
+- On 2026-12-08 the owner accepted the task and approved integration.
