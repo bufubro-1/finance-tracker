@@ -1,6 +1,8 @@
 """Shared Django presentation/identity settings; no storage or secret defaults."""
 
 DEBUG = False
+# DEC-032: /yonetim/ stays closed unless a settings module opens it; release waits for MFA.
+ADMIN_SURFACE_ENABLED = False
 INSTALLED_APPS = [
     "django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions",
     "django.contrib.staticfiles", "finance_tracker.django_app.identity",
@@ -21,6 +23,7 @@ TEMPLATES = [{
     "OPTIONS": {"context_processors": [
         "django.template.context_processors.request",
         "django.contrib.auth.context_processors.auth",
+        "finance_tracker.django_app.admin_views.navigation",
     ]},
 }]
 AUTH_USER_MODEL = "identity.User"

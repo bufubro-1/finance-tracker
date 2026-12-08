@@ -3,7 +3,7 @@
 from uuid import uuid4
 
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.views import PasswordResetConfirmView, PasswordResetView
+from django.contrib.auth.views import LoginView, PasswordResetConfirmView, PasswordResetView
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
@@ -20,6 +20,13 @@ from .services import CreationError, create_savings_account, recorded_accounts, 
 def csrf_failure(request, reason=""):
     # Do not reflect the middleware reason or submitted values into the response.
     return render(request, "prototype/csrf_error.html", status=403)
+
+
+class RoleLoginView(LoginView):
+    def get_default_redirect_url(self):
+        if identity.is_admin(self.request.user):  # Sign-in is refused while the surface is closed.
+            return reverse("admin_members")
+        return super().get_default_redirect_url()
 
 
 @sensitive_post_parameters("new_password1", "new_password2")

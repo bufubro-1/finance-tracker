@@ -1,15 +1,15 @@
-"""Invite-only identity and local prototype routes; no public registration or admin."""
+"""Invite-only identity and prototype routes; no public registration or Django admin."""
 
 from django.contrib.auth.views import (
-    LoginView, LogoutView, PasswordResetCompleteView, PasswordResetDoneView,
+    LogoutView, PasswordResetCompleteView, PasswordResetDoneView,
 )
 from django.urls import path
 
-from . import views
+from . import admin_views, views
 from .identity.forms import ThrottledAuthenticationForm
 
 urlpatterns = [
-    path("login/", LoginView.as_view(
+    path("login/", views.RoleLoginView.as_view(
         template_name="prototype/login.html",
         authentication_form=ThrottledAuthenticationForm,
     ), name="login"),
@@ -32,4 +32,10 @@ urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("accounts/", views.accounts, name="accounts"),
     path("accounts/create/", views.create_account, name="create_account"),
+    path("yonetim/", admin_views.members, name="admin_members"),
+    path("yonetim/uyeler/<int:pk>/askiya-al/", admin_views.suspend, name="admin_suspend"),
+    path("yonetim/uyeler/<int:pk>/etkinlestir/", admin_views.reactivate, name="admin_reactivate"),
+    path("yonetim/davetler/", admin_views.invitations, name="admin_invitations"),
+    path("yonetim/davetler/<int:pk>/iptal/", admin_views.revoke, name="admin_revoke"),
+    path("yonetim/saglik/", admin_views.health, name="admin_health"),
 ]

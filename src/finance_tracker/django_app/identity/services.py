@@ -1,4 +1,4 @@
-"""Invitation, suspension and throttle writes; raw tokens are returned, never stored."""
+"""Invitation, membership, health and throttle operations; raw tokens are returned, never stored."""
 
 from datetime import timedelta
 import hashlib
@@ -7,9 +7,11 @@ import secrets
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.sessions.models import Session
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
-from django.db import IntegrityError, transaction
+from django.db import DatabaseError, IntegrityError, connection, transaction
+from django.db.migrations.executor import MigrationExecutor
+from django.views.decorators.debug import sensitive_variables
 
 from ..services import utc_now
 from .models import AuthThrottle, Invitation
@@ -26,8 +28,30 @@ class MembershipError(ValueError):
     """Fixed operator guidance only; never carries input."""
 
 
+class SelfSuspensionError(MembershipError):
+    pass
+
+
+class LastAdminError(MembershipError):
+    pass
+
+
 class InvitationError(ValueError):
     pass
+
+
+def is_admin(user):
+    """DEC-032: staff and never superuser; Admin is separate from financial Users."""
+    return user.is_authenticated and user.is_active and user.is_staff and not user.is_superuser
+
+
+def require_admin(user):
+    if not is_admin(user):
+        raise PermissionDenied
+
+
+def _active_admins():
+    return get_user_model().objects.filter(is_active=True, is_staff=True, is_superuser=False)
 
 
 def normalize_email(email):
@@ -42,12 +66,18 @@ def _pending(email):
     return Invitation.objects.filter(email=email, used_at=None, revoked_at=None)
 
 
-def issue_invitation(email, *, clock=utc_now):
+def _valid_email(email):
     email = normalize_email(email)
     try:
         validate_email(email)
     except ValidationError:
         raise MembershipError("A valid email address is required.") from None
+    return email
+
+
+def issue_invitation(email, *, clock=utc_now):
+    """Operator command only (DEC-032): the web never sees a raw token."""
+    email = _valid_email(email)
     token = secrets.token_urlsafe(32)
     now = clock()
     with transaction.atomic():
@@ -60,7 +90,13 @@ def issue_invitation(email, *, clock=utc_now):
     return token
 
 
-def revoke_invitation(email, *, clock=utc_now):
+def pending_invitations(*, clock=utc_now):
+    return Invitation.objects.filter(used_at=None, revoked_at=None, expires_at__gt=clock()).order_by("expires_at")
+
+
+def revoke_invitation(email, *, actor=None, clock=utc_now):
+    if actor is not None:
+        require_admin(actor)
     return _pending(normalize_email(email)).update(revoked_at=clock())
 
 
@@ -85,11 +121,24 @@ def accept_invitation(token, email, password, *, clock=utc_now):
     return user
 
 
-def suspend_user(email):
+def _locked_member(email):
+    user = get_user_model().objects.select_for_update().filter(email=normalize_email(email)).first()
+    if user is None:
+        raise MembershipError("No member has that address; nothing changed.")
+    return user
+
+
+def suspend_user(email, *, actor=None):
     with transaction.atomic():
-        user = get_user_model().objects.select_for_update().filter(email=normalize_email(email)).first()
-        if user is None:
-            raise MembershipError("No member has that address; nothing changed.")
+        # Lock every active Admin first, in one order, so two Admins cannot suspend each other.
+        admins = set(_active_admins().select_for_update().order_by("pk").values_list("pk", flat=True))
+        if actor is not None and actor.pk not in admins:
+            raise PermissionDenied
+        user = _locked_member(email)
+        if actor is not None and user.pk == actor.pk:
+            raise SelfSuspensionError("You cannot suspend yourself; nothing changed.")
+        if admins == {user.pk}:
+            raise LastAdminError("That is the last active Admin; nothing changed.")
         user.is_active = False
         user.save(update_fields=["is_active"])
         # shortcut: decodes every session row, index sessions by user if membership grows large.
@@ -97,6 +146,45 @@ def suspend_user(email):
             session.pk for session in Session.objects.iterator()
             if session.get_decoded().get("_auth_user_id") == str(user.pk)
         ]).delete()
+
+
+def reactivate_user(email, *, actor):
+    require_admin(actor)
+    with transaction.atomic():
+        user = _locked_member(email)
+        if user.is_staff or user.is_superuser:
+            raise PermissionDenied  # DEC-032: Admin reactivation is operator-only.
+        user.is_active = True
+        user.save(update_fields=["is_active"])
+
+
+@sensitive_variables("password")
+def create_admin(email, password):
+    """Operator bootstrap only; an existing User is never promoted."""
+    User = get_user_model()
+    email = _valid_email(email)
+    validate_password(password, User(email=email))
+    with transaction.atomic():
+        if User.objects.filter(email__iexact=email).exists():
+            raise MembershipError("That address already belongs to a member; no Admin created.")
+        User.objects.create_user(email, password, is_staff=True)  # Unverified: no mail proved the address.
+
+
+def health():
+    """Operational counts only: no financial query and no exception text."""
+    try:
+        executor = MigrationExecutor(connection)
+        users = get_user_model().objects.filter(is_staff=False)
+        return {
+            "database_ok": True,
+            "migrations_pending": bool(executor.migration_plan(executor.loader.graph.leaf_nodes())),
+            "active_members": users.filter(is_active=True).count(),
+            "suspended_members": users.filter(is_active=False).count(),
+            "active_admins": _active_admins().count(),
+            "pending_invitations": pending_invitations().count(),
+        }
+    except DatabaseError:
+        return {"database_ok": False}
 
 
 def throttle_allows(scope, identity, *, clock=utc_now):

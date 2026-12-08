@@ -99,7 +99,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-026 — Roles, ownership policy and private health
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Progress — Implementation under review.
 - **WBS / estimate:** 1.8 / 16 h, focused tests and notes included.
 - **Dependencies:** TASK-025B.
 - **Related requirements:** FR-035, FR-036, FR-045, NFR-001, NFR-013; applicable tests in RTM.

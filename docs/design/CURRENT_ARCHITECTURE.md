@@ -10,7 +10,7 @@ The owner-accepted M-009 path is a local, server-rendered Django application usi
 |---|---|
 | `django_app/__main__.py`, `settings.py`, `settings_common.py` | Guarded loopback development startup, separate SQLite configuration, shared framework and logging settings |
 | `django_app/urls.py`, `views.py`, `forms.py`, `templates/`, `static/` | Django routes, Turkish server-rendered pages, validated account form, and browser-local theme preference |
-| `django_app/identity/` | Email-based custom user model, Django login form, and explicit synthetic provisioning command |
+| `django_app/identity/` | Email-based custom user model, invitations and suspension, role guard, and operator commands |
 | `django_app/account_rules.py` | Pure account-name normalization, fixed USD and amount validation, and exact amount formatting |
 | `django_app/services.py` | Owner checks, atomic account creation and opening, replay protection, and account-card and subtotal queries |
 | `django_app/models.py` and migrations | User settings, owned accounts, and opening observations via the ORM |
@@ -22,6 +22,8 @@ All Django paths are under [the Django package](../../src/finance_tracker/django
 2. The account form validates the name, fixed USD currency, and opening amount. The view sends the authenticated User and validated intent to the service.
 3. The service enforces the owner boundary and transaction scope. SQLite stores the account, exact opening observation in integer minor units, and the submission guard. A matching replay returns the existing account. The opening produces no movement.
 4. Owner-scoped reads feed account cards and the dashboard subtotal. Staff and superuser identities are denied access to financial pages.
+
+Under [DEC-032](../DECISION_LOG.md#dec-032-application-admin-boundary), `admin_views.py` serves membership, pending-invitation revocation and sanitized health pages under `/yonetim/` to non-superuser staff. These routes answer 404 unless the prototype settings enable them, so release settings keep them closed.
 
 ### Prototype schema differences from the data model
 

@@ -76,3 +76,8 @@ button.button { border: 0; }
 .theme-toggle { padding: .55rem .85rem; border: 1px solid var(--border-strong); border-radius: .5rem; background: var(--surface); color: var(--accent); }
 .theme-toggle[aria-pressed="true"] { background: var(--selected); border-color: var(--accent); }
 [hidden] { display: none !important; }
+
+.table-scroll { overflow-x: auto; margin-bottom: 2rem; }
+table { width: 100%; border-collapse: collapse; background: var(--surface); }
+th, td { padding: .6rem; border-bottom: 1px solid var(--border); text-align: left; }
+td form { margin: 0; }
