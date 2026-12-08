@@ -486,7 +486,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-035, FR-036, NFR-013.
 - **Setup and steps:** Try direct URLs, forged owner/role fields, financial admin registration, password/email replacement and impersonation.
 - **Expected result:** Admin and other Users cannot access financial contents or assume another identity; normal permitted administration works.
-- **Status:** Executed — Passed for the [TASK-026](TASK-026_REVIEW.md) revision on SQLite; owner acceptance pending. Financial-path isolation across later paths remains with TASK-003 and TASK-019.
+- **Status:** Executed — Passed for the [TASK-026](TASK-026_REVIEW.md) revision on SQLite; owner accepted and integrated 2026-12-08. Financial-path isolation across later paths remains with TASK-003 and TASK-019.
 
 ### TC-058 — All financial ownership paths
 
@@ -614,7 +614,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-045.
 - **Setup and steps:** Admin inspects user/job/service/backup status with seeded private balances, filenames and prompts.
 - **Expected result:** Only operational metadata appears; no financial contents or sensitive logs.
-- **Status:** Executed — Passed for the [TASK-026](TASK-026_REVIEW.md) revision on SQLite; owner acceptance pending. Seeded account names and balances only: jobs, backups, filenames and prompts do not exist yet.
+- **Status:** Executed — Passed for the [TASK-026](TASK-026_REVIEW.md) revision on SQLite; owner accepted and integrated 2026-12-08. Seeded account names and balances only: jobs, backups, filenames and prompts do not exist yet.
 
 ### TC-074 — Bilingual Django interface
 

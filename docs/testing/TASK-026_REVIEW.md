@@ -1,6 +1,6 @@
 # TASK-026 — Roles, ownership policy and private health review
 
-Status: **Implemented; independent review found no blockers; the fix-round re-review found no blocking findings; the final re-check found no blocking findings and closed every item; the single-Admin follow-up re-check found no blockers; owner acceptance pending.**
+Status: **Implemented; independent review found no blockers; the fix-round re-review found no blocking findings; the final re-check found no blocking findings and closed every item; the single-Admin follow-up re-check found no blockers. On 2026-12-08 the owner accepted the task and approved integration into `main`; hosted CI passed at `7db6e25` (run 48077012535).**
 
 ## Authorization and baseline
 
