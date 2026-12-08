@@ -1,6 +1,6 @@
 # TASK-027 — Required Admin MFA (WebAuthn) review
 
-Status: **Implemented; independent review and the owner's Human Review Gate are pending.**
+Status: **Implemented; independent review accepted `640d427` with no blocking or important findings. The owner's Human Review Gate is pending.**
 
 ## Authorization and baseline
 
@@ -61,9 +61,20 @@ No build toolchain is needed. The image's C library must provide glibc 2.28 or l
 - User verification stays at the library default (`preferred`, not required): the password is the other factor.
 - SQLite ignores `select_for_update`. Two parallel requests replaying one assertion from a key that reports counter 0 are not serialized; both would need the same session cookie. PostgreSQL concurrency is untested.
 - Requests were not served under real release settings (no PostgreSQL driver in the lock).
-- Someone who knows the Admin password can use up the key-attempt or enrollment throttle for 15 minutes. `reset_admin_mfa` clears both.
+- Anyone who knows the Admin email can use up the enrollment throttle, and someone who knows the password can use up the key-attempt throttle, each for 15 minutes. `reset_admin_mfa` clears both, but they can be used up again. The limits stay because brute-force protection takes priority.
 - Admin address verification for mail reset remains open (TASK-033).
 
 ## Review
 
 - Independent review is required because authentication is security-critical.
+
+### Red review
+
+A separate session that did not write the change reviewed `640d427` and found no blockers and no important findings, as reported by the orchestrator session. Of its mutation checks M1–M14, each made tests fail except M10, which removed the redundant `cycle_key` call; no action was taken on M10.
+
+| Finding | Disposition |
+|---|---|
+| N1 — the enrollment-throttle limitation said the password was needed | Limitation corrected; code unchanged |
+| N2 — the passkey `user_name` is the Admin email, so a synced provider stores it | Accepted; no change |
+
+- The owner's Human Review Gate and acceptance remain pending.
