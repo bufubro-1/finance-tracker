@@ -1,6 +1,8 @@
 # Finance Tracker ARM64 container checks (TASK-035, DEC-035): synthetic checks only.
 # Runs the CI test job inside docker/test.Dockerfile on a native ARM64 runner,
-# matching the intended Raspberry Pi 5 architecture (DEC-024).
+# the Raspberry Pi 5 instruction set family (DEC-024). The runner uses 4K pages
+# and a newer CPU: this shows aarch64 wheel, install and test compatibility, not
+# Pi 5 (16K pages, Cortex-A76) runtime compatibility (TASK-024/TASK-020).
 # No repository secrets, no registry push, no deployment, no environments.
 name: ARM64 container
 

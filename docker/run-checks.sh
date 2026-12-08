@@ -1,7 +1,7 @@
 #!/bin/sh
 # Same checks as the hosted CI test job, run inside the test image.
 set -eu
-python -c 'import platform, sys; print("platform:", platform.machine(), sys.version.split()[0])'
+python -c 'import os, platform, sys; print("platform:", platform.machine(), sys.version.split()[0], "pagesize:", os.sysconf("SC_PAGE_SIZE"))'
 python -m pytest -q -p no:cacheprovider
 umask 077
 data_dir="$(mktemp -d)"

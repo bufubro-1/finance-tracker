@@ -28,7 +28,7 @@ docker build -f docker/test.Dockerfile -t finance-tracker-test:local .
 docker run --rm --network none finance-tracker-test:local
 ~~~
 
-The build context is an allowlist in [.dockerignore](../.dockerignore), so secrets, local databases and `.git` stay out. The hosted [ARM64 workflow](../.github/workflows/arm64.yml) runs the same image on a native ARM64 runner. To run the ARM64 variant on an x86 host, the owner first registers QEMU emulation, a privileged host change (`docker run --privileged --rm tonistiigi/binfmt --install arm64`), then adds `--platform linux/arm64` to both commands. Emulated runs are much slower.
+The build context is an allowlist in [.dockerignore](../.dockerignore), so only the listed paths enter it, without `.git`, local `.env*` files or databases. The hosted runner shows aarch64 compatibility, not Pi 5 runtime compatibility (4K pages and a newer CPU). The hosted [ARM64 workflow](../.github/workflows/arm64.yml) runs the same image on a native ARM64 runner. To run the ARM64 variant on an x86 host, the owner first registers QEMU emulation, a privileged host change (`docker run --privileged --rm tonistiigi/binfmt:<reviewed version tag or digest> --install arm64`; pin the image before running it), then adds `--platform linux/arm64` to both commands. Emulated runs are much slower.
 
 ## Django prototype
 

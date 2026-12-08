@@ -8,4 +8,7 @@
 !docker/run-checks.sh
 **/__pycache__
 **/*.py[cod]
-**/*.sqlite3*
+**/.env*
+**/*.db
+**/*.db-*
+**/*.sqlite*

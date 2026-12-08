@@ -1,5 +1,6 @@
 # Finance Tracker test image (TASK-035, DEC-035): synthetic checks only.
 # Not the release image; that belongs to TASK-020 under DEC-030.
+# Keep the Python version in sync with .python-version.
 # Multi-arch index digest of python:3.14.8-slim-trixie (linux/amd64 and linux/arm64).
 FROM python:3.14.8-slim-trixie@sha256:fbecd461fc72d21b2143c6eaba25143738079154a6d0ea3da3aec724f50eed4a
 

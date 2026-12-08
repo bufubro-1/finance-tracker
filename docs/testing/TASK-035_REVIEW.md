@@ -1,6 +1,6 @@
 # TASK-035 — ARM64 container test job review
 
-Status: **Implemented; independent review pending.**
+Status: **Implemented; independent review found no blockers. The fix round addresses Important 1 (page-size scope) and nits 2–5.**
 
 ## Authorization and baseline
 
@@ -27,6 +27,7 @@ Status: **Implemented; independent review pending.**
 
 ## Limitations
 
+- The hosted runner uses 4K pages and a newer CPU than the Pi 5. It shows aarch64 wheel, install and test compatibility, not Pi 5 runtime compatibility (16K pages, Cortex-A76), which stays with TASK-024/TASK-020 on-device evidence.
 - Local ARM64 emulation was not run: QEMU binfmt is not registered on this host, and registering it is a privileged owner step.
 - The test image is not the release image. Release packaging, Compose, PostgreSQL and deployment stay with TASK-020.
 - The base image digest is a pin. Updating it is a reviewed change.
