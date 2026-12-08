@@ -1,6 +1,6 @@
 # TASK-026 — Roles, ownership policy and private health review
 
-Status: **Implemented; independent review found no blockers; the fix-round re-review found no blocking findings; the final re-check found no blocking findings and closed every item; owner acceptance pending.**
+Status: **Implemented; independent review found no blockers; the fix-round re-review found no blocking findings; the final re-check found no blocking findings and closed every item; the single-Admin follow-up re-check found no blockers; owner acceptance pending.**
 
 ## Authorization and baseline
 
@@ -20,6 +20,7 @@ Status: **Implemented; independent review found no blockers; the fix-round re-re
 - Admin nav appears only for an Admin on an open surface. Admin and superuser sign-in is refused with the generic message while the surface is closed.
 - Admin sign-in lands on `/yonetim/`. Financial pages keep returning 403 to Admin.
 - Records: DEC-032, OQ-010, TC-057, TC-073 and the current architecture.
+- Single-Admin follow-up (owner decision of 2026-12-08, on top of `26a70f3`): `create_admin` refuses when any staff or superuser identity exists. Concurrent runs queue on one lock row in the throttle table. No database constraint or migration. Self-suspension, last-Admin and Admin-reactivation refusals stay as defense in depth.
 
 ## Verification
 
@@ -30,6 +31,8 @@ Status: **Implemented; independent review found no blockers; the fix-round re-re
 | Full suite under `umask 077` | Same | FAILED (environment) | `test_insecure_or_inaccessible_parent_rejected[493]` depends on the process umask; it passes under 022 |
 | Locked install, `pip check` | Same | PASSED | No broken requirements |
 | Fix-round tests before the change | Same | EXPECTED FAILURE | 4 failed, 6 passed |
+| Single-Admin test before the change | Same | EXPECTED FAILURE | 1 failed, 9 passed |
+| `changepassword` recovery check | Same, temporary synthetic SQLite, patched `getpass` | PASSED | Validators applied; the earlier Admin session was redirected to sign-in; a mixed-case address is not found |
 | `python -m pytest -q` | Same | PASSED | 254 passed |
 | `django check`, `makemigrations --check --dry-run` | Same, temporary synthetic SQLite | PASSED | No issues; no changes |
 | `git diff --check`, including new files | Task worktree | PASSED | Clean |
@@ -40,10 +43,9 @@ Status: **Implemented; independent review found no blockers; the fix-round re-re
 ## Limitations
 
 - Web invitation issuing waits for mail delivery to the invited address.
-- A suspended Admin has no supported reactivation path, and `create_admin` requires a new address; TASK-027 owns the reactivation command or procedure.
+- The single-Admin rule is enforced by `create_admin` only; direct database or ORM writes are not constrained, and existing extra staff rows are not changed. `UserManager.create_superuser` refusing is the second guard against a superuser identity.
 - Admin has no password-reset initiation action; the public reset flow mails only the existing verified address.
-- An Admin has no self-service password reset while the address is unverified; recovery is operator-run until TASK-027.
-- Lost-factor and last-Admin recovery beyond creating another Admin with `create_admin` belong to TASK-027.
+- The Admin has no self-service password reset while the address is unverified and mail is not delivered (OQ-009, TASK-033/020). Until then the host operator uses `python -m django changepassword <email>`: hidden input, configured validators, and existing sessions stop working. It is host-operator authority, not an Admin capability. MFA, lost-factor recovery and Admin address verification belong to OQ-010 and TASK-027/033.
 
 ## Review
 
@@ -69,4 +71,5 @@ A final documentation and cleanup round applied the items below. The independent
 | N6 — setup guide omitted the mail-delivery condition | Condition added |
 | N7 — unused `Invitation.issued_by` column | Column and its migration removed |
 
+- The independent re-check of the single-Admin follow-up found no blockers. Its documentation finding (lost-password recovery) and two nits (lock-row comments, the `create_superuser` guard note) were applied in a last documentation round.
 - The owner's Human Review Gate and acceptance remain pending.

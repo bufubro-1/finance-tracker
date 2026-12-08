@@ -193,6 +193,7 @@ except CommandError as error:
 admin.refresh_from_db()
 assert admin.is_active and Session.objects.filter(pk=as_admin.session.session_key).exists()
 
+# Written through the ORM: create_admin allows one Admin, this exercises the defense in depth.
 second = User.objects.create_user("second@example.invalid", password, is_staff=True)
 as_second = signed_in(second)
 second_session = as_second.session.session_key
@@ -230,6 +231,7 @@ assert member.is_active and not Invitation.objects.exists()
 
 def test_create_admin_command_never_promotes_or_echoes(run_django, migrated_prototype):
     run_django(ADMIN_SETUP + r'''
+admin.delete()  # Bootstrap starts with no Admin at all.
 def create(address, *entries):
     output = io.StringIO()
     with patch("getpass.getpass", side_effect=entries):
@@ -256,6 +258,19 @@ assert password not in create(" Ops@Example.INVALID ", password, password)
 ops = User.objects.get(email="ops@example.invalid")
 assert ops.is_staff and ops.is_active and not ops.email_verified and not ops.is_superuser
 assert ops.check_password(password)
+
+# Only one Admin, whatever its state; the refusal is fixed text.
+for change in ({}, {"is_active": False}, {"is_staff": False, "is_superuser": True}):
+    User.objects.filter(pk=ops.pk).update(**change)
+    count = User.objects.count()
+    for address in ("second@example.invalid", ops.email):
+        try:
+            create(address, password, password)
+        except CommandError as error:
+            assert str(error) == "An Admin already exists; only one Admin is allowed. Nothing changed.", error
+        else:
+            raise AssertionError("Second Admin created")
+    assert User.objects.count() == count
 ''')
 
 

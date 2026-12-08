@@ -11,6 +11,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
 from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
+from django.db.models import Q
 from django.views.decorators.debug import sensitive_variables
 
 from ..services import utc_now
@@ -130,7 +131,7 @@ def _locked_member(email):
 
 def suspend_user(email, *, actor=None):
     with transaction.atomic():
-        # Lock every active Admin first, in one order, so two Admins cannot suspend each other.
+        # DEC-032 allows one Admin, so this protects it; locking in one order also covers extra rows.
         admins = set(_active_admins().select_for_update().order_by("pk").values_list("pk", flat=True))
         if actor is not None and actor.pk not in admins:
             raise PermissionDenied
@@ -160,11 +161,19 @@ def reactivate_user(email, *, actor):
 
 @sensitive_variables("password")
 def create_admin(email, password):
-    """Operator bootstrap only; an existing User is never promoted."""
+    """Operator bootstrap of the single Admin; an existing User is never promoted."""
     User = get_user_model()
     email = _valid_email(email)
     validate_password(password, User(email=email))
     with transaction.atomic():
+        # With no Admin yet there is no user row to lock, so concurrent runs queue on one unique
+        # row: PostgreSQL blocks the second here; SQLite lets only one of them write.
+        # Lock row, not a throttle; its key has no ':' so it cannot collide with throttle keys.
+        AuthThrottle.objects.select_for_update().get_or_create(
+            key=_digest("create-admin"), defaults={"window_start": utc_now()},
+        )
+        if User.objects.filter(Q(is_staff=True) | Q(is_superuser=True)).exists():
+            raise MembershipError("An Admin already exists; only one Admin is allowed. Nothing changed.")
         if User.objects.filter(email__iexact=email).exists():
             raise MembershipError("That address already belongs to a member; no Admin created.")
         User.objects.create_user(email, password, is_staff=True)  # Unverified: no mail proved the address.

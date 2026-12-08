@@ -7,7 +7,7 @@ from ._member import MemberCommand, read_password
 
 
 class Command(MemberCommand):
-    help = "Create a separate application Admin identity; the password is prompted, never an argument."
+    help = "Create the single application Admin identity; the password is prompted, never an argument."
 
     @sensitive_variables("password")
     def run(self, email):
