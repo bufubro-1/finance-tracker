@@ -1,0 +1,30 @@
+{% extends 'prototype/base.html' %}
+{% block title %}Üyeler{% endblock %}
+{% block content %}
+<h1>Üyeler</h1>
+{% if error %}<div class="form-errors" role="alert">{{ error }}</div>{% endif %}
+<div class="table-scroll">
+  <table>
+    <thead><tr><th scope="col">E-posta</th><th scope="col">Rol</th><th scope="col">Durum</th><th scope="col">Doğrulama</th><th scope="col">Son giriş (UTC)</th><th scope="col">İşlem</th></tr></thead>
+    <tbody>
+    {% for member in members %}
+      <tr>
+        <th scope="row">{{ member.email }}</th>
+        <td>{% if member.is_superuser %}Süper kullanıcı{% elif member.is_staff %}Yönetici{% else %}Kullanıcı{% endif %}</td>
+        <td>{% if member.is_active %}Etkin{% else %}Askıda{% endif %}</td>
+        <td>{% if member.email_verified %}Doğrulandı{% else %}Doğrulanmadı{% endif %}</td>
+        <td>{{ member.last_login|date:"Y-m-d H:i"|default:"Hiç" }}</td>
+        <td>
+          {% if member.pk == user.pk %}Siz{% elif member.is_active or not member.is_staff and not member.is_superuser %}
+          <form method="post" action="{% if member.is_active %}{% url 'admin_suspend' member.pk %}{% else %}{% url 'admin_reactivate' member.pk %}{% endif %}">
+            {% csrf_token %}
+            <button type="submit" class="logout-button" aria-label="{{ member.email }}: {% if member.is_active %}askıya al{% else %}etkinleştir{% endif %}">{% if member.is_active %}Askıya al{% else %}Etkinleştir{% endif %}</button>
+          </form>
+          {% else %}Yalnızca operatör etkinleştirebilir{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

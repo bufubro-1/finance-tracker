@@ -99,12 +99,13 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-026 — Roles, ownership policy and private health
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated.
 - **WBS / estimate:** 1.8 / 16 h, focused tests and notes included.
 - **Dependencies:** TASK-025B.
 - **Related requirements:** FR-035, FR-036, FR-045, NFR-001, NFR-013; applicable tests in RTM.
 - **Acceptance criteria:** Admin/User access matrix, deny-by-default service guards and sanitized health views pass synthetic checks. No financial admin models, impersonation, arbitrary password changes or takeover through email/role edits. Financial-path isolation is completed by TASK-003 and verified by TASK-019.
 - **Decision gates:** OQ-010.
+- **Accepted evidence:** On 2026-12-08 the owner accepted source revisions `26a70f3` and `7db6e25` under DEC-032 and approved integration into `main`. Hosted CI passed at `7db6e25` (run 48077012535). See the [TASK-026 review](../testing/TASK-026_REVIEW.md). OQ-010 stays open for MFA, lost-factor recovery and Admin address verification (TASK-027/033).
 
 ### TASK-027 — Required Admin MFA
 

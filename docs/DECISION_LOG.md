@@ -71,6 +71,26 @@ Behind Cloudflare Tunnel all clients can share one address, so per-address count
 
 The interface uses "şifre" consistently, including Django validator and mismatch messages, ahead of TASK-034.
 
+## DEC-032 Application Admin boundary
+
+- **Status** — Accepted owner decisions, 2026-12-08, given when authorizing TASK-026 implementation. OQ-010 stays open for Admin MFA and lost-factor recovery (TASK-027).
+- **Approval and scope** — The owner decided the Admin identity, Admin surface, release gating, bootstrap and last-Admin rules for TASK-026.
+- **Related records** — [TASK-026](planning/BACKLOG.md), [TASK-027](planning/BACKLOG.md), [OQ-010](#open-decisions-and-implementation-gates), [DEC-031](#dec-031-interim-release-identity-choices) and the [TASK-026 review](testing/TASK-026_REVIEW.md).
+
+An Admin is a user with `is_staff` set and is never a superuser. Admin and financial User are separate identities, and Admin has no financial access or bypass.
+
+The Admin surface is custom server-rendered pages under `/yonetim/`: member list, pending invitations with revoke, member suspension and reactivation, and sanitized health. `django.contrib.admin` is not installed. No form edits email, role or password.
+
+The Admin pages work under the prototype settings only. Release settings refuse every `/yonetim/` route until TASK-027 Admin MFA exists. Admin sign-in is refused with the generic invalid-login message while the surface is closed. Release invitations stay closed under DEC-031; the issuing command is development-only.
+
+Admins are created only by an operator management command that reads the password with hidden input. The service layer refuses self-suspension and suspension of the last active Admin. Reactivating an Admin is operator-only; the web pages reactivate ordinary Users.
+
+The web pages do not issue invitations until mail delivery to the invited address exists, so an Admin never sees an invitation link. Invitations are issued by the operator command and create ordinary Users only.
+
+**Single Admin, owner decision of 2026-12-08.** Only one Admin identity may exist, and the owner is that Admin. The owner's personal finances use a separate ordinary User. `create_admin` refuses when any staff or superuser identity exists, active or not; this is enforced in the service, without a database constraint. The only Admin cannot be suspended, so the suspended-Admin reactivation gap does not arise.
+
+**Admin password recovery, owner direction of 2026-12-08.** Password reset by email over SMTP is the target for every identity, including the Admin. Real SMTP stays gated by OQ-009 and TASK-033/020, and the Admin address must be verified first, because `create_admin` leaves it unverified and reset mail goes only to verified addresses. Until then the host operator recovers a password with Django's `changepassword` command. That is host-operator authority outside the application, not an Admin capability. MFA, lost-factor recovery and Admin address verification stay with OQ-010 (TASK-027/033).
+
 ## Governance approval evidence
 
 **Phase 3 agent harness, 2026-11-28.** In the dated “Phase 3 — Advanced AI Agent Harness Engineering” owner authorization and review, the owner authorized implementation and later accepted the reviewed eight-file diff. The scope was `AGENTS.md`, `docs/README.md`, and the `AGENT_WORKFLOW.md`, `AI_REVIEW.md`, `CONTEXT_MANAGEMENT.md`, `DELEGATION.md`, `TOOL_POLICY.md`, and `VERIFICATION.md` guides under `docs/agents/`. The owner requested integration and push and separately authorized staging and committing. The original private owner messages support the historical authorization and were checked locally. They were unavailable in the independent review evidence. Git revision `34487113a8c1ef52a538152d1cd17999e309a025` corroborates the file scope and integration.
@@ -156,7 +176,7 @@ Scope: package/configuration, minimal loopback Streamlit shell, adapters disable
 | OQ-007 | Original ledger-opening replay fields deferred; review equivalent atomic update/version/replay mechanism. | Owner/key uniqueness plus canonical payload fingerprint and version checks; same intent once, different payload rejected. | TASK-003/004A2/028. |
 | OQ-008 | Verify intended Pi 5/CasaOS/OS/Compose/Tunnel environment and persistent storage. | Record versions/images/ARM64 availability, Docker/socket/network/volume isolation, scheduled command operation and rollback. No compatibility claim yet. | TASK-024 and separately authorized TASK-020. Evidence, open: [TASK-024 review](testing/TASK-024_REVIEW.md). |
 | OQ-009 | Select domain, SMTP provider, delivery credentials and verified sender; document provider data transit. | Generic reminders with authenticated application link, no financial details, report attachments or bearer access. | TASK-033/020 before live sending or remote release. |
-| OQ-010 | Review release identity/MFA lifecycle and recovery implementation/library. | Standard Django foundations; no Admin superuser/impersonation/password-setting/email-change takeover; safe bootstrap/last-Admin recovery. | TASK-025B/026/027 before release. Interim TASK-025B choices: [DEC-031](#dec-031-interim-release-identity-choices); open. |
+| OQ-010 | Review release identity/MFA lifecycle and recovery implementation/library. | Standard Django foundations; no Admin superuser/impersonation/password-setting/email-change takeover; safe bootstrap/last-Admin recovery. | TASK-025B/026/027 before release. Interim TASK-025B choices: [DEC-031](#dec-031-interim-release-identity-choices). Admin boundary, bootstrap and last-Admin rules: [DEC-032](#dec-032-application-admin-boundary). One Admin only. Interim lost-password recovery is the host operator's `changepassword`. Open: Admin MFA, lost-factor recovery and Admin address verification for mail reset (TASK-027/033). |
 | OQ-011 | Later Gemini configuration, cost and safe explanation acceptance. | Fakes in tests; exact request-specific user consent; no scheduled AI or personalized security buy/sell recommendations. | TASK-014/015, outside MVP. |
 
 ## Change control

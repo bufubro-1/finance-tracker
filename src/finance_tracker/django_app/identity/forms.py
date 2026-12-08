@@ -1,6 +1,7 @@
 """Presentation and email normalization around Django's authentication form."""
 
 from django import forms
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm, SetPasswordForm
 
@@ -26,6 +27,12 @@ class PrototypeAuthenticationForm(AuthenticationForm):
 
 
 class ThrottledAuthenticationForm(PrototypeAuthenticationForm):
+    def confirm_login_allowed(self, user):
+        super().confirm_login_allowed(user)
+        # DEC-032: no Admin sign-in while the surface is closed; same message, so roles stay hidden.
+        if (user.is_staff or user.is_superuser) and not settings.ADMIN_SURFACE_ENABLED:
+            raise self.get_invalid_login_error()
+
     def clean(self):
         email = self.cleaned_data.get("username")
         if email and self.cleaned_data.get("password"):

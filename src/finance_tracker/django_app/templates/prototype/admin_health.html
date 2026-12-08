@@ -1,0 +1,21 @@
+{% extends 'prototype/base.html' %}
+{% block title %}Sistem durumu{% endblock %}
+{% block content %}
+<h1>Sistem durumu</h1>
+<div class="table-scroll">
+  <table>
+    <tbody>
+      <tr><th scope="row">Veritabanı</th><td>{% if database_ok %}Erişilebilir{% else %}Erişilemiyor{% endif %}</td></tr>
+      {% if database_ok %}
+      <tr><th scope="row">Veritabanı geçişleri</th><td>{% if migrations_pending %}Bekleyen geçiş var{% else %}Bekleyen geçiş yok{% endif %}</td></tr>
+      <tr><th scope="row">Etkin üyeler</th><td>{{ active_members }}</td></tr>
+      <tr><th scope="row">Askıdaki üyeler</th><td>{{ suspended_members }}</td></tr>
+      <tr><th scope="row">Etkin yöneticiler</th><td>{{ active_admins }}</td></tr>
+      <tr><th scope="row">Bekleyen davetler</th><td>{{ pending_invitations }}</td></tr>
+      {% endif %}
+      <tr><th scope="row">Zamanlanmış işler</th><td>yapılandırılmadı</td></tr>
+      <tr><th scope="row">Yedekleme</th><td>yapılandırılmadı</td></tr>
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends 'prototype/base.html' %}
+{% block title %}Davetler{% endblock %}
+{% block content %}
+<h1>Davetler</h1>
+<p class="intro">Yeni davetler şimdilik yalnızca operatör komutuyla oluşturulur.</p>
+<h2>Bekleyen davetler</h2>
+{% if invitations %}
+<div class="table-scroll">
+  <table>
+    <thead><tr><th scope="col">E-posta</th><th scope="col">Son geçerlilik (UTC)</th><th scope="col">İşlem</th></tr></thead>
+    <tbody>
+    {% for invitation in invitations %}
+      <tr>
+        <th scope="row">{{ invitation.email }}</th>
+        <td>{{ invitation.expires_at|date:"Y-m-d H:i" }}</td>
+        <td>
+          <form method="post" action="{% url 'admin_revoke' invitation.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="logout-button" aria-label="{{ invitation.email }} davetini iptal et">İptal et</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}<p>Bekleyen davet yok.</p>{% endif %}
+{% endblock %}

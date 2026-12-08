@@ -56,6 +56,6 @@ class Invitation(models.Model):
 
 
 class AuthThrottle(models.Model):
-    key = models.CharField(max_length=64, unique=True)  # SHA-256 of scope and email or address.
+    key = models.CharField(max_length=64, unique=True)  # SHA-256: a throttle's scope and identity, or a named lock.
     window_start = models.DateTimeField()
     count = models.PositiveIntegerField(default=0)
