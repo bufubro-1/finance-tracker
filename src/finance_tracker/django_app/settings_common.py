@@ -46,6 +46,12 @@ STATIC_URL = "/static/"
 EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
+# DEC-036, owner decision 2026-12-09: browser-close sessions (unchecked User, every Admin) idle out
+# after 12 hours; "Beni hatırla" extends a User session to the 30-day idle limit.
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+SESSION_COOKIE_AGE = 12 * 60 * 60
+REMEMBER_SESSION_AGE = 30 * 24 * 60 * 60
+SESSION_SAVE_EVERY_REQUEST = True  # renews the idle window of both session kinds on each visit
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_FAILURE_VIEW = "finance_tracker.django_app.views.csrf_failure"
 SECURE_CONTENT_TYPE_NOSNIFF = True

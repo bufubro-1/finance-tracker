@@ -369,6 +369,21 @@ log_in("spare001")
 ''')
 
 
+def test_admin_session_always_ends_with_the_browser_even_if_remember_is_posted(run_django, migrated_prototype):
+    run_django(MFA_SETUP + r'''
+add_key()
+client = browser()
+assert client.post("/login/", {"username": admin.email, "password": password, "remember": "on"}).url == "/login/anahtar/"
+response = client.post("/login/anahtar/", {"credential": answer(challenge_for(client))})
+assert response.status_code == 302 and signed_in(client)
+cookie = client.cookies["sessionid"]
+assert not cookie["max-age"] and not cookie["expires"] and client.session.get_expire_at_browser_close()
+assert client.get("/yonetim/").status_code == 200
+from django.utils import timezone
+assert Session.objects.get(pk=cookie.value).expire_date <= timezone.now() + timedelta(hours=12)
+''')
+
+
 def test_reset_admin_mfa_ends_sessions_and_recovers_without_finance(run_django, migrated_prototype):
     run_django(MFA_SETUP + r'''
 add_key()
