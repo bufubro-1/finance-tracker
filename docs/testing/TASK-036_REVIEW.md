@@ -1,6 +1,6 @@
 # TASK-036 — Remember-me sign-in review
 
-Status: **Implemented; independent review accepted (round 2); pending owner acceptance.**
+Status: **Implemented; independent review accepted (round 2). On 2026-12-09 the owner accepted the task and approved integration into `main` as `v0.7.1`.**
 
 ## Authorization and baseline
 

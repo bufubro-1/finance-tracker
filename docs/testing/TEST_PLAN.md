@@ -470,7 +470,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-034, NFR-013.
 - **Setup and steps:** Test login/logout, suspension, reset, throttling, secure-cookie/CSRF settings and attempted admin-induced takeover.
 - **Expected result:** Release controls pass; generic reset goes to existing verified address; revoked identity/session cannot access private data.
-- **Status:** Planned — Not Executed as a whole case; not accepted. Accepted scoped subset: [TASK-025B](TASK-025B_REVIEW.md) covers suspension, reset, throttling and cookie/CSRF settings on SQLite; mail delivery and Admin UI/MFA takeover scenarios (TASK-026/027) are not covered. Client-address resolution for the auth throttles is assigned to TASK-020 acceptance by DEC-031. Scoped subset: [TASK-036](TASK-036_REVIEW.md) covers remember-me session lifetime (browser-close, 30-day idle renewal, Admin exclusion, revocation) on SQLite; executed, pending owner acceptance. Earlier subsets were exercised by [TASK-025A](TASK-025A_REVIEW.md) at `d27f06b`.
+- **Status:** Planned — Not Executed as a whole case; not accepted. Accepted scoped subset: [TASK-025B](TASK-025B_REVIEW.md) covers suspension, reset, throttling and cookie/CSRF settings on SQLite; mail delivery and Admin UI/MFA takeover scenarios (TASK-026/027) are not covered. Client-address resolution for the auth throttles is assigned to TASK-020 acceptance by DEC-031. Scoped subset: [TASK-036](TASK-036_REVIEW.md) covers remember-me session lifetime (browser-close, 30-day idle renewal, Admin exclusion, revocation) on SQLite; executed, owner accepted on 2026-12-09 (`v0.7.1`). Earlier subsets were exercised by [TASK-025A](TASK-025A_REVIEW.md) at `d27f06b`.
 
 ### TC-056 — Admin MFA and recovery
 
