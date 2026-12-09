@@ -1,0 +1,236 @@
+"""Pure exact wealth, savings and date rules (TASK-002).
+
+Standard library only: no Django, ORM, UI, clock reads, network or floats.
+Money is an int of minor units at the currency scale (range 0..±(2**63-1); -2**63 is rejected on purpose).
+Quantities and prices are Decimal with at most 8 fractional digits; a price is
+in major units of the reporting currency (cash in that currency has price 1).
+Inputs may be str, Decimal or int (an int money/price/quantity is a whole major
+unit); float, bool, NaN and infinity are rejected. Nothing is rounded silently:
+a value with more written fractional digits than allowed is rejected, trailing
+zeros included ("1.500" is not a 2-digit amount). Authority: BR-001/002/005/009/011/017/018/020, OQ-002 defaults (DEC-036).
+"""
+
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import (
+    ROUND_HALF_EVEN, Context, Decimal, DivisionByZero, Inexact, InvalidOperation,
+    Overflow, Rounded, localcontext,
+)
+from enum import Enum
+import re
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+MAX_MINOR = 2**63 - 1
+MAX_FRACTION_DIGITS = 8
+_MAX_ADJUSTED = 30  # rejects absurd magnitudes before any exact arithmetic
+_CURRENCY_SCALES = {"TRY": 2, "USD": 2, "EUR": 2, "GBP": 2, "JPY": 0, "KWD": 3}
+_PLAIN_DECIMAL = re.compile(r"[0-9]+(?:\.[0-9]+)?")
+# Every Decimal operation runs in this context: wide enough to be exact, and any
+# rounding raises (Inexact/Rounded) instead of happening silently (BR-011).
+_EXACT = Context(prec=200, traps=[Inexact, Rounded, InvalidOperation, DivisionByZero, Overflow])
+
+
+def currency_scale(code):
+    if type(code) is not str or code not in _CURRENCY_SCALES:
+        raise ValueError("Unknown currency code.")
+    return _CURRENCY_SCALES[code]
+
+
+def _check_minor(value, *, minimum=0, name="amount"):
+    if type(value) is not int or not minimum <= value <= MAX_MINOR:
+        raise ValueError(f"{name} must be an integer in {minimum}..{MAX_MINOR}.")
+    return value
+
+
+def _to_decimal(value):
+    """Exact nonnegative finite Decimal from str/Decimal/int; never from float or bool."""
+    if isinstance(value, bool) or isinstance(value, float):
+        raise ValueError("Float and bool values are not accepted.")
+    if isinstance(value, str):
+        text = value.strip()
+        if len(text) > 64 or not _PLAIN_DECIMAL.fullmatch(text):
+            raise ValueError("Enter a plain nonnegative decimal number.")
+        value = Decimal(text)
+    elif isinstance(value, int):
+        value = Decimal(value)
+    elif not isinstance(value, Decimal):
+        raise ValueError("Unsupported number type.")
+    if not value.is_finite():
+        raise ValueError("NaN and infinity are not accepted.")
+    if value.is_signed():
+        if value != 0:
+            raise ValueError("Negative values are not accepted.")
+        value = value.copy_abs()  # -0
+    if value != 0 and value.adjusted() > _MAX_ADJUSTED:
+        raise ValueError("Value is too large.")
+    return value  # unchanged: the written exponent is the digit count
+
+
+def _fraction_digits(value):
+    return max(-value.as_tuple().exponent, 0)
+
+
+def parse_decimal(value):
+    """Quantity or price: exact Decimal, nonnegative, at most 8 fractional digits."""
+    number = _to_decimal(value)
+    if _fraction_digits(number) > MAX_FRACTION_DIGITS:
+        raise ValueError("At most 8 fractional digits are allowed.")
+    return number
+
+
+def parse_money_minor(value, currency):
+    """Nonnegative money amount to int minor units at the currency scale."""
+    scale = currency_scale(currency)
+    number = _to_decimal(value)
+    if _fraction_digits(number) > scale:
+        raise ValueError(f"{currency} allows at most {scale} fractional digits.")
+    with localcontext(_EXACT):
+        minor = number.scaleb(scale)
+    return _check_minor(int(minor), name="Amount")
+
+
+def _scale(scale):
+    if type(scale) is not int or not 0 <= scale <= 18:
+        raise ValueError("Scale must be an integer from 0 to 18.")
+    return scale
+
+
+def holding_value_minor(quantity, price, scale):
+    """Exact quantity*price rounded half-even to the minor unit, once per holding (BR-002)."""
+    scale = _scale(scale)
+    quantity, price = parse_decimal(quantity), parse_decimal(price)
+    with localcontext(_EXACT):  # product of two <=39-digit values is exact
+        scaled = (quantity * price).scaleb(scale)
+    with localcontext(Context(prec=200, rounding=ROUND_HALF_EVEN)):  # the only rounding
+        minor = scaled.quantize(Decimal(1))
+    return _check_minor(int(minor), name="Holding value")
+
+
+@dataclass(frozen=True)
+class WealthTotal:
+    known_minor: int
+    unknown_count: int
+
+    @property
+    def complete(self):
+        return self.unknown_count == 0
+
+
+def total_wealth(values):
+    """Sum priced values (int minor units); None means unpriced/unknown, never zero.
+
+    Liabilities and goal links are not inputs: liabilities are excluded and goal
+    links add no assets (BR-005). Per-holding rounding happens before this sum.
+    """
+    known = unknown = 0
+    for value in values:
+        if value is None:
+            unknown += 1
+        else:
+            known = _check_minor(known + _check_minor(value, name="Value"), name="Total")
+    return WealthTotal(known, unknown)
+
+
+class MovementKind(Enum):
+    CONTRIBUTION = "contribution"
+    WITHDRAWAL = "withdrawal"
+    INTERNAL = "internal"
+
+
+def net_external_contributions(movements):
+    """Contributions minus withdrawals; internal movements add zero (BR-017)."""
+    net = 0
+    for kind, amount in movements:
+        if not isinstance(kind, MovementKind):
+            raise ValueError("Unknown movement kind.")
+        _check_minor(amount, minimum=1, name="Movement amount")
+        if kind is MovementKind.CONTRIBUTION:
+            net += amount
+        elif kind is MovementKind.WITHDRAWAL:
+            net -= amount
+        if abs(net) > MAX_MINOR:
+            raise ValueError("Net contributions overflow ±(2**63-1).")
+    return net
+
+
+class AttributionStatus(Enum):
+    SUPPORTED = "supported"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class Attribution:
+    """Residual = end - start - net external contributions; other effects, not profit or return."""
+    status: AttributionStatus
+    residual_minor: "int | None"
+
+
+def attribute_change(start_minor, end_minor, net_minor, *, interval_complete, comparable_coverage):
+    _check_minor(start_minor, name="Start")
+    _check_minor(end_minor, name="End")
+    if type(net_minor) is not int or abs(net_minor) > MAX_MINOR:
+        raise ValueError("Net must be an integer within ±(2**63-1).")
+    if type(interval_complete) is not bool or type(comparable_coverage) is not bool:
+        raise ValueError("Completeness flags must be bool.")
+    if not (interval_complete and comparable_coverage):
+        return Attribution(AttributionStatus.UNKNOWN, None)
+    residual = end_minor - start_minor - net_minor
+    if abs(residual) > MAX_MINOR:
+        raise ValueError("Residual overflows ±(2**63-1).")
+    return Attribution(AttributionStatus.SUPPORTED, residual)
+
+
+def local_date(instant, timezone_name):
+    """The User's local calendar date for an aware instant and an IANA zone name."""
+    if not isinstance(instant, datetime) or instant.tzinfo is None or instant.utcoffset() is None:
+        raise ValueError("An aware datetime is required.")
+    try:
+        zone = ZoneInfo(timezone_name)
+    except (ZoneInfoNotFoundError, ValueError, TypeError, OSError):
+        raise ValueError("Unknown timezone.") from None
+    return instant.astimezone(zone).date()
+
+
+def _check_date(value):
+    if type(value) is not date:
+        raise ValueError("A plain date is required.")
+    return value
+
+
+def monthly_opportunities(today, deadline):
+    """12*(dy)+dm+1 for a deadline that is not before today (BR-009); raises when overdue."""
+    if _check_date(deadline) < _check_date(today):
+        raise ValueError("Deadline is overdue.")
+    return 12 * (deadline.year - today.year) + deadline.month - today.month + 1
+
+
+class SavingStatus(Enum):
+    FUNDED = "funded"
+    PLAN = "plan"
+    OVERDUE = "overdue"
+
+
+@dataclass(frozen=True)
+class MonthlySaving:
+    status: SavingStatus
+    amount_minor: "int | None"  # None only when OVERDUE
+    remaining_minor: int
+    opportunities: "int | None"
+    qualified: bool  # True when valuation is incomplete
+
+
+def indicative_monthly_saving(target_minor, progress_minor, today, deadline, *, valuation_complete):
+    """Indicative plan only: ceiling(remaining / opportunities) to the minor unit (BR-009/020)."""
+    _check_minor(target_minor, name="Target")
+    _check_minor(progress_minor, name="Progress")
+    if type(valuation_complete) is not bool:
+        raise ValueError("valuation_complete must be bool.")
+    qualified = not valuation_complete
+    remaining = max(target_minor - progress_minor, 0)
+    if remaining == 0:
+        return MonthlySaving(SavingStatus.FUNDED, 0, 0, None, qualified)
+    if _check_date(deadline) < _check_date(today):
+        return MonthlySaving(SavingStatus.OVERDUE, None, remaining, None, qualified)
+    opportunities = monthly_opportunities(today, deadline)
+    amount = -(-remaining // opportunities)  # integer ceiling, no float
+    return MonthlySaving(SavingStatus.PLAN, amount, remaining, opportunities, qualified)
