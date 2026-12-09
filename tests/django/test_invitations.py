@@ -196,3 +196,28 @@ def test_no_public_signup(run_django, migrated_prototype):
 for path in ("/signup/", "/register/", "/invite/"):
     assert client.get(path).status_code == 404
 ''')
+
+
+def test_existing_member_address_is_refused_without_touching_pending_invitations(run_django, migrated_prototype):
+    run_django(INVITE_SETUP + r'''
+MEMBER_REFUSAL = "That address already belongs to a member; no invitation issued."
+earlier = services.issue_invitation(email)  # Pending before the address became a member.
+User.objects.create_user(email, password)
+for address in (email, email.upper(), "Invitee@Example.Invalid"):
+    try:
+        services.issue_invitation(address)
+    except services.MembershipError as error:
+        assert str(error) == MEMBER_REFUSAL
+    else:
+        raise AssertionError("Invitation issued to an existing member")
+    out, err = io.StringIO(), io.StringIO()
+    try:
+        call_command("issue_invitation", address, stdout=out, stderr=err)
+    except CommandError as error:
+        assert str(error) == MEMBER_REFUSAL  # Not the generic "database unavailable" refusal.
+    else:
+        raise AssertionError("Command issued an invitation to an existing member")
+    assert not out.getvalue() and earlier not in err.getvalue() and "/invite/" not in err.getvalue()
+invitation = Invitation.objects.get()  # No second row, and the earlier one is not revoked.
+assert invitation.revoked_at is None and invitation.used_at is None
+''')

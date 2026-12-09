@@ -541,3 +541,32 @@ for rp_id, origin in (("", "https://finance.example.invalid"), ("finance.example
         else:
             raise AssertionError((rp_id, origin))
 ''')
+
+
+def test_refused_reset_changes_nothing(run_django, migrated_prototype):
+    run_django(MFA_SETUP + r'''
+add_key()
+member_key = add_key(member, "member-key")
+as_admin = log_in()
+as_member = browser()
+as_member.force_login(member)
+code = services.issue_enrollment_code(admin)
+def state():
+    return (sorted(AdminCredential.objects.values_list("pk", "user_id", "sign_count")),
+            sorted(Session.objects.values_list("pk", "session_data")),
+            sorted(AdminEnrollmentCode.objects.values_list("pk", "user_id", "code_hash", "expires_at")),
+            sorted(User.objects.values_list("pk", "is_active", "is_staff", "password")))
+before = state()
+for address, reason in ((member.email, "not the Admin"), (member.email.upper(), "not the Admin"),
+                        ("nobody@example.invalid", "No member has that address")):
+    for call in (lambda: services.reset_admin_mfa(address),
+                 lambda: call_command("reset_admin_mfa", address, stdout=io.StringIO())):
+        try:
+            call()
+        except (services.MembershipError, CommandError) as error:
+            assert reason in str(error) and address.lower() not in str(error).lower() and code not in str(error)
+        else:
+            raise AssertionError("Reset accepted a non-Admin")
+        assert state() == before
+assert as_admin.get("/yonetim/").status_code == 200 and as_member.get("/").status_code == 200
+''')

@@ -32,6 +32,12 @@ def test_parser_rejects_invalid_precision_and_non_text(invalid):
         parse_opening_balance(invalid)
 
 
+@pytest.mark.parametrize("invalid", [-1, True, 1.0, "100", None])
+def test_formatter_rejects_negative_boolean_float_and_non_integer(invalid):
+    with pytest.raises(ValueError, match="nonnegative integer"):
+        format_minor(invalid)
+
+
 SETUP = r'''
 import re
 import secrets
@@ -435,3 +441,57 @@ Path("synthetic-session").write_text(client.cookies["sessionid"].value)
                 process.terminate()
                 process.wait(timeout=10)
     assert not Path(prototype_env["FINANCE_TRACKER_DATABASE_PATH"]).exists()
+
+
+def test_concurrent_same_submission_replays_or_conflicts_after_integrity_error(run_django, migrated_prototype):
+    run_django(SETUP + r'''
+key = uuid4()
+args = dict(name="Raced", currency="USD", submission_key=key)
+committed = create_savings_account(owner, opening_balance="5.00", **args)  # The "other request" already committed.
+assert committed.created
+real_filter, calls = Account.objects.filter, []
+def blind_first_lookup(*a, **kw):
+    calls.append(kw)
+    class Blind:
+        def first(self):
+            return None
+    return Blind() if len(calls) == 1 else real_filter(*a, **kw)
+with patch.object(Account.objects, "filter", side_effect=blind_first_lookup):
+    same = create_savings_account(owner, opening_balance="5", **args)
+assert len(calls) == 2 and calls[0] == calls[1] == {"owner": owner, "creation_key": key}  # Insert ran, then the except lookup.
+assert not same.created and same.account.pk == committed.account.pk
+calls.clear()
+with patch.object(Account.objects, "filter", side_effect=blind_first_lookup):
+    try:
+        create_savings_account(owner, opening_balance="6.00", **args)
+    except CreationError as error:
+        assert "farklı bilgilerle" in str(error)
+    else:
+        raise AssertionError("A different intent replayed an existing key")
+assert len(calls) == 2
+assert Account.objects.count() == BalanceObservation.objects.count() == 1
+assert BalanceObservation.objects.get().cash_minor == 500
+''')
+
+
+def test_invalid_clock_and_unrelated_database_errors_write_nothing(run_django, migrated_prototype):
+    run_django(SETUP + r'''
+def nothing_written():
+    assert not Account.objects.exists() and not BalanceObservation.objects.exists() and not UserSettings.objects.exists()
+for clock in (lambda: datetime(2026, 11, 5), lambda: "2026-11-05T00:00:00+00:00"):
+    try:
+        create_savings_account(owner, name="Clock", currency="USD", opening_balance="1", submission_key=uuid4(), clock=clock)
+    except ValueError as error:
+        assert "aware datetime" in str(error)
+    else:
+        raise AssertionError("Unusable clock accepted")
+    nothing_written()
+with patch.object(Account.objects, "create", side_effect=OperationalError("disk I/O error")):
+    try:
+        create_savings_account(owner, name="Disk", currency="USD", opening_balance="1", submission_key=uuid4())
+    except OperationalError as error:
+        assert not isinstance(error, CreationError) and "disk I/O error" in str(error)
+    else:
+        raise AssertionError("Non-lock database error was swallowed")
+nothing_written()
+''')
