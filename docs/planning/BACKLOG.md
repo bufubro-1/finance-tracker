@@ -119,12 +119,13 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-002 — Exact wealth, savings and date rules
 
-- **Type / priority / status:** Executable leaf / Must / In Progress (planned `v0.8.0`).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated (`v0.8.0`).
 - **WBS / estimate:** 1.2 / 6 h, focused tests and notes included.
 - **Dependencies:** TASK-001.
 - **Related requirements:** FR-002, FR-012, FR-019, NFR-006, NFR-012; applicable tests in RTM.
 - **Acceptance criteria:** Pure exact rules cover observation valuation, net contributions, unknown attribution, per-user dates and indicative goal contributions. Reject excess precision/nonfinite/overflow; no expense/trade/reservation engine.
 - **Decision gates:** OQ-002.
+- **Accepted evidence:** owner accepted on 2026-12-09; Red review accepted in round 2; full suite 352 passed; [review record](../testing/TASK-002_REVIEW.md).
 
 ### TASK-003 — PostgreSQL observations and ownership
 
