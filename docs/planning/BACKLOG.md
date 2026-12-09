@@ -119,7 +119,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-002 — Exact wealth, savings and date rules
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Progress (planned `v0.8.0`).
 - **WBS / estimate:** 1.2 / 6 h, focused tests and notes included.
 - **Dependencies:** TASK-001.
 - **Related requirements:** FR-002, FR-012, FR-019, NFR-006, NFR-012; applicable tests in RTM.
