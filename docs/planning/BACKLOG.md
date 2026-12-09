@@ -327,10 +327,11 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-037 — UI mockups and Tabler-based design selection
 
-- **Status:** Not Started. Issue #41; adds no hours to the DEC-025 baseline.
+- **Status:** Completed — Accepted and Integrated (`v0.7.3`). Issue #41; adds no hours to the DEC-025 baseline; design and decision only, no source change. Owner selected direction A with the black dark palette, recorded as [DEC-038](../DECISION_LOG.md#dec-038-selected-ui-design-direction).
 - **Dependencies:** [MVP content](../mvp/MVP.md).
 - **Related requirements:** NFR-004; FR-012, FR-014, FR-015.
 - **Acceptance criteria:** Two or three Tabler-based static mockup directions built with the ui-ux-pro-max skill ([DEC-037](../DECISION_LOG.md#dec-037-uiux-design-skill)) against the MVP content. The owner selects one in the issue, and the choice is recorded as a DEC covering the Tabler version, an MIT or Apache-2.0 chart library, tokens and components. Server-rendered, no CDN and no Node build unless approved. Implementation follows in later tasks.
+- **Accepted evidence:** owner accepted on 2026-12-09; Red review accepted in round 3; full suite 282 passed; [review record](../testing/TASK-037_REVIEW.md).
 
 ### TASK-038 — Test hardening for untested branches
 
