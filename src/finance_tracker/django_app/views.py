@@ -2,6 +2,7 @@
 
 from uuid import uuid4
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, PasswordResetConfirmView, PasswordResetView
 from django.shortcuts import redirect, render
@@ -29,7 +30,10 @@ class RoleLoginView(LoginView):
         if user.is_staff:  # DEC-034: a password alone never signs an Admin in.
             start_pending(self.request, user)
             return redirect("mfa_verify")
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        # DEC-036: User only; Admin returned above. None resets a session remembered by an earlier sign-in.
+        self.request.session.set_expiry(settings.REMEMBER_SESSION_AGE if form.cleaned_data.get("remember") else None)
+        return response
 
 
 @sensitive_post_parameters("new_password1", "new_password2")

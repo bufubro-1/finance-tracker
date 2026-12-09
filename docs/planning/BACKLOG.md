@@ -319,7 +319,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-036 — Remember-me sign-in and session lifetime
 
-- **Status:** Not Started. Issue #40; adds no hours to the DEC-025 baseline (3 h estimate).
+- **Status:** In Progress (planned v0.7.1). Issue #40; adds no hours to the DEC-025 baseline (3 h estimate).
 - **Dependencies:** TASK-025B, TASK-027.
 - **Related requirements:** FR-034, NFR-013.
 - **Acceptance criteria:** Under [DEC-036](../DECISION_LOG.md#dec-036-mvp-content-decisions), a checked **Beni hatırla** keeps the User signed in until sign-out with a 30-day inactivity limit renewed on each visit; unchecked sessions and every Admin session end when the browser closes. Password change, suspension and `reset_admin_mfa` still end sessions. Tests cover each case.

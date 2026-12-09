@@ -371,3 +371,66 @@ except ValueError:
 else:
     raise AssertionError("Superuser was created")
 ''')
+
+
+def test_remember_me_keeps_user_signed_in_until_sign_out_with_30_day_idle_limit(run_django, migrated_prototype):
+    run_django(AUTH_SETUP + r'''
+from datetime import timedelta
+from django.utils import timezone
+from django.core.management import call_command
+thirty_days = settings.REMEMBER_SESSION_AGE
+assert thirty_days == 30 * 24 * 60 * 60 and settings.SESSION_COOKIE_AGE == 12 * 60 * 60
+assert 'id="id_remember"' in client.get("/login/").content.decode() and "Beni hatırla</label>" in client.get("/login/").content.decode()
+
+# DEC-036: unchecked ends with the browser.
+assert login(client).status_code == 302
+cookie = client.cookies[settings.SESSION_COOKIE_NAME]
+assert not cookie["max-age"] and not cookie["expires"]
+assert client.session.get_expire_at_browser_close()
+expiry = Session.objects.get(pk=cookie.value).expire_date
+assert timezone.now() + timedelta(hours=11) < expiry <= timezone.now() + timedelta(hours=12)
+Session.objects.filter(pk=cookie.value).update(expire_date=timezone.now() + timedelta(hours=1))
+assert client.get("/").status_code == 200
+assert Session.objects.get(pk=cookie.value).expire_date > timezone.now() + timedelta(hours=11)
+
+# Checked: 30-day cookie, renewed by a later visit, replaced after sign-out.
+remembered = Client(HTTP_HOST="127.0.0.1", enforce_csrf_checks=True)
+assert login(remembered, remember="on").status_code == 302
+cookie = remembered.cookies[settings.SESSION_COOKIE_NAME]
+key = cookie.value
+assert cookie["max-age"] == thirty_days and not remembered.session.get_expire_at_browser_close()
+Session.objects.filter(pk=key).update(expire_date=timezone.now() + timedelta(days=1))
+assert remembered.get("/").status_code == 200
+assert Session.objects.get(pk=key).expire_date > timezone.now() + timedelta(days=29)
+assert remembered.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == thirty_days
+
+# An unchecked re-login by the same signed-in User drops the remembered lifetime.
+assert login(remembered).status_code == 302 and remembered.get("/").status_code == 200
+assert not remembered.cookies[settings.SESSION_COOKIE_NAME]["max-age"]
+assert remembered.session.get_expire_at_browser_close()
+assert login(remembered, remember="on").status_code == 302
+
+# Idle for over 30 days.
+Session.objects.filter(pk=key).update(expire_date=timezone.now() - timedelta(seconds=1))
+response = remembered.get("/")
+assert response.status_code == 302 and response.url.startswith("/login/")
+
+# Sign-out kills a remembered cookie; replaying it fails.
+assert login(remembered, remember="on").status_code == 302
+key = remembered.cookies[settings.SESSION_COOKIE_NAME].value
+assert remembered.post("/logout/", {"csrfmiddlewaretoken": csrf(remembered, "/")}).status_code == 302
+replay = Client(HTTP_HOST="127.0.0.1")
+replay.cookies[settings.SESSION_COOKIE_NAME] = key
+assert replay.get("/").status_code == 302
+
+# Password change and suspension still end remembered sessions.
+assert login(remembered, remember="on").status_code == 302
+user.set_password(secrets.token_urlsafe(24))
+user.save()
+assert remembered.get("/").status_code == 302
+user.set_password(password)
+user.save()
+assert login(remembered, remember="on").status_code == 302
+call_command("suspend_user", user.email, verbosity=0)
+assert remembered.get("/").status_code == 302
+''')

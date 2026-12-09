@@ -16,6 +16,7 @@ class PrototypeAuthenticationForm(AuthenticationForm):
         label="Şifre", strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
     )
+    remember = forms.BooleanField(label="Beni hatırla", label_suffix="", required=False)
     error_messages = {
         "invalid_login": "E-posta adresi veya şifre hatalı.",
         "inactive": "Bu kullanıcı hesabı etkin değil.",
