@@ -1,6 +1,6 @@
 # TASK-038 — Test hardening review
 
-Status: **Implemented by Green; Red accepted in round 2; awaiting the owner's Human Review Gate.**
+Status: **Implemented; independent review accepted (round 2). On 2026-12-09 the owner accepted the task and approved integration into `main` as `v0.7.2`.**
 
 ## Authorization and baseline
 

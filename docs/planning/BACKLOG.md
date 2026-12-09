@@ -334,10 +334,11 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-038 — Test hardening for untested branches
 
-- **Status:** In Progress. Issue #42; adds no hours to the DEC-025 baseline; test-only, no source change.
+- **Status:** Completed — Accepted and Integrated (`v0.7.2`). Issue #42; adds no hours to the DEC-025 baseline; test-only, no source change.
 - **Dependencies:** TASK-025B, TASK-027, TASK-004A1.
 - **Related requirements:** FR-034, FR-037, NFR-004.
 - **Acceptance criteria:** Tests cover six previously untested branches: invitation refused for an existing member; the CSRF failure page is private and not cached; the concurrent-commit replay and conflict paths of account creation; naive-clock rejection and non-lock `OperationalError` re-raise; `format_minor` input rejection; `reset_admin_mfa` refusing a non-Admin or unknown address. Each new assertion is shown to fail against a deliberately broken source line. Full suite passes.
+- **Accepted evidence:** owner accepted on 2026-12-09; Red review accepted in round 2; full suite 282 passed; [review record](../testing/TASK-038_REVIEW.md).
 
 ## Documentation and governance work outside the baseline
 
