@@ -160,7 +160,16 @@ token = csrf(client)
 old_csrf_cookie = client.cookies["csrftoken"].value
 data = {"username": user.email, "password": password, "csrfmiddlewaretoken": token}
 assert client.post("/login/", dict(data, csrfmiddlewaretoken="invalid")).status_code == 403
-assert client.post("/login/", data, HTTP_ORIGIN="http://outside.example.invalid").status_code == 403
+for forged in (dict(data, username="PRIVATE-SENTINEL", csrfmiddlewaretoken="invalid"),
+               {"username": "PRIVATE-SENTINEL", "password": "PRIVATE-SENTINEL"}):
+    refused = client.post("/login/", forged)  # Bad token, then no token at all.
+    page = refused.content.decode()
+    assert refused.status_code == 403 and "no-store" in refused["Cache-Control"] and "Güvenlik doğrulaması başarısız" in page
+    assert "PRIVATE-SENTINEL" not in page and "CSRF" not in page and "Origin" not in page
+    assert page == client.post("/login/", {"x": "1"}).content.decode()  # One fixed body.
+originated = client.post("/login/", data, HTTP_ORIGIN="http://outside.example.invalid")
+assert originated.status_code == 403
+assert "Origin checking failed" not in originated.content.decode() and "outside.example" not in originated.content.decode()
 assert "_auth_user_id" not in client.session
 assert client.post("/login/", data, HTTP_ORIGIN="http://127.0.0.1").status_code == 302
 assert client.cookies["csrftoken"].value != old_csrf_cookie
