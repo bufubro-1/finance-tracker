@@ -126,7 +126,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-012.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Cash 1000 plus 10 units priced at 20 equals 1200; goal links add nothing; liabilities are explicitly excluded; incomplete totals are qualified.
-- **Status:** Planned — Not Executed.
+- **Status:** Planned — Not Executed as a whole case; not accepted. Scoped subset exercised by [TASK-002](TASK-002_REVIEW.md): pure `total_wealth`/`holding_value_minor` rules only (cash 1000 + 10×20 = 1200, missing never zero, qualified totals); no persistence, ownership, goal links or UI.
 
 ### TC-013 — Monthly cash-flow reporting
 
@@ -182,7 +182,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-019.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Gap 1.00 over three opportunities rounds upward to 0.34 at scale 2; funded gives zero; overdue underfunded gives overdue, not division by zero; incomplete valuation qualifies the result.
-- **Status:** Planned — Not Executed.
+- **Status:** Planned — Not Executed as a whole case; not accepted. Scoped subset exercised by [TASK-002](TASK-002_REVIEW.md): pure `indicative_monthly_saving` only (0.34 ceiling, funded, overdue, deadline today, qualified); no goals, accounts or UI.
 
 ### TC-020 — Savings explanations
 
@@ -310,7 +310,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-012, NFR-012.
 - **Setup and steps:** Test 0.10+0.20, minor-unit scaling and boundary per-holding products.
 - **Expected result:** Exact results match approved OQ-002 policy; no binary floats or silent input rounding.
-- **Status:** Planned — Not Executed.
+- **Status:** Planned — Not Executed as a whole case; not accepted. Scoped subset exercised by [TASK-002](TASK-002_REVIEW.md): pure parsing and per-holding half-even rounding with the OQ-002 defaults (0.10+0.20, scales, ties, overflow); no persistence or database scale coercion.
 
 ### TC-036 — Canceled, stale and replayed Gemini consent
 
@@ -358,7 +358,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-012, FR-019, FR-039, NFR-006.
 - **Setup and steps:** Run pure calculations with injected dates and no UI/ORM/provider initialization.
 - **Expected result:** Deterministic results without Django models, Streamlit, credentials or network.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b` and [TASK-022B](TASK-022B_REVIEW.md) at `a338168`.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b` and [TASK-022B](TASK-022B_REVIEW.md) at `a338168`; and [TASK-002](TASK-002_REVIEW.md) (scoped subset: the pure `finance_rules` module imports without Django, streamlit, requests, sqlite3, socket, http.client or urllib.request and takes dates and instants as arguments; no persistence, UI or provider path).
 
 ### TC-042 — Pi workload performance
 
@@ -406,7 +406,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-002, FR-005, FR-019, NFR-012.
 - **Setup and steps:** Exercise currency scales, excess precision, overflow, NaN/infinity, future observations, deadline today and overdue.
 - **Expected result:** Reject invalid inputs; approved rounding/opportunity rules apply; no manufactured values.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`; and [TASK-002](TASK-002_REVIEW.md) (pure currency scales, excess digits, overflow, NaN/infinity, half-even ties, deadline today/next year/overdue, local date across midnight and DST; future observations and persistence not covered).
 
 ### TC-048 — Unauthorized Telegram and inbound commands
 
