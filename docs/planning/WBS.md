@@ -1,6 +1,6 @@
 # Finance Tracker — Work Breakdown Structure
 
-Status: Approved 264-hour remaining planning baseline. TASK-001 retains historical acceptance. The M-009 closure recorded acceptance and integration of its three prototype leaves. TASK-022B was accepted and integrated separately at `a338168`. Other status and evidence fields retain their baseline snapshots. WBS leaf budgets include focused tests and notes. Parent/rollup rows are non-additive; completed/deferred/later work is excluded from the MVP total.
+Status: Approved 276-hour remaining planning baseline (DEC-025 with the DEC-039 design port). TASK-001 retains historical acceptance. The M-009 closure recorded acceptance and integration of its three prototype leaves. TASK-022B was accepted and integrated separately at `a338168`. Other status and evidence fields retain their baseline snapshots. WBS leaf budgets include focused tests and notes. Parent/rollup rows are non-additive; completed/deferred/later work is excluded from the MVP total.
 
 ## Package accounting
 
@@ -9,6 +9,7 @@ Status: Approved 264-hour remaining planning baseline. TASK-001 retains historic
 | Django foundation, CI and Pi compatibility | TASK-022A, TASK-022B, TASK-023, TASK-024 | 28 |
 | Authentication, invitations, roles and Admin MFA | TASK-025A, TASK-025B, TASK-026, TASK-027 | 48 |
 | PostgreSQL observations and ownership | TASK-003 | 20 |
+| Design port | TASK-039, TASK-040 | 12 |
 | Rules, account updates, movements, valuation and history | TASK-002, TASK-004A1, TASK-004A2, TASK-004B, TASK-028, TASK-008A, TASK-008B, TASK-010 | 36 |
 | Goals | TASK-011, TASK-029, TASK-013 | 12 |
 | Optional profile | TASK-030 | 8 |
@@ -17,7 +18,7 @@ Status: Approved 264-hour remaining planning baseline. TASK-001 retains historic
 | System verification | TASK-019 | 24 |
 | Deployment rehearsal and release documentation | TASK-020, TASK-021 | 36 |
 
-Total: **264 h**, including M-009's **8+4+4=16 h** from existing packages. The original allocation after M-009 is 248 h, including TASK-022B's subsequently accepted 8 h; this is not current remaining effort; no separate prototype budget is added. TASK-001's historical 4 h estimate and later Gemini's 24 h are not counted. The earlier seven-phase 152-hour baseline is superseded under DEC-025 and remains historical, not a concurrent budget.
+Total: **276 h**, including M-009's **8+4+4=16 h** from existing packages and the 12 h design port added by DEC-039. The original allocation after M-009 is 248 h, including TASK-022B's subsequently accepted 8 h; this is not current remaining effort; no separate prototype budget is added. TASK-001's historical 4 h estimate and later Gemini's 24 h are not counted. The earlier seven-phase 152-hour baseline is superseded under DEC-025 and remains historical, not a concurrent budget.
 
 ## Executable deliverables
 
@@ -90,6 +91,20 @@ Total: **264 h**, including M-009's **8+4+4=16 h** from existing packages. The o
 - **Deliverable / Definition of Done:** Pure exact rules cover observation valuation, net contributions, unknown attribution, per-user dates and indicative goal contributions. Reject excess precision/nonfinite/overflow; no expense/trade/reservation engine.
 - **Dependencies:** TASK-001; decision gates OQ-002.
 - **Evidence:** Applicable requirement/test links in the backlog and RTM; no execution or acceptance claimed.
+
+### 1.10.1 — Tabler foundation, shells, sign-in and Admin pages
+
+- **Backlog / effort:** TASK-039; 6 h.
+- **Deliverable / Definition of Done:** Vendored Tabler 1.8.2 and DEC-038 tokens, dark default theme, separate User and Admin shells, and restyled sign-in, reset, WebAuthn, error and Admin pages with unchanged URLs and behaviour. No CDN or Node build.
+- **Dependencies:** TASK-037, TASK-027, TASK-036; decision gates DEC-038.
+- **Evidence:** Applicable requirement/test links in the backlog; no execution or acceptance claimed.
+
+### 1.10.2 — Overview, Accounts and account form port
+
+- **Backlog / effort:** TASK-040; 6 h.
+- **Deliverable / Definition of Done:** Genel Bakış donut by account with vendored Chart.js 4.6.3, unknown arc and table alternative; Hesaplar list rows; restyled account form with unchanged validation.
+- **Dependencies:** TASK-039, TASK-004A1; decision gates DEC-038.
+- **Evidence:** Applicable requirement/test links in the backlog; no execution or acceptance claimed.
 
 ### 1.3 — PostgreSQL observations and ownership
 
@@ -235,8 +250,8 @@ Total: **264 h**, including M-009's **8+4+4=16 h** from existing packages. The o
 | TASK-022 | TASK-022A, TASK-022B | 16 |
 | TASK-025 | TASK-025A, TASK-025B | 20 |
 
-M-009 requires TASK-022A/025A/004A1 plus P1-01–P1-06 demonstration and TC-053 evidence. M-001 is full secure foundation at 106 remaining hours; moving four account-work hours earlier explains its change from the former 102-hour proposal. M-001A remains 128 h with W1-01–W1-04; M-004 remains 168 h; M-007 remains 264 h. Milestone gates add no work outside their leaves.
+M-009 requires TASK-022A/025A/004A1 plus P1-01–P1-06 demonstration and TC-053 evidence. M-001 is full secure foundation at 118 remaining hours: 106 h under DEC-025, where moving four account-work hours earlier explains the change from the former 102-hour proposal, plus the 12 h DEC-039 design port. M-001A is 140 h with W1-01–W1-04; M-004 is 180 h; M-007 is 276 h. Milestone gates add no work outside their leaves.
 
 All intermediate work stays synthetic. M-007 requires full authentication, authorization, Admin MFA, privacy, PostgreSQL integrity, backup/recovery, system verification, deployment rehearsal and owner acceptance before real users or sensitive data. No timebox permits removing safeguards. Later Gemini packages 5.1/5.2 map to TASK-014/015 (12 h each); no Telegram or ledger/reservation package is committed. See [backlog](BACKLOG.md) for historical task dispositions.
 
-Historical WBS 1.1 remains accepted TASK-001 and is excluded from remaining effort. Retain original surviving leaf identities (1.2/1.3, 2.1.2, 2.4.1/2, 3.1.1/2, 3.3, 4.1/4.3, 5.1/5.2 and 7.1–7.3). WBS 2.1.1 is now a parent split into 2.1.1.1/2.1.1.2. Retired 2.2/2.3 ledger, 3.2 actual cash-flow, 4.2 reservation and 6.1–6.3 Telegram packages are not recycled. New Django/identity packages use 1.4–1.9, movements 2.5, goal links/profile 4.4/4.5 and reports/email 6.4–6.6.
+Historical WBS 1.1 remains accepted TASK-001 and is excluded from remaining effort. Retain original surviving leaf identities (1.2/1.3, 2.1.2, 2.4.1/2, 3.1.1/2, 3.3, 4.1/4.3, 5.1/5.2 and 7.1–7.3). WBS 2.1.1 is now a parent split into 2.1.1.1/2.1.1.2. Retired 2.2/2.3 ledger, 3.2 actual cash-flow, 4.2 reservation and 6.1–6.3 Telegram packages are not recycled. New Django/identity packages use 1.4–1.9, the design port 1.10, movements 2.5, goal links/profile 4.4/4.5 and reports/email 6.4–6.6.

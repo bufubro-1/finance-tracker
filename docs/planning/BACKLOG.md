@@ -4,12 +4,13 @@ Status: Owner-approved DEC-025 planning baseline. TASK-001, TASK-022A, TASK-025A
 
 ## Baseline and prototype allocation
 
-Count remaining executable MVP leaves only: **264 hours**, including **16 hours** for M-009. TASK-001's historical four-hour estimate is excluded from remaining effort and is not an actual-time claim. Later Gemini TASK-014/015 total 24 hours outside the MVP. Deferred tasks/future candidates and all rollups contribute zero additional hours.
+Count remaining executable MVP leaves only: **276 hours**, including **16 hours** for M-009 and **12 hours** for the design port added by [DEC-039](../DECISION_LOG.md#dec-039-design-port-tasks-in-the-baseline). TASK-001's historical four-hour estimate is excluded from remaining effort and is not an actual-time claim. Later Gemini TASK-014/015 total 24 hours outside the MVP. Deferred tasks/future candidates and all rollups contribute zero additional hours.
 
 | Package | Early prototype | Remaining portion | Total |
 |---|---|---|---|
 | Django foundation TASK-022 plus CI TASK-023 and compatibility TASK-024 | TASK-022A: 8 h | TASK-022B: 8 h; TASK-023: 6 h; TASK-024: 6 h | 28 h |
 | Identity TASK-025 plus roles TASK-026 and MFA TASK-027 | TASK-025A: 4 h | TASK-025B: 16 h; TASK-026: 16 h; TASK-027: 12 h | 48 h |
+| Design port under DEC-039 | — | TASK-039: 6 h; TASK-040: 6 h | 12 h |
 | Rules, accounts, movements, valuation and history | TASK-004A1: 4 h | TASK-004A2: 2 h; TASK-004B: 4 h; TASK-002: 6 h; TASK-028: 6 h; TASK-008A/B: 6/2 h; TASK-010: 6 h | 36 h |
 
 The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full infrastructure, PostgreSQL hardening, CI, invitations and Admin MFA are not prerequisites to that local synthetic demonstration. Initial exact cash parsing belongs to that form; complete monetary policy remains TASK-002. Full real-user/sensitive-data admission still waits for M-007.
@@ -19,7 +20,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 ### TASK-001 — Runtime skeleton and local configuration
 
 - **Status:** Completed — Accepted and Integrated, limited historical scope.
-- **Priority / historical estimate:** Must / 4 h, not an actual-effort claim; excluded from the 264 h remaining.
+- **Priority / historical estimate:** Must / 4 h, not an actual-effort claim; excluded from the 276 h remaining.
 - **Dependencies:** None.
 - **Requirements (historical wording):** FR-001, FR-002, FR-032; NFR-001, NFR-002, NFR-006, NFR-009, scoped setup portions only.
 - **Acceptance/evidence:** Commit `5052b5b` integrates accepted source `475492a`; its record states 58 pytest passes and successful pip check on Linux x86_64/Python 3.14.8. Not rerun in this documentation change. Existing package/configuration/Streamlit shell remains unchanged; no Django/financial/Pi acceptance is inferred.
@@ -126,6 +127,24 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 - **Acceptance criteria:** Pure exact rules cover observation valuation, net contributions, unknown attribution, per-user dates and indicative goal contributions. Reject excess precision/nonfinite/overflow; no expense/trade/reservation engine.
 - **Decision gates:** OQ-002.
 - **Accepted evidence:** owner accepted on 2026-12-09; Red review accepted in round 2; full suite 352 passed; [review record](../testing/TASK-002_REVIEW.md).
+
+### TASK-039 — Tabler foundation, shells, sign-in and Admin pages
+
+- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **WBS / estimate:** 1.10.1 / 6 h, focused tests and notes included; added to the baseline by [DEC-039](../DECISION_LOG.md#dec-039-design-port-tasks-in-the-baseline).
+- **Dependencies:** TASK-037, TASK-027, TASK-036.
+- **Related requirements:** NFR-004, FR-034; [DEC-038](../DECISION_LOG.md#dec-038-selected-ui-design-direction).
+- **Acceptance criteria:** Tabler 1.8.2 is vendored with its license under the Django `static/` tree and the DEC-038 tokens live in a local stylesheet. Dark is the default theme and a stored choice overrides it. The User shell has a bottom navigation bar below 992 px and a sidebar from 992 px. The Admin shell under `/yonetim/` is separate and shows no financial items. Sign-in with **Beni hatırla**, password reset, WebAuthn, error and CSRF pages and the Admin pages are restyled. URLs, forms, behaviour and the synthetic-data banner stay the same. Tests show no external asset URLs, shell separation and locally served static files; the full suite passes.
+- **Decision gates:** DEC-038; vendoring requires this task's implementation authorization.
+
+### TASK-040 — Overview, Accounts and account form port
+
+- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **WBS / estimate:** 1.10.2 / 6 h, focused tests and notes included; added to the baseline by [DEC-039](../DECISION_LOG.md#dec-039-design-port-tasks-in-the-baseline).
+- **Dependencies:** TASK-039, TASK-004A1.
+- **Related requirements:** NFR-004, FR-012, FR-014; [DEC-038](../DECISION_LOG.md#dec-038-selected-ui-design-direction).
+- **Acceptance criteria:** Genel Bakış shows a donut by account from current saved balances. The server passes chart data with `json_script` and vendored Chart.js 4.6.3 draws it; the values are presentation-only under BR-011. The centre shows the known total in the reporting currency. A value that cannot be stated in the reporting currency yet is never a slice: it appears as the dashed unknown arc and an unknown table row. The chart has an `aria-label` summary and a table alternative. Hesaplar uses list rows and the account form is restyled with unchanged validation and exact input. Grouping by type, history, goals and stale prices stay with TASK-008A, TASK-010, TASK-011 and TASK-029.
+- **Decision gates:** DEC-038; the rounding of displayed shares is escalated if shares are shown.
 
 ### TASK-003 — PostgreSQL observations and ownership
 
@@ -375,7 +394,7 @@ Original task descriptions/estimates remain in baseline `5052b5b`. No original I
 | TASK-017 | Scheduled Telegram summaries | Deferred ledger/reservation/Telegram work. Observation replay uses TASK-003/004A2/028; goal links use TASK-029; reports/email use TASK-031/032/033; composition uses TASK-008B. |
 | TASK-018 | Telegram goal notifications | Deferred ledger/reservation/Telegram work. Observation replay uses TASK-003/004A2/028; goal links use TASK-029; reports/email use TASK-031/032/033; composition uses TASK-008B. |
 
-## Later Gemini release — outside 264 hours
+## Later Gemini release — outside 276 hours
 
 ### TASK-014 — Later Gemini adapter and consent
 
