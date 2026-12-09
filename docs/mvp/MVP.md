@@ -13,6 +13,7 @@ Make the user's financial position easy to understand at a glance with clear cha
 - **Donut slices** are user-configurable: by asset type (default) or by account. Unpriced or unknown values appear as a separate slice, never as invented percentages (FR-014).
 - **History:** a line chart of total wealth with a point at every update and every month end. Nothing is backfilled and gaps stay visible (FR-015).
 - UI/UX design work uses the ui-ux-pro-max skill ([DEC-037](../DECISION_LOG.md#dec-037-uiux-design-skill)).
+- **Selected design (2026-12-09):** direction A's calm mobile-banking layout with a black dark theme by default; unknown values appear as a dashed outer arc, not a slice ([DEC-038](../DECISION_LOG.md#dec-038-selected-ui-design-direction)).
 
 ## Money and assets
 

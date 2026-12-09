@@ -145,6 +145,39 @@ Estimates in the DEC-025 baseline are not recalculated here. Tasks narrowed by t
 
 Agents that design, review or restyle the Django interface use the ui-ux-pro-max skill when their client provides it. A client without the skill follows the recorded design decisions and reports that the skill was unavailable. The skill's output is design guidance; licensing, security, accessibility, server-rendered architecture and the asset rules of the selected design decision still govern.
 
+## DEC-038 Selected UI design direction
+
+- **Status** — Accepted owner decision, 2026-12-09.
+- **Approval and scope** — In TASK-037 (issue #41) the owner reviewed three Tabler-based static mockup directions. The owner chose direction A (calm mobile-banking layout) recoloured with direction B's black dark palette and accepted the dashed outer arc for unknown values. This decision covers the visual direction only; porting the templates follows in later tasks prepared on owner direction.
+- **Related records** — [TASK-037](planning/BACKLOG.md), [TASK-037 review](testing/TASK-037_REVIEW.md), [MVP content](mvp/MVP.md), [DEC-023](#current-approved-revision-decisions), [DEC-027](#dec-027-bilingual-django-interface), [DEC-036](#dec-036-mvp-content-decisions) and [DEC-037](#dec-037-uiux-design-skill).
+
+**Libraries.** `@tabler/core` 1.8.2 (MIT; `tabler.min.css` and `tabler.min.js` only) and Chart.js 4.6.3 (MIT; UMD build). Both are vendored with their license files under the Django `static/` tree. No CDN, no external fonts, no Node build step and no ApexCharts.
+
+**Layout.** Mobile first: below 992 px a single column with a bottom navigation bar; from 992 px a Tabler vertical sidebar. The User shell holds Genel Bakış, Hesaplar and Hesap ekle. The Admin shell under `/yonetim/` is separate, holds only member, invitation, health and sign-out items and shows no financial figures. Cards use a 22 px radius (14 px for inner elements), pill buttons and a soft shadow; the desktop content column is centred. The dashboard centres a large donut (76 % cutout) with the known total in the reporting currency in its middle, the type/account toggle above it and **Hesap oluştur** below it; the history line chart, goal cards with progress bars, the stale-price badge and table alternatives for both charts follow.
+
+**Themes and tokens.** Dark is the default; a stored user choice overrides it and the toggle switches to light. Text pairs meet WCAG AA (at least 4.5:1) and graphics at least 3:1 in both themes.
+
+| Token | Light | Dark |
+|---|---|---|
+| Background / surface / surface-2 | `#F1F6F7` / `#FFFFFF` / `#E8F0F2` | `#0A0E13` / `#121922` / `#1A232E` |
+| Text / muted | `#17262E` / `#4B5C66` | `#E6EDF3` / `#9AA9B7` |
+| Border / input border | `#DCE6E9` / `#7C8D96` | `#243040` / `#5A6C80` |
+| Primary / hover / on-primary | `#0B6E6E` / `#095858` / `#FFFFFF` | `#3CC4B7` / `#63D6CB` / `#04201E` |
+| Primary text | `#0B6E6E` | `#5FD6CB` |
+| Focus ring | `#0B3FBF` | `#8CB4FF` |
+| Warning background / text | `#FFF3CD` / `#6B4A00` | `#3A2E0A` / `#FFD866` |
+| Chart series 1–6 | `#0B6E6E #2F6FD8 #7B4FB0 #B7791F #C2547A #4C8F3A` | `#3CC4B7 #7BA5FF #BB9DF2 #F0C14B #F28DB0 #8BD073` |
+| Unknown value | `#78868F` | `#7C8A92` |
+| Progress track (decorative) | `#DCE6E9` | `#243040` |
+
+The progress track is below 3:1 against the surface in both themes (1.27 light, 1.32 dark). It is accepted as decorative because the fill reaches 4.77 and 6.22 against the track and every bar prints its amount and percentage.
+
+**Typography and spacing.** System font stack (`system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial`), 16 px body, tabular numerals for amounts, Tabler/Bootstrap spacing scale. Touch targets are at least 44 px; focus rings are 3 px and visible.
+
+**Charts.** Chart data is serialized server-side with `json_script` and is presentation-only under BR-011. The donut draws known values only, so arcs equal the printed shares. An unknown or unpriced value never becomes a slice: it is shown as a dashed grey outer arc labelled **Değer bilinmiyor — boyut temsilidir** and as a "değer bilinmiyor" table row (FR-014). The history chart uses a time-proportional axis and leaves gaps where no record exists (FR-015). Each chart has an `aria-label` summary and a table alternative.
+
+**Open items.** The rounding rule for displayed shares (which may sum to 100.1 %) is not covered by OQ-002 and is escalated when the distribution is implemented. The static mockups stay outside the repository.
+
 ## Governance approval evidence
 
 **Phase 3 agent harness, 2026-11-28.** In the dated “Phase 3 — Advanced AI Agent Harness Engineering” owner authorization and review, the owner authorized implementation and later accepted the reviewed eight-file diff. The scope was `AGENTS.md`, `docs/README.md`, and the `AGENT_WORKFLOW.md`, `AI_REVIEW.md`, `CONTEXT_MANAGEMENT.md`, `DELEGATION.md`, `TOOL_POLICY.md`, and `VERIFICATION.md` guides under `docs/agents/`. The owner requested integration and push and separately authorized staging and committing. The original private owner messages support the historical authorization and were checked locally. They were unavailable in the independent review evidence. Git revision `34487113a8c1ef52a538152d1cd17999e309a025` corroborates the file scope and integration.
