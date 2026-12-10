@@ -624,6 +624,22 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Expected result:** First visit renders Turkish; the explicit choice persists in the browser; in-scope pages, forms, validation and errors follow it and the HTML language matches; identical financial input yields equivalent persisted values and results in both languages.
 - **Status:** Planned — Not Executed.
 
+### TC-075 — Account money flow
+
+- **Level / release:** Integration / MVP.
+- **Requirements:** FR-052.
+- **Setup and steps:** With two owners and several accounts, open one account holding 1000.00, add 200.00, withdraw 50.00, replay a submission, reuse its key with another amount, withdraw more than the balance, submit against a stale version, add twice concurrently, use an account whose balance is unknown, one whose cash is not in the reporting currency and one with a future-dated observation, and request another owner's account.
+- **Expected result:** The balance is 1150.00 and the page lists only that account's opening, addition and withdrawal. The opening is not a contribution. The replay changes nothing; every rejected request leaves data unchanged; the other owner's account is not found.
+- **Status:** Planned — Not Executed.
+
+### TC-076 — Confirmed recurring flows
+
+- **Level / release:** Integration / MVP.
+- **Requirements:** FR-053.
+- **Setup and steps:** With an explicit clock, define a weekly and a monthly flow, reach due dates across month and year ends and the owner's timezone boundary, confirm one occurrence with a changed amount, skip one, confirm one twice and concurrently, leave several pending, confirm an outflow above the balance, record the balance manually after a due date and then open its pending occurrence, change the weekday, then edit and stop a flow and archive its account.
+- **Expected result:** Only confirmed occurrences write movements, each once. Pending and skipped ones change no balance, total or attribution. The rejected outflow stays pending. The manual balance produces a warning and skipping it leaves the balance alone. The new weekday creates no past due date. Editing, stopping or archiving changes no recorded movement and creates no new occurrence for a stopped flow.
+- **Status:** Planned — Not Executed.
+
 ## Verification and regressions
 
 Use this plan to select cases, fixtures, environments and verification evidence for the scoped change. Use the [testing guide](TESTING.md) for local commands and the [Definition of Done](../DEFINITION_OF_DONE.md) to report completion evidence. Identify the affected acceptance criterion and the scenario or subset exercised.

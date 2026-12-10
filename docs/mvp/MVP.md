@@ -28,7 +28,7 @@ Make the user's financial position easy to understand at a glance with clear cha
 
 ## Recording and planning
 
-- **Balance updates**, not transactions. The user enters the current amount per account and may mark part of a change as new savings or a withdrawal (FR-037/038). Transaction-by-transaction entry stays deferred (DEC-020).
+- **Balance updates**, not transactions. The user enters the current amount per account and may mark part of a change as new savings or a withdrawal (FR-037/038). Transaction-by-transaction entry stays deferred (DEC-020). **Para ekle** and **Para çek** are a shortcut for this update ([DEC-040](../DECISION_LOG.md#dec-040-account-money-flow-and-recurring-flows)).
 - **Goals are in the MVP:** linked to one or more accounts, with a target, a deadline, a progress bar and an indicative monthly saving. Funds are never locked.
 - **Optional profile:** estimated monthly income and expenses shown as a labeled estimate. An empty profile never blocks anything.
 
@@ -49,3 +49,9 @@ Make the user's financial position easy to understand at a glance with clear cha
 ## Later additions
 
 Add new dated sections below.
+
+### 2026-12-10 — Account money flow (DEC-040)
+
+- **Account page:** opening an account from Hesaplar shows its balance and only its own money flow, starting with the opening balance.
+- **Para ekle / Para çek:** updates that account's balance and records the movement together, dated today. The first version covers cash in the reporting currency.
+- **Recurring flow:** a weekly flow, or a monthly flow on day 1–28, in or out. When it is due the account page asks, and the user answers **Geldi** or **Atla** (**Ödendi** or **Atla** for an outflow). Nothing is added without an answer. The new balance is shown first, with a warning if the balance was already updated since the due date. The user can edit or stop a flow.

@@ -456,6 +456,28 @@ The system shall require second-factor enrollment, challenge and safe recovery f
 - **Trace:** TASK-027; US-024; UC-021; TC-056.
 - **Source:** Charter D8 and DEC-020 through DEC-026; BR-024.
 
+### FR-052 — Account money flow
+
+The system shall show each owned account's own money flow and let its owner add or withdraw money there.
+
+- **Priority / release:** Must / MVP
+- **Rationale:** Support quick balance updates from the account itself without requiring every transaction.
+- **Acceptance criteria:** The page lists only that account's opening, balance updates and movements, newest first; a balance and the movement saved with it are one entry. Adding or withdrawing saves both once, atomically. A withdrawal above the balance fails. An account whose balance is unknown or whose cash is not in the reporting currency accepts neither. Another owner's account is not found.
+- **Dependencies:** FR-037, FR-038, FR-049; no deferred ledger or reservation dependency.
+- **Trace:** TASK-041; US-033; UC-030; TC-075.
+- **Source:** DEC-040; BR-016, BR-017, BR-023, BR-025.
+
+### FR-053 — Confirmed recurring flows
+
+The system shall let a User define weekly or monthly recurring account flows and confirm or skip each due occurrence.
+
+- **Priority / release:** Must / MVP
+- **Rationale:** Avoid re-entering regular flows while keeping balances true.
+- **Acceptance criteria:** A due occurrence changes no balance until its owner confirms it. Before confirming, the owner sees the current and resulting balance, with a warning when the balance was recorded on or after the due date, and can skip instead. Confirming records one FR-052 movement, once, with an editable amount; a rejected confirmation stays pending. Skipping records none. Missed occurrences stay listed separately. Editing or stopping a flow changes no recorded movement and creates no earlier due date.
+- **Dependencies:** FR-052; no scheduler or email dependency.
+- **Trace:** TASK-042; US-034; UC-031; TC-076.
+- **Source:** DEC-040; BR-022 (day range only), BR-023, BR-025, BR-026.
+
 ## Retained requirements outside the MVP
 
 These identifiers are not recycled. Their original behavior remains at baseline `5052b5b`; they require future approval before implementation.
@@ -606,6 +628,8 @@ The old M1A-01–M1A-08 checks belonged to DEC-015's SQLite/Streamlit ledger pro
 | BR-022 | Proposed operations under OQ-005 | Previous local calendar month is the report period. Report generation is independent of input freshness and email. Proposed monthly day 1-28/time, reminder lead 3 days, latest due occurrence after downtime, first repeated DST instant/next valid nonexistent instant. Unique occurrence claims prevent duplicate reports; definite email failure may retry up to 3 times, ambiguous send requires review. No financial content or bearer report link in email. |
 | BR-023 | Current; replay mechanism OQ-007 | Save related observations, movements and submission guard in one database transaction. Same owner/key/payload returns the original result; changed payload rejects. Version checks prevent lost updates. No network call under write locks; snapshot reads are coherent. |
 | BR-024 | Current | Owner identity is server-derived. Admin has no financial access, impersonation or account-takeover path; Users cannot choose another owner. Operator backups are outside Admin UI. Release gating applies before real users/sensitive data. CI and deployment plans never grant operational authorization. |
+| BR-025 | Current (DEC-040) | Adding or withdrawing money on an account saves one batch holding a new cash observation, equal to the account's current balance plus or minus the amount, and the BR-017 movement explaining it, both effective on the owner's current local date. The current balance is the latest eligible active observation, by effective date and then recorded order. The write carries the version it was read at and fails under BR-023 when that changed, so concurrent additions cannot overwrite each other. The movement itself never adds to the balance. The result must be nonnegative and within range. The operation is rejected when the balance is unknown, the account's cash is not in the reporting currency, or an observation is dated after today. |
+| BR-026 | Current (DEC-040) | A recurring flow has a direction, a positive amount, a start date and a weekly weekday or a monthly day 1–28 in the owner's timezone. The start date is not before the owner's local date when the flow is created, and the first due date is the first match on or after it. A changed direction or schedule applies only to due dates after the change; earlier pending occurrences keep theirs. A stopped flow or archived account produces no further due dates. Each due date yields at most one occurrence, resolved once as confirmed or skipped; a rejected confirmation leaves it pending. Because the balance may already include the money, confirmation shows the resulting balance and warns when an observation is dated on or after the due date. Only confirmation writes a BR-025 batch, dated when confirmed; the due date is kept as provenance. A pending occurrence is not a movement and is never counted in totals or attribution. |
 
 ## Acceptance and open gates
 

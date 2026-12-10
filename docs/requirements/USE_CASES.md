@@ -222,6 +222,26 @@ Status: Planned revised workflows. User, Admin and Operator are distinct actors;
 - **Alternatives / exceptions:** Prototype/full foundation does not permit real data; deployment still needs separate permission.
 - **Postconditions:** Authorized result is available with its provenance; failed/canceled writes leave prior data intact.
 
+## UC-030 — Add or withdraw money on an account
+
+- **Primary actor:** User
+- **Trigger:** Open an account from Hesaplar.
+- **Preconditions:** Owned account with a known cash balance for adding or withdrawing.
+- **Requirements:** FR-052.
+- **Main success flow:** Review the account's flow; enter an amount; save the new balance and its movement in one batch; see both on the page.
+- **Alternatives / exceptions:** Excess withdrawal, invalid amount, unknown balance or stale version is rejected; a replay returns the original result.
+- **Postconditions:** Authorized result is available with its provenance; failed/canceled writes leave prior data intact.
+
+## UC-031 — Define and confirm a recurring flow
+
+- **Primary actor:** User
+- **Trigger:** Define a flow, or open an account with a due occurrence.
+- **Preconditions:** Owned account.
+- **Requirements:** FR-053.
+- **Main success flow:** Enter direction, amount and weekly or monthly date; when due, confirm the amount, which runs UC-030 once.
+- **Alternatives / exceptions:** Skip, edit or stop; several missed occurrences are answered separately; a rejected withdrawal leaves the occurrence pending.
+- **Postconditions:** Authorized result is available with its provenance; failed/canceled writes leave prior data intact.
+
 ## Historical use cases
 
 | ID | Original concept | Status |
@@ -241,6 +261,8 @@ flowchart LR
     User --> Login["UC-020 Sign in"]
     User --> Update["UC-023 Update observations"]
     Update --> Movements["UC-024 Optional savings classification"]
+    User --> Flow["UC-030 Account money flow"]
+    Flow --> Recurring["UC-031 Confirmed recurring flow"]
     User --> Wealth["UC-008 Wealth and snapshots"]
     User --> Goals["UC-018 Link accounts to goals"]
     User --> Reports["UC-028 Private reports"]
