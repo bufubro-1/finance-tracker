@@ -1,6 +1,6 @@
 # TASK-039 — Tabler foundation, shells, sign-in and Admin pages review
 
-Status: **Implemented; independent review accepted (round 2, 2026-12-10). Owner review pending. Not staged, committed or pushed.**
+Status: **Implemented; independent review accepted (round 2, 2026-12-10). On 2026-12-10 the owner accepted the task after trying the running application and approved integration into `main` as `v0.9.0`.**
 
 ## Authorization and baseline
 
