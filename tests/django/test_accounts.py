@@ -106,7 +106,7 @@ for path in ("/accounts/?saved=" + str(account.pk), "/"):
     assert response.context["total_balance"] == "1,234.56"
 html = client.get("/accounts/?saved=" + str(account.pk)).content.decode()
 assert 'role="status"' in html and "kaydedildi" in html and "Kaydedildi · Deneme hesabı" in html
-assert "Kaydedilmez" in html and "hiçbir toplama dahil edilmez" in html
+assert "Kaydedilmez" not in html and "hiçbir toplama dahil edilmez" not in html  # sample card removed
 assert Account.objects.count() == BalanceObservation.objects.count() == 1
 assert not any("movement" in table or "transaction" in table for table in connection.introspection.table_names())
 ''')
@@ -150,6 +150,8 @@ assert create(name="<script>synthetic</script>", opening_balance="0").status_cod
 html = client.get("/accounts/").content.decode()
 assert "<script>synthetic</script>" not in html and "&lt;script&gt;synthetic&lt;/script&gt;" in html
 assert "0.00" in html
+dashboard = client.get("/").content.decode()
+assert "<script>synthetic</script>" not in dashboard and "&lt;script&gt;synthetic&lt;/script&gt;" in dashboard
 ''')
 
 
@@ -336,7 +338,7 @@ assert not response.context["accounts"] and "Henüz kayıtlı bakiye yok" in res
 assert "1,000.00" not in response.content.decode()
 html = client.get("/accounts/").content.decode()
 assert "Henüz kaydedilmiş hesap yok" in html and 'href="/accounts/create/"' in html
-assert "hiçbir toplama dahil edilmez" in html and "kaydedilmez" in html
+assert "hiçbir toplama dahil edilmez" not in html and "kaydedilmez" not in html  # sample preview removed
 response = create(opening_balance="1.234")
 html = response.content.decode()
 for name in ("name", "currency", "opening_balance"):

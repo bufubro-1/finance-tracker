@@ -124,4 +124,4 @@ def create_account(request):
             form.add_error(error.field, str(error))
         else:
             return redirect(f"{reverse('accounts')}?saved={result.account.pk}")
-    return render(request, "prototype/account_form.html", {"active_page": "accounts", "form": form})
+    return render(request, "prototype/account_form.html", {"active_page": "create", "form": form})

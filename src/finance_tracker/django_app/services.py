@@ -105,6 +105,7 @@ def recorded_accounts(owner):
     total = 0
     complete = True
     cards = []
+    slices = []
     for account in accounts:
         known = currency_ok and len(account.opening_records) == 1
         observation = account.opening_records[0] if known else None
@@ -112,13 +113,26 @@ def recorded_accounts(owner):
             total += observation.cash_minor
         else:
             complete = False
-        cards.append({
+        card = {
             "id": account.pk, "name": account.name,
             "currency": "USD" if currency_ok else "Desteklenmeyen para birimi",
             "balance": format_minor(observation.cash_minor) if known else None,
+            "minor": observation.cash_minor if known else None,
             "effective_date": observation.effective_date if known else None,
-        })
+            "swatch": None,
+        }
+        if known:
+            # Swatches cycle through six chart colours; the table and tooltip tell accounts apart.
+            card["swatch"] = len(slices) % 6 + 1
+            slices.append({"name": account.name, "minor": card["minor"], "text": f"USD {card['balance']}"})
+        cards.append(card)
+    unknown = len(cards) - len(slices)
+    # Display strings come from the server; the browser only uses the integers for arc size (BR-011).
+    summary = "; ".join(f"{item['name']} {item['text']}" for item in slices) or "Bilinen bakiye yok"
+    if unknown:
+        summary += f"; {unknown} hesap için değer bilinmiyor (dış kesikli yay, pay değil)"
     return {
         "accounts": cards, "account_count": len(cards), "total_balance": format_minor(total),
         "total_complete": complete, "currency": "USD" if currency_ok else None,
+        "chart": {"slices": slices, "unknown": unknown}, "chart_summary": f"Hesaba göre dağılım: {summary}",
     }
