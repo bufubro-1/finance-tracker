@@ -55,13 +55,13 @@ for path, active, other in [("/", "/", "/accounts/"), ("/accounts/", "/accounts/
     assert '<html lang="tr" data-bs-theme="dark">' in html
     assert '/static/prototype/theme.js' in html
     assert 'id="theme-toggle"' in html
-assert "Örnek Birikim" in html and "USD" in html and "1,000.00" in html
-assert "Kaydedilmez" in html and "Henüz kaydedilmiş hesap yok" in html
-assert "hiçbir toplama dahil edilmez" in html
+assert "Örnek Birikim" not in html and "1,000.00" not in html  # TASK-040: sample card removed
+assert "Kaydedilmez" not in html and "Henüz kaydedilmiş hesap yok" in html
+assert "hiçbir toplama dahil edilmez" not in html
 card = render_to_string("prototype/account_card.html", {
     "name": "<script>synthetic</script>", "currency": "USD", "balance": "0.00",
 })
-assert "<script>" not in card and "&lt;script&gt;" in card
+assert "<script>" not in card and "&lt;script&gt;" in card and card.lstrip().startswith("<li")
 assert client.post("/").status_code == 405
 assert client.post("/accounts/").status_code == 405
 assert client.get("/admin/").status_code == 404

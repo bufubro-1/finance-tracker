@@ -78,7 +78,7 @@ python -m django reset_admin_mfa admin@example.invalid    # lost key, or an Admi
 
 If a code expires, run `reset_admin_mfa` again. There are no backup codes. `reset_admin_mfa` removes every Admin key, ends every Admin session and prints a new code; it grants no financial access. Until reset mail exists, the host operator recovers a lost password with `python -m django changepassword admin@example.invalid`, typing the address in lowercase in an interactive terminal. That does not remove or bypass the key.
 
-After signing in, open **Hesaplar → Birikim hesabı oluştur**, enter a synthetic account name, choose **USD**, and enter an amount such as `1000.00`. **Genel Bakış** shows the subtotal of saved openings. **Koyu tema** toggles a browser-local display preference. The illustrative preview contributes nothing to totals. The opening is a starting position and produces no savings movement.
+After signing in, open **Hesaplar → Hesap oluştur**, enter a synthetic account name, choose **USD**, and enter an amount such as `1000.00`. **Genel Bakış** shows the subtotal of saved openings. **Koyu tema** toggles a browser-local display preference. The opening is a starting position and produces no savings movement.
 
 The prototype accepts nonnegative USD amounts with up to two fractional places and stores exact integer minor units. Use a decimal point without commas or exponent notation. Names are normalized and unique per owner. Treat this SQLite store as disposable development data. It MUST NOT contain real identities or records or serve as a production migration source.
 

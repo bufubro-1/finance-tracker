@@ -14,6 +14,8 @@ def test_package_data_covers_every_template_and_static_file():
     assert not sorted(str(path.relative_to(app)) for path in present - packaged)
 
 
-def test_vendored_tabler_license_ships_with_its_css():
-    vendor = Path(__file__).resolve().parents[2] / "src/finance_tracker/django_app/static/vendor/tabler"
-    assert (vendor / "tabler.min.css").is_file() and "MIT" in (vendor / "LICENSE").read_text(encoding="utf-8")
+def test_vendored_libraries_ship_their_licenses():
+    static = Path(__file__).resolve().parents[2] / "src/finance_tracker/django_app/static/vendor"
+    for library, asset, license_file in (("tabler", "tabler.min.css", "LICENSE"), ("chartjs", "chart.umd.min.js", "LICENSE.md")):
+        assert (static / library / asset).is_file()
+        assert "MIT" in (static / library / license_file).read_text(encoding="utf-8"), library

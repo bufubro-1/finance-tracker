@@ -1,6 +1,8 @@
-<article class="account-card" aria-label="{% if saved %}Kaydedilen deneme hesabı{% else %}Örnek hesap{% endif %}">
-  <p class="eyebrow">{% if saved %}Kaydedildi · Deneme hesabı{% else %}Örnek kart · Kaydedilmez{% endif %}</p>
-  <h3>{{ name }}</h3>
+<li class="account-row">
+  <div class="account-main">
+    <p class="eyebrow">Kaydedildi · Deneme hesabı</p>
+    <h3>{{ name }}</h3>
+    <p class="muted">Açılış bakiyesi{% if balance != None %} · {{ effective_date|date:'Y-m-d' }} (deneme için UTC){% endif %}</p>
+  </div>
   {% if balance != None %}<p class="balance"><span class="currency">{{ currency }}</span> {{ balance }}</p>{% else %}<p class="muted">Açılış bakiyesi mevcut değil</p>{% endif %}
-  <p class="muted">{% if saved %}Açılış bakiyesi · {{ effective_date|date:'Y-m-d' }} (deneme için UTC){% else %}Örnek açılış bakiyesi{% endif %}</p>
-</article>
+</li>

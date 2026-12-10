@@ -4,14 +4,14 @@
 <p class="eyebrow">Birikim hesaplarınız</p>
 <h1>Hesaplar</h1>
 <p class="intro">Hesap adlarını, para birimlerini ve bakiyelerini bir arada görün.</p>
-<p><a class="button" href="{% url 'create_account' %}">Birikim hesabı oluştur</a></p>
+<p><a class="button" href="{% url 'create_account' %}">Hesap oluştur</a></p>
 {% if saved %}<div class="success-state" role="status">Deneme hesabınız kaydedildi. Açılış bakiyesini aşağıda ve Genel Bakış sayfasında görebilirsiniz.</div>{% endif %}
 {% if accounts %}
 <section aria-labelledby="saved-heading">
   <h2 id="saved-heading">Kaydedilen deneme hesapları</h2>
-  <div class="card-grid">
-    {% for account in accounts %}{% include 'prototype/account_card.html' with name=account.name currency=account.currency balance=account.balance effective_date=account.effective_date saved=True only %}{% endfor %}
-  </div>
+  <ul class="account-list">
+    {% for account in accounts %}{% include 'prototype/account_card.html' with name=account.name currency=account.currency balance=account.balance effective_date=account.effective_date only %}{% endfor %}
+  </ul>
   {% if total_complete %}<p class="recorded-total">Toplam kayıtlı bakiye: <strong>{{ currency }} {{ total_balance }}</strong></p>{% else %}<p role="status">Kayıtlı bakiye eksik. Bir hesabın açılış bilgileri eksik veya desteklenmiyor.</p>{% endif %}
 </section>
 {% else %}
@@ -20,14 +20,4 @@
   <p>İlk deneme hesabınızı oluşturun. Kayıtlı bakiyeniz burada ve Genel Bakış sayfasında görünecek.</p>
 </section>
 {% endif %}
-<details class="sample-preview">
-  <summary>Örnek hesap kartını göster (kaydedilmez)</summary>
-<section aria-labelledby="sample-heading">
-  <h2 id="sample-heading">Kart ön izlemesi</h2>
-  <div class="card-grid">
-    {% include 'prototype/account_card.html' with name='Örnek Birikim' currency='USD' balance='1,000.00' only %}
-  </div>
-  <p class="muted">Bu karttaki USD yalnızca örnektir; para birimi tercihinizi belirlemez. Bu örnek hiçbir toplama dahil edilmez.</p>
-</section>
-</details>
 {% endblock %}

@@ -48,10 +48,11 @@ def nav_links(html):
 def one_nav(html):
     assert html.count("<nav") == 1 and html.count('aria-current="page"') == 1, html.count("<nav")
     return nav_links(html)
-user_pages = {"/": "/", "/accounts/": "/accounts/", "/accounts/create/": "/accounts/"}
+user_pages = {"/": "/", "/accounts/": "/accounts/", "/accounts/create/": "/accounts/create/"}
 for path in user_pages:
     html = as_member.get(path).content.decode()
     assert one_nav(html) == ["/", "/accounts/", "/accounts/create/"], path
+    assert re.findall(r'<a href="([^"]*)" aria-current="page"', html) == [user_pages[path]], path
     assert "/yonetim/" not in html, path
 for name in ("admin_members", "admin_invitations", "admin_health", "admin_keys"):
     html = as_admin.get(reverse(name)).content.decode()
