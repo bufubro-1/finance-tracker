@@ -54,4 +54,5 @@ Add new dated sections below.
 
 - **Account page:** opening an account from Hesaplar shows its balance and only its own money flow, starting with the opening balance.
 - **Para ekle / Para çek:** updates that account's balance and records the movement together, dated today. The first version covers cash in the reporting currency.
-- **Recurring flow:** a weekly flow, or a monthly flow on day 1–28, in or out. When it is due the account page asks, and the user answers **Geldi** or **Atla** (**Ödendi** or **Atla** for an outflow). Nothing is added without an answer. The new balance is shown first, with a warning if the balance was already updated since the due date. The user can edit or stop a flow.
+- **Recurring flow:** a weekly flow, or a monthly flow on day 1–28, in or out. It is added by itself on its day, without asking, and marked **otomatik**. The user can undo an entry (**Geri al**) and edit or stop a flow (DEC-041).
+- **Notifications:** a list inside the app says when a recurring flow was added or could not be added. Stock and currency notifications come later (DEC-041).

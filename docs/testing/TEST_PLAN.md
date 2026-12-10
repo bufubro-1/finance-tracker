@@ -632,12 +632,20 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Expected result:** The balance is 1150.00 and the page lists only that account's opening, addition and withdrawal. The opening is not a contribution. The replay changes nothing; every rejected request leaves data unchanged; the other owner's account is not found.
 - **Status:** Planned — Not Executed.
 
-### TC-076 — Confirmed recurring flows
+### TC-076 — Automatic recurring flows
 
 - **Level / release:** Integration / MVP.
 - **Requirements:** FR-053.
-- **Setup and steps:** With an explicit clock, define a weekly and a monthly flow, reach due dates across month and year ends and the owner's timezone boundary, confirm one occurrence with a changed amount, skip one, confirm one twice and concurrently, leave several pending, confirm an outflow above the balance, record the balance manually after a due date and then open its pending occurrence, change the weekday, then edit and stop a flow and archive its account.
-- **Expected result:** Only confirmed occurrences write movements, each once. Pending and skipped ones change no balance, total or attribution. The rejected outflow stays pending. The manual balance produces a warning and skipping it leaves the balance alone. The new weekday creates no past due date. Editing, stopping or archiving changes no recorded movement and creates no new occurrence for a stopped flow.
+- **Setup and steps:** With an explicit clock, define a weekly and a monthly flow, reach due dates across month and year ends and the owner's timezone boundary, open the application late after several due dates, open it concurrently, record a balance dated on a due date, post an inflow and an equal outflow on one date from a zero balance, post an outflow above the balance and one on an unknown balance, undo entries with and without a later recorded balance, change the weekday, then edit and stop a flow and archive its account. Take a snapshot with a flow due.
+- **Expected result:** Every due date posts once, in order, dated on its due date, and before the balance is used. The inflow posts before the outflow. An owner-recorded balance on or after the due date makes the occurrence fail. Failed ones change nothing, are not retried and do not stop the page. Undo removes the movement from counts and never changes a later recorded balance; saved snapshots stay and the affected attribution becomes unknown. Automatic entries leave the review date alone. The new weekday creates no past due date. Editing, stopping or archiving changes no recorded movement.
+- **Status:** Planned — Not Executed.
+
+### TC-077 — In-app notifications
+
+- **Level / release:** Integration / MVP.
+- **Requirements:** FR-054.
+- **Setup and steps:** With two owners and an Admin, post and fail recurring occurrences, repeat the page load, mark notifications read, and request another owner's notifications.
+- **Expected result:** One notification per occurrence; the unread count matches; other owners and the Admin see nothing; no email is sent.
 - **Status:** Planned — Not Executed.
 
 ## Verification and regressions

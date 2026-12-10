@@ -2,7 +2,7 @@
 
 > **Historical snapshot, 2026-11-05 (`0fdf690`).** The status paragraph and the TASK-001 and future-task wording under Success and governance describe that baseline. The owner accepted this revision at its integration commit `0fdf690`, so the "pending human review" wording describes the pre-acceptance draft. See [Current Architecture](design/CURRENT_ARCHITECTURE.md) and the [documentation index](README.md) for current implementation and acceptance evidence.
 
-Status: **Owner-approved Savings and Wealth MVP direction and 264-hour planning baseline; revised document pending human review.** Approval comes from the owner's scope/prototype approval and documentation-revision instruction recorded in [Decision Log](DECISION_LOG.md). It does not authorize application implementation or protected Git/deployment operations.
+Status: **Owner-approved Savings and Wealth MVP direction and planning baseline, 264 hours under DEC-025 and 298 hours since DEC-041; revised document pending human review.** Approval comes from the owner's scope/prototype approval and documentation-revision instruction recorded in [Decision Log](DECISION_LOG.md). It does not authorize application implementation or protected Git/deployment operations.
 
 ## Purpose and users
 
@@ -31,7 +31,7 @@ Deliver an **Early Working Prototype (M-009) at 16 remaining development hours**
 
 All intermediate demonstrations use synthetic data. Before any real users or sensitive data: complete authentication, ownership authorization, Admin MFA, privacy, PostgreSQL integrity, recovery, system verification and reviewed deployment gates at M-007; obtain separate operational authorization. Passing the prototype or foundation milestone grants no exception.
 
-Remaining development baseline: **264 hours / 33 development weeks at 8 hours/week**, including the prototype's 16 hours. Uncertainty range 224–336 hours / 28–42 weeks; no calendar start or deadline is approved. Documentation-revision effort and TASK-001's completed historical scope are excluded. See [schedule](planning/PROJECT_SCHEDULE.md) for leaf accounting and milestones.
+Remaining development baseline: **298 hours / 37.25 development weeks at 8 hours/week**, including the prototype's 16 hours. Uncertainty range 224–336 hours / 28–42 weeks; no calendar start or deadline is approved. Documentation-revision effort and TASK-001's completed historical scope are excluded. See [schedule](planning/PROJECT_SCHEDULE.md) for leaf accounting and milestones.
 
 ## Architecture and intended environment
 
@@ -50,7 +50,7 @@ Core financial calculations and persistence work without Gemini/SMTP. Remote use
 
 ## Later enhancements and exclusions
 
-Gemini savings planning/explanations are a later 24-hour planning package outside the 264 hours: deterministic Python figures remain authoritative, each minimized exact payload/question needs explicit one-call approval, and personalized security buy/sell recommendations are excluded. Telegram is a deferred candidate, not a committed release. Detailed expense categorization, transaction ledgers, advanced trade/cost-basis records, cash reservations, automated prices/FX, forecasting and advanced analytics require future selection and approval.
+Gemini savings planning/explanations are a later 24-hour planning package outside the 298 hours: deterministic Python figures remain authoritative, each minimized exact payload/question needs explicit one-call approval, and personalized security buy/sell recommendations are excluded. Telegram is a deferred candidate, not a committed release. Detailed expense categorization, transaction ledgers, advanced trade/cost-basis records, cash reservations, automated prices/FX, forecasting and advanced analytics require future selection and approval.
 
 No banking integration, automatic payments/trades, public registration, commercial service, debt accounting or mobile application is committed. Avoid unnecessary services, brokers and frontend complexity.
 

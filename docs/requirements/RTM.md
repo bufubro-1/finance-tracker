@@ -48,6 +48,7 @@ Status: M-009 has accepted scoped implementation evidence; see the [closure reco
 | FR-051 | MVP | US-024 | UC-021 | CMP-011 | TC-056 | TASK-027 |
 | FR-052 | MVP | US-033 | UC-030 | CMP-001, CMP-006, CMP-012 | TC-075 | TASK-041 |
 | FR-053 | MVP | US-034 | UC-031 | CMP-001, CMP-006, CMP-012 | TC-076 | TASK-042 |
+| FR-054 | MVP | US-035 | UC-032 | CMP-001, CMP-006 | TC-077 | TASK-043 |
 
 ## Deferred requirements and original traceability
 
@@ -127,6 +128,6 @@ W1-01–W1-04 at M-001A map to TC-068, with TC-034/040/043/046/059/067/072 as ap
 | BR-023 | Current; replay mechanism OQ-007 | TC-040, TC-067, TC-069 |
 | BR-024 | Current | TC-054, TC-055, TC-056, TC-057, TC-058, TC-065 |
 | BR-025 | Current (DEC-040) | TC-075 |
-| BR-026 | Current (DEC-040) | TC-076 |
+| BR-026 | Current (DEC-041) | TC-076 |
 
 Full current requirements all have story/use-case/component/test/executable-task coverage. Cross-cutting NFRs need not create duplicate stories. TASK-034 and TC-074 trace the DEC-027 language criterion of NFR-004 and remain unscheduled. Historical TC-037 is superseded and retained only in the test plan. Scoped subset evidence for planned cases is recorded in their test-plan status. Future candidates are not hidden requirements. Tests referencing both SMTP and later Gemini record release-specific scenario subsets. The baseline reference is historical evidence, not permission to restore old product obligations.

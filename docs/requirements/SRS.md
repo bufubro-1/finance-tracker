@@ -467,16 +467,27 @@ The system shall show each owned account's own money flow and let its owner add 
 - **Trace:** TASK-041; US-033; UC-030; TC-075.
 - **Source:** DEC-040; BR-016, BR-017, BR-023, BR-025.
 
-### FR-053 — Confirmed recurring flows
+### FR-053 — Automatic recurring flows
 
-The system shall let a User define weekly or monthly recurring account flows and confirm or skip each due occurrence.
+The system shall let a User define weekly or monthly recurring account flows and post each one automatically on its due date.
 
 - **Priority / release:** Must / MVP
-- **Rationale:** Avoid re-entering regular flows while keeping balances true.
-- **Acceptance criteria:** A due occurrence changes no balance until its owner confirms it. Before confirming, the owner sees the current and resulting balance, with a warning when the balance was recorded on or after the due date, and can skip instead. Confirming records one FR-052 movement, once, with an editable amount; a rejected confirmation stays pending. Skipping records none. Missed occurrences stay listed separately. Editing or stopping a flow changes no recorded movement and creates no earlier due date.
+- **Rationale:** Avoid re-entering regular flows.
+- **Acceptance criteria:** Each due occurrence is posted at most once, before a balance is shown or used. An entry is labelled automatic, can be undone and does not refresh the balance review date. One that cannot be posted changes nothing, is shown as failed and does not stop the page from loading. Editing or stopping a flow changes no recorded movement and creates no earlier due date.
 - **Dependencies:** FR-052; no scheduler or email dependency.
 - **Trace:** TASK-042; US-034; UC-031; TC-076.
-- **Source:** DEC-040; BR-022 (day range only), BR-023, BR-025, BR-026.
+- **Source:** DEC-040, DEC-041; BR-022 (day range only), BR-023, BR-025, BR-026.
+
+### FR-054 — In-app notifications
+
+The system shall show a User their own notifications inside the application.
+
+- **Priority / release:** Must / MVP
+- **Rationale:** Make automatic changes visible to the owner.
+- **Acceptance criteria:** A posted or failed recurring occurrence creates one notification. The owner sees an unread count and a list, newest first, and marks them read. Only the owner can see them, after sign-in. Nothing is sent by email or push. Stock and currency notifications are later work.
+- **Dependencies:** FR-053.
+- **Trace:** TASK-043; US-035; UC-032; TC-077.
+- **Source:** DEC-041; BR-024.
 
 ## Retained requirements outside the MVP
 
@@ -628,8 +639,8 @@ The old M1A-01–M1A-08 checks belonged to DEC-015's SQLite/Streamlit ledger pro
 | BR-022 | Proposed operations under OQ-005 | Previous local calendar month is the report period. Report generation is independent of input freshness and email. Proposed monthly day 1-28/time, reminder lead 3 days, latest due occurrence after downtime, first repeated DST instant/next valid nonexistent instant. Unique occurrence claims prevent duplicate reports; definite email failure may retry up to 3 times, ambiguous send requires review. No financial content or bearer report link in email. |
 | BR-023 | Current; replay mechanism OQ-007 | Save related observations, movements and submission guard in one database transaction. Same owner/key/payload returns the original result; changed payload rejects. Version checks prevent lost updates. No network call under write locks; snapshot reads are coherent. |
 | BR-024 | Current | Owner identity is server-derived. Admin has no financial access, impersonation or account-takeover path; Users cannot choose another owner. Operator backups are outside Admin UI. Release gating applies before real users/sensitive data. CI and deployment plans never grant operational authorization. |
-| BR-025 | Current (DEC-040) | Adding or withdrawing money on an account saves one batch holding a new cash observation, equal to the account's current balance plus or minus the amount, and the BR-017 movement explaining it, both effective on the owner's current local date. The current balance is the latest eligible active observation, by effective date and then recorded order. The write carries the version it was read at and fails under BR-023 when that changed, so concurrent additions cannot overwrite each other. The movement itself never adds to the balance. The result must be nonnegative and within range. The operation is rejected when the balance is unknown, the account's cash is not in the reporting currency, or an observation is dated after today. |
-| BR-026 | Current (DEC-040) | A recurring flow has a direction, a positive amount, a start date and a weekly weekday or a monthly day 1–28 in the owner's timezone. The start date is not before the owner's local date when the flow is created, and the first due date is the first match on or after it. A changed direction or schedule applies only to due dates after the change; earlier pending occurrences keep theirs. A stopped flow or archived account produces no further due dates. Each due date yields at most one occurrence, resolved once as confirmed or skipped; a rejected confirmation leaves it pending. Because the balance may already include the money, confirmation shows the resulting balance and warns when an observation is dated on or after the due date. Only confirmation writes a BR-025 batch, dated when confirmed; the due date is kept as provenance. A pending occurrence is not a movement and is never counted in totals or attribution. |
+| BR-025 | Current (DEC-040) | Adding or withdrawing money on an account saves one batch holding a new cash observation, equal to the account's current balance plus or minus the amount, and the BR-017 movement explaining it, both effective on the owner's current local date, except that a BR-026 posting uses its due date. The current balance is the latest eligible active observation, by effective date and then recorded order. The write carries the version it was read at and fails under BR-023 when that changed, so concurrent additions cannot overwrite each other. The movement itself never adds to the balance. The result must be nonnegative and within range. The operation is rejected when the balance is unknown, the account's cash is not in the reporting currency, or an observation is dated after today. |
+| BR-026 | Current (DEC-041) | **Schedule.** A recurring flow has a direction, a positive amount, a start date and a weekly weekday or a monthly day 1–28 in the owner's timezone. Its due dates are the matches on or after the start date and later than the local date of its creation or last change. A stopped flow or archived account has no further due dates. **Posting.** Before any balance is read or changed, including for snapshots and reports, every due occurrence is resolved in due-date order, inflows first on the same date, then by flow. Each is posted at most once, as a BR-025 batch effective on its due date, with a BR-023 submission key derived from the flow and due date; a concurrent loser reads the stored result. An occurrence is recorded as failed, changes nothing and is not retried when BR-025 rejects it or when the owner recorded a balance dated on or after the due date, because that balance may already include the money. A failure never blocks the read. **Meaning.** The flow is the owner's standing BR-016 input. Its observations are marked automatic and do not refresh BR-013 dates. **Undo.** Undoing a posted occurrence marks its movement withdrawn, so later calculations exclude it, and saves a new observation of the current balance without the amount, effective today. If the owner has recorded a balance since the posting, that balance stands unchanged; automatic and BR-025 balances do not count as such. Undo is a version-checked BR-025 write that happens at most once, and it is rejected if the result would be negative. Saved snapshots and reports stay as they were under BR-019; every interval containing the movement loses its BR-018 confirmation, so its attribution is unknown until confirmed again. |
 
 ## Acceptance and open gates
 
