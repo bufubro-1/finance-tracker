@@ -130,7 +130,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-039 — Tabler foundation, shells, sign-in and Admin pages
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Review.
 - **WBS / estimate:** 1.10.1 / 6 h, focused tests and notes included; added to the baseline by [DEC-039](../DECISION_LOG.md#dec-039-design-port-tasks-in-the-baseline).
 - **Dependencies:** TASK-037, TASK-027, TASK-036.
 - **Related requirements:** NFR-004, FR-034; [DEC-038](../DECISION_LOG.md#dec-038-selected-ui-design-direction).

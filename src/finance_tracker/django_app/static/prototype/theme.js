@@ -3,7 +3,6 @@
   "use strict";
   const key = "finance-tracker-theme";
   const root = document.documentElement;
-  const system = window.matchMedia("(prefers-color-scheme: dark)");
   let preference;
   try {
     const stored = window.localStorage.getItem(key);
@@ -13,22 +12,22 @@
   }
 
   function apply(theme) {
-    root.dataset.theme = theme;
+    root.dataset.bsTheme = theme;
     const button = document.getElementById("theme-toggle");
     if (button) {
       button.setAttribute("aria-pressed", String(theme === "dark"));
       button.title = theme === "dark" ? "Açık temaya geç" : "Koyu temaya geç";
     }
   }
-  apply(preference || (system.matches ? "dark" : "light"));
+  apply(preference || "dark");
 
   function setup() {
     const button = document.getElementById("theme-toggle");
     if (!button) return;
     button.hidden = false;
-    apply(root.dataset.theme);
+    apply(root.dataset.bsTheme);
     button.addEventListener("click", () => {
-      preference = root.dataset.theme === "dark" ? "light" : "dark";
+      preference = root.dataset.bsTheme === "dark" ? "light" : "dark";
       apply(preference);
       try {
         window.localStorage.setItem(key, preference);
@@ -42,7 +41,4 @@
   } else {
     setup();
   }
-  system.addEventListener("change", (event) => {
-    if (!preference) apply(event.matches ? "dark" : "light");
-  });
 })();

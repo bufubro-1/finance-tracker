@@ -12,3 +12,8 @@ def test_package_data_covers_every_template_and_static_file():
     packaged = {path for pattern in globs for path in app.glob(pattern)}
     present = {path for name in ("templates", "static") for path in (app / name).rglob("*") if path.is_file()}
     assert not sorted(str(path.relative_to(app)) for path in present - packaged)
+
+
+def test_vendored_tabler_license_ships_with_its_css():
+    vendor = Path(__file__).resolve().parents[2] / "src/finance_tracker/django_app/static/vendor/tabler"
+    assert (vendor / "tabler.min.css").is_file() and "MIT" in (vendor / "LICENSE").read_text(encoding="utf-8")

@@ -58,7 +58,8 @@ def test_actual_loopback_startup_and_static_assets(prototype_env, tmp_path):
                 assert response.status == 200 and "Yalnızca örnek veriler".encode() in response.read()
                 assert response.url.endswith("/login/?next=/")
             for path, expected in [("/accounts/", "Giriş yap".encode()), ("/static/prototype/style.css", b".card-grid"),
-                                   ("/static/prototype/theme.js", b"finance-tracker-theme")]:
+                                   ("/static/prototype/theme.js", b"finance-tracker-theme"),
+                                   ("/static/vendor/tabler/tabler.min.css", b"Tabler")]:
                 with opener.open(f"http://127.0.0.1:{port}{path}", timeout=2) as response:
                     assert response.status == 200 and expected in response.read()
                     if path == "/accounts/":
