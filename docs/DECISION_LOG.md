@@ -222,6 +222,14 @@ OQ-007 rule: a submission is one `UpdateBatch` with a unique (owner, key) and an
 
 Test setup: real PostgreSQL 17 (digest-pinned image) from `FINANCE_TRACKER_TEST_POSTGRES_*`, disposable databases only. Without them the tests skip; `FINANCE_TRACKER_REQUIRE_POSTGRES=1` turns that into a failure and CI sets it. The ARM64 job runs without network, so it skips them.
 
+## DEC-043 Security scans in CI
+
+- **Status** — Accepted owner decision, 2026-12-10.
+- **Approval and scope** — The owner asked to add CodeQL and pip-audit to the CI workflow. SonarQube and Dependabot are not included.
+- **Related records** — FR-046, [Security policy](../SECURITY.md).
+
+The CI workflow gains two jobs. `dependency-audit` runs a pinned pip-audit against `requirements.lock` and fails on a known vulnerability. `codeql` analyses the Python, JavaScript and workflow sources, excluding vendored files, and publishes results to the repository's Security tab; an alert there does not fail the run. Only the `codeql` job may write security events. Scans run on push, pull request and manual start, so a vulnerability published between pushes is found at the next run.
+
 ## Governance approval evidence
 
 **Phase 3 agent harness, 2026-11-28.** In the dated “Phase 3 — Advanced AI Agent Harness Engineering” owner authorization and review, the owner authorized implementation and later accepted the reviewed eight-file diff. The scope was `AGENTS.md`, `docs/README.md`, and the `AGENT_WORKFLOW.md`, `AI_REVIEW.md`, `CONTEXT_MANAGEMENT.md`, `DELEGATION.md`, `TOOL_POLICY.md`, and `VERIFICATION.md` guides under `docs/agents/`. The owner requested integration and push and separately authorized staging and committing. The original private owner messages support the historical authorization and were checked locally. They were unavailable in the independent review evidence. Git revision `34487113a8c1ef52a538152d1cd17999e309a025` corroborates the file scope and integration.
