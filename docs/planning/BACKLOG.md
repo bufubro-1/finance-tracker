@@ -140,12 +140,13 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-040 — Overview, Accounts and account form port
 
-- **Type / priority / status:** Executable leaf / Must / In Review.
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated (`v0.10.0`).
 - **WBS / estimate:** 1.10.2 / 6 h, focused tests and notes included; added to the baseline by [DEC-039](../DECISION_LOG.md#dec-039-design-port-tasks-in-the-baseline).
 - **Dependencies:** TASK-039, TASK-004A1.
 - **Related requirements:** NFR-004, FR-012, FR-014; [DEC-038](../DECISION_LOG.md#dec-038-selected-ui-design-direction).
 - **Acceptance criteria:** Genel Bakış shows a donut by account from current saved balances. The server passes chart data with `json_script` and vendored Chart.js 4.6.3 draws it; the values are presentation-only under BR-011. The centre shows the known total in the reporting currency. A value that cannot be stated in the reporting currency yet is never a slice: it appears as the dashed unknown arc and an unknown table row. The chart has an `aria-label` summary and a table alternative. Hesaplar uses list rows and the account form is restyled with unchanged validation and exact input. Grouping by type, history, goals and stale prices stay with TASK-008A, TASK-010, TASK-011 and TASK-029.
 - **Decision gates:** DEC-038; the rounding of displayed shares is escalated if shares are shown.
+- **Accepted evidence:** owner accepted on 2026-12-10; Red review accepted in round 2; full suite 377 passed; [review record](../testing/TASK-040_REVIEW.md).
 
 ### TASK-003 — PostgreSQL observations and ownership
 
