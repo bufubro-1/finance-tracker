@@ -232,15 +232,25 @@ Status: Planned revised workflows. User, Admin and Operator are distinct actors;
 - **Alternatives / exceptions:** Excess withdrawal, invalid amount, unknown balance or stale version is rejected; a replay returns the original result.
 - **Postconditions:** Authorized result is available with its provenance; failed/canceled writes leave prior data intact.
 
-## UC-031 — Define and confirm a recurring flow
+## UC-031 — Define a recurring flow
 
 - **Primary actor:** User
-- **Trigger:** Define a flow, or open an account with a due occurrence.
+- **Trigger:** Define a flow on an account.
 - **Preconditions:** Owned account.
 - **Requirements:** FR-053.
-- **Main success flow:** Enter direction, amount and weekly or monthly date; when due, confirm the amount, which runs UC-030 once.
-- **Alternatives / exceptions:** Skip, edit or stop; several missed occurrences are answered separately; a rejected withdrawal leaves the occurrence pending.
+- **Main success flow:** Enter direction, amount and weekly or monthly date; on and after each due date, the next use of the application posts it once through UC-030.
+- **Alternatives / exceptions:** Edit, stop or undo; several missed dates post in order; a rejected posting is recorded as failed.
 - **Postconditions:** Authorized result is available with its provenance; failed/canceled writes leave prior data intact.
+
+## UC-032 — Read notifications
+
+- **Primary actor:** User
+- **Trigger:** Open the notification list.
+- **Preconditions:** Signed-in User.
+- **Requirements:** FR-054.
+- **Main success flow:** Review own notifications, newest first; mark them read.
+- **Alternatives / exceptions:** An empty list says so; another user's notification is not found.
+- **Postconditions:** Only read state changes.
 
 ## Historical use cases
 
@@ -262,7 +272,8 @@ flowchart LR
     User --> Update["UC-023 Update observations"]
     Update --> Movements["UC-024 Optional savings classification"]
     User --> Flow["UC-030 Account money flow"]
-    Flow --> Recurring["UC-031 Confirmed recurring flow"]
+    Flow --> Recurring["UC-031 Automatic recurring flow"]
+    Recurring --> Notices["UC-032 Notifications"]
     User --> Wealth["UC-008 Wealth and snapshots"]
     User --> Goals["UC-018 Link accounts to goals"]
     User --> Reports["UC-028 Private reports"]

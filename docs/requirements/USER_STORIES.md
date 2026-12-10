@@ -231,12 +231,21 @@ As a User, I want to open an account and add or withdraw money there, so that I 
 
 ## US-034 — Enter a regular flow once
 
-As a User, I want to define a weekly or monthly flow once, so that I only confirm it when it happens.
+As a User, I want to define a weekly or monthly flow once, so that it is added by itself on its day.
 
 - **Priority / release:** Must / MVP.
 - **Requirements:** FR-053.
-- **Acceptance:** Given synthetic owned accounts and an explicit clock, the linked requirement passes its stated success and rejection scenarios. No unanswered occurrence changes a balance.
+- **Acceptance:** Given synthetic owned accounts and an explicit clock, the linked requirement passes its stated success and rejection scenarios. Each due date changes the balance at most once.
 - **Dependencies:** US-033; task DAG in [Backlog](../planning/BACKLOG.md). No deferred ledger/reservation prerequisites.
+
+## US-035 — See what happened automatically
+
+As a User, I want in-app notifications, so that I notice automatic changes and failures.
+
+- **Priority / release:** Must / MVP.
+- **Requirements:** FR-054.
+- **Acceptance:** Given synthetic owned accounts, the linked requirement passes its stated success and rejection scenarios. No other user or Admin sees them.
+- **Dependencies:** US-034; task DAG in [Backlog](../planning/BACKLOG.md). No deferred ledger/reservation prerequisites.
 
 ## Historical stories
 
