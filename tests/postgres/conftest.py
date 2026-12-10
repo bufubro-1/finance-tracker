@@ -1,0 +1,85 @@
+"""Real PostgreSQL 17 tests (TASK-003). Disposable databases only; never the development database.
+
+FINANCE_TRACKER_TEST_POSTGRES_{HOST,PORT,USER,PASSWORD}[,_DATABASE maintenance db, default postgres].
+Missing or unreachable: skip, unless FINANCE_TRACKER_REQUIRE_POSTGRES=1, which fails instead (CI).
+"""
+
+import os
+from pathlib import Path
+import subprocess
+import sys
+import uuid
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+NAMES = ("HOST", "PORT", "USER", "PASSWORD")
+
+
+def _unavailable(reason):
+    if os.environ.get("FINANCE_TRACKER_REQUIRE_POSTGRES") == "1":
+        pytest.fail("PostgreSQL required but unavailable: " + reason, pytrace=False)
+    pytest.skip("PostgreSQL tests need FINANCE_TRACKER_TEST_POSTGRES_*: " + reason)
+
+
+def _connect(dbname):
+    import psycopg
+    env = os.environ
+    return psycopg.connect(
+        host=env["FINANCE_TRACKER_TEST_POSTGRES_HOST"], port=env["FINANCE_TRACKER_TEST_POSTGRES_PORT"],
+        user=env["FINANCE_TRACKER_TEST_POSTGRES_USER"], password=env["FINANCE_TRACKER_TEST_POSTGRES_PASSWORD"],
+        dbname=dbname, autocommit=True, connect_timeout=5,
+    )
+
+
+@pytest.fixture(scope="session")
+def maintenance():
+    missing = [n for n in NAMES if not os.environ.get("FINANCE_TRACKER_TEST_POSTGRES_" + n)]
+    if missing:
+        _unavailable("missing " + ", ".join(missing))
+    name = os.environ.get("FINANCE_TRACKER_TEST_POSTGRES_DATABASE", "postgres")
+    try:
+        _connect(name).close()
+    except Exception as error:  # noqa: BLE001 - any failure means unreachable
+        _unavailable(type(error).__name__)
+    return name
+
+
+@pytest.fixture
+def make_db(maintenance):
+    created = []
+
+    def make():
+        name = "ft_t003_" + uuid.uuid4().hex[:12]
+        with _connect(maintenance) as connection:
+            connection.execute(f'CREATE DATABASE "{name}"')
+        created.append(name)
+        return name
+    yield make
+    with _connect(maintenance) as connection:
+        for name in created:
+            connection.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+
+
+@pytest.fixture
+def run_pg(tmp_path):
+    def run(db, script, *, success=True, timeout=120):
+        env = {k: v for k, v in os.environ.items() if k.startswith("FINANCE_TRACKER_TEST_POSTGRES_")}
+        env.update(
+            PATH=os.environ["PATH"], FT_PG_DB=db, DJANGO_SETTINGS_MODULE="pg_settings",
+            PYTHONPATH=os.pathsep.join([str(ROOT / "src"), str(Path(__file__).parent)]),
+        )
+        result = subprocess.run([sys.executable, "-c", script], env=env, cwd=tmp_path,
+                                capture_output=True, text=True, timeout=timeout)
+        if success:
+            assert result.returncode == 0, result.stdout + result.stderr
+        return result
+    return run
+
+
+@pytest.fixture
+def migrated(make_db, run_pg):
+    db = make_db()
+    run_pg(db, "import django; django.setup()\nfrom django.core.management import call_command\n"
+               "call_command('migrate', interactive=False, verbosity=0)")
+    return db

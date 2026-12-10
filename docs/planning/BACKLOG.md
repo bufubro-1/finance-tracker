@@ -151,12 +151,13 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-003 — PostgreSQL observations and ownership
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated (`v0.11.0`). See the [TASK-003 review](../testing/TASK-003_REVIEW.md) and [DEC-042](../DECISION_LOG.md#dec-042-postgresql-driver-update-replay-rule-and-test-setup).
 - **WBS / estimate:** 1.3 / 20 h, focused tests and notes included.
 - **Dependencies:** TASK-002, TASK-022B, TASK-026.
 - **Related requirements:** FR-002, FR-032, FR-036, NFR-002, NFR-005, NFR-008, NFR-012; applicable tests in RTM.
 - **Acceptance criteria:** Versioned PostgreSQL schema/repositories enforce owner relationships, atomic update batches, durable replay/version checks and exact persistence. Test actual PostgreSQL constraints/concurrency; disposable prototype data needs no migration.
 - **Decision gates:** OQ-002, OQ-007.
+- **Accepted evidence:** owner accepted on 2026-12-10; Red review accepted in round 3; full suite 393 passed with PostgreSQL 17; [review record](../testing/TASK-003_REVIEW.md).
 
 ### TASK-004A2 — Complete balance and holding observations
 

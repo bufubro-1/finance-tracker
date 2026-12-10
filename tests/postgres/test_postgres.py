@@ -1,0 +1,393 @@
+"""TASK-003: PostgreSQL constraints, triggers, replay, versions and races (scoped TC-002/040/043/058/067)."""
+
+PRELUDE = r'''
+import secrets, threading
+from datetime import date, datetime, timezone
+from decimal import Decimal
+from unittest.mock import patch
+from uuid import uuid4
+import django
+django.setup()
+from django.contrib.auth import get_user_model
+from django.db import connection, connections, transaction, IntegrityError, DatabaseError
+from finance_tracker.django_app.models import Account, BalanceObservation, UpdateBatch, UserSettings
+from finance_tracker.django_app.services import (BalanceChange, CreationError, CurrencyLockedError, UpdateError,
+    create_savings_account, record_balance_update, recorded_accounts, set_reporting_currency)
+User = get_user_model()
+def user(n): return User.objects.create_user(f"{n}-{uuid4().hex[:6]}@example.invalid", secrets.token_urlsafe(24))
+NOW = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
+TODAY = NOW.date()
+clock = lambda: NOW
+def account(owner, name="A", amount="10.00"):
+    return create_savings_account(owner, name=name, currency="USD", opening_balance=amount, submission_key=uuid4(), clock=clock).account
+def change(acc, amount="20.00", version=None, day=date(2026, 12, 9), reason=""):
+    return BalanceChange(acc.pk, acc.version if version is None else version, amount, day, reason)
+def rejects(fn, exc=Exception, text=None):
+    try:
+        fn()
+    except exc as error:
+        assert text is None or text in str(error), str(error)
+        return error
+    raise AssertionError("expected rejection")
+def raw_fails(expect, sql, params=()):
+    """The statement must fail, and the message must name the constraint or trigger text we expect."""
+    with connection.cursor() as cursor:
+        try:
+            with transaction.atomic():
+                cursor.execute(sql, params)
+        except DatabaseError as error:
+            assert expect in str(error), (expect, str(error))
+            return
+    raise AssertionError("database accepted: " + sql)
+def wait_blocked(timeout=15):
+    """Poll until some backend of this database waits on a lock (no sleeping on luck)."""
+    import time
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        with connections["default"].cursor() as c:
+            c.execute("select count(*) from pg_stat_activity where datname=current_database() and wait_event_type='Lock'")
+            if c.fetchone()[0]:
+                return
+        time.sleep(0.05)
+    raise AssertionError("no backend became lock-blocked")
+def in_thread(fn):
+    box = {}
+    def run():
+        try:
+            box["value"] = fn()
+        except Exception as error:  # noqa: BLE001
+            box["value"] = error
+        finally:
+            connections.close_all()
+    thread = threading.Thread(target=run); thread.start()
+    return thread, box
+INSERT = ("INSERT INTO django_app_balanceobservation (owner_id, account_id, batch_id, cash_minor, effective_date, recorded_at, supersedes_id, reason) "
+          "VALUES (%s,%s,%s,%s,%s,now(),%s,%s)")
+'''
+
+
+def test_migrate_from_zero_has_database_level_integrity(migrated, run_pg):
+    run_pg(migrated, PRELUDE + r'''
+with connection.cursor() as c:
+    c.execute("select conname from pg_constraint where conrelid='django_app_balanceobservation'::regclass and contype='f'")
+    names = {r[0] for r in c.fetchall()}
+    assert {"observation_account_same_owner", "observation_batch_same_owner", "observation_supersedes_same_chain"} <= names
+a, b = user("a"), user("b")
+acc_a, acc_b = account(a), account(b, "B")
+batch_a = UpdateBatch.objects.get(owner=a)
+batch_b = UpdateBatch.objects.get(owner=b)
+root = BalanceObservation.objects.get(account=acc_a)
+acc_a2 = account(a, "A2")  # a second account of the SAME owner isolates the chain FK
+# raw inserts bypass services: cross-owner account / batch, and duplicate root for the date
+raw_fails("observation_account_same_owner", INSERT, (b.pk, acc_a.pk, batch_b.pk, 1, "2026-01-01", None, ""))
+raw_fails("observation_batch_same_owner", INSERT, (a.pk, acc_a.pk, batch_b.pk, 1, "2026-01-01", None, ""))
+raw_fails("observation_one_root_per_date", INSERT, (a.pk, acc_a.pk, batch_a.pk, 1, root.effective_date, None, ""))
+# revisions: other date, other account (same owner), other owner, missing reason
+raw_fails("observation_supersedes_same_chain", INSERT, (a.pk, acc_a.pk, batch_a.pk, 1, "2026-01-02", root.pk, "x"))
+raw_fails("observation_supersedes_same_chain", INSERT, (a.pk, acc_a2.pk, batch_a.pk, 1, root.effective_date, root.pk, "x"))
+raw_fails("observation_supersedes_same_chain", INSERT, (b.pk, acc_b.pk, batch_b.pk, 1, root.effective_date, root.pk, "x"))
+raw_fails("observation_correction_reason", INSERT, (a.pk, acc_a.pk, batch_a.pk, 1, root.effective_date, root.pk, ""))
+raw_fails("prototype_cash_minor_range", INSERT, (a.pk, acc_a.pk, batch_a.pk, -1, "2026-01-03", None, ""))
+with connection.cursor() as c:
+    c.execute(INSERT, (a.pk, acc_a.pk, batch_a.pk, 2, root.effective_date, root.pk, "fix"))  # valid correction
+raw_fails("supersedes_id", INSERT, (a.pk, acc_a.pk, batch_a.pk, 3, root.effective_date, root.pk, "second successor"))
+# revision loops: self-reference, and pointing at a newer row
+LOOP = ("INSERT INTO django_app_balanceobservation (id, owner_id, account_id, batch_id, cash_minor, effective_date, recorded_at, supersedes_id, reason) "
+        "VALUES (%s,%s,%s,%s,1,%s,now(),%s,%s)")
+raw_fails("observation_supersedes_older", LOOP, (900000, a.pk, acc_a.pk, batch_a.pk, "2026-02-01", 900000, "loop"))
+with connection.cursor() as c:
+    c.execute(LOOP, (900100, a.pk, acc_a.pk, batch_a.pk, "2026-02-02", None, ""))
+raw_fails("observation_supersedes_older", LOOP, (900050, a.pk, acc_a.pk, batch_a.pk, "2026-02-02", 900100, "loop"))
+# append-only: see also test_append_only_blocks_delete_and_truncate
+raw_fails("append-only", "UPDATE django_app_balanceobservation SET cash_minor = 5")
+raw_fails("append-only", "UPDATE django_app_updatebatch SET fingerprint = repeat('0',64)")
+raw_fails("account_version_positive", "UPDATE django_app_account SET version = 0")
+raw_fails("usersettings_known_currency_scale", "INSERT INTO django_app_usersettings (owner_id, reporting_currency, minor_unit_scale) VALUES (%s,'EUR',3)", (user("c").pk,))
+''')
+
+
+def test_migrate_from_0001_with_rows(make_db, run_pg):
+    db = make_db()
+    run_pg(db, PRELUDE.split("User = get_user_model()")[0] + r'''
+from django.core.management import call_command
+call_command("migrate", "identity", interactive=False, verbosity=0)
+call_command("migrate", "django_app", "0001", interactive=False, verbosity=0)
+import secrets
+from uuid import uuid4
+from django.contrib.auth import get_user_model
+owner = get_user_model().objects.create_user("old@example.invalid", secrets.token_urlsafe(24))
+keys = {}
+other = get_user_model().objects.create_user("old2@example.invalid", secrets.token_urlsafe(24))
+with connection.cursor() as c:
+    for who in (owner, other):
+        c.execute("insert into django_app_usersettings (owner_id, reporting_currency, minor_unit_scale) values (%s,'USD',2)", [who.pk])
+    for n in range(5):  # several rows so FK checks are pending when the migration rewrites them
+        who, key = (owner, other)[n % 2], uuid4()
+        c.execute("insert into django_app_account (owner_id,name,normalized_name,kind,creation_key,creation_fingerprint,created_at) "
+                  "values (%s,%s,%s,'savings',%s,repeat('a',64),now()) returning id", [who.pk, f"Old{n}", f"old{n}", key])
+        acc = c.fetchone()[0]
+        keys[acc] = (who.pk, key)
+        c.execute("insert into django_app_balanceobservation (account_id,cash_minor,effective_date,recorded_at) values (%s,%s,'2026-11-01',now())", [acc, 12345 + n])
+call_command("migrate", interactive=False, verbosity=0)
+from finance_tracker.django_app.models import BalanceObservation, UpdateBatch, Account
+assert BalanceObservation.objects.count() == 5 == Account.objects.count()
+for o in BalanceObservation.objects.select_related("batch"):
+    owner_id, key = keys[o.account_id]
+    assert (o.owner_id, o.supersedes_id, o.reason, o.batch.submission_key) == (owner_id, None, "", key) and o.batch.fingerprint == "a" * 64
+assert {a.version for a in Account.objects.all()} == {1}
+''')
+
+
+def test_currency_lock_service_and_trigger(migrated, run_pg):
+    run_pg(migrated, PRELUDE + r'''
+o = user("fx")
+assert set_reporting_currency(o, "TRY").reporting_currency == "TRY"
+set_reporting_currency(o, "JPY")  # no account yet
+p = user("lock")
+account(p)
+rejects(lambda: set_reporting_currency(p, "EUR"), CurrencyLockedError)
+raw_fails("reporting currency is fixed", "UPDATE django_app_usersettings SET reporting_currency='EUR', minor_unit_scale=2 WHERE owner_id=%s", (p.pk,))
+assert UserSettings.objects.get(owner=p).reporting_currency == "USD"
+''')
+
+
+def test_update_replay_versions_ownership_and_boundary(migrated, run_pg):
+    run_pg(migrated, PRELUDE + r'''
+a, b = user("a"), user("b")
+acc, other = account(a), account(b, "Other")
+key = uuid4()
+r = record_balance_update(a, changes=[change(acc, "92233720368547758.07")], submission_key=key, clock=clock)
+assert r.created and r.observations[0].cash_minor == 2**63 - 1
+acc.refresh_from_db(); assert acc.version == 2
+again = record_balance_update(a, changes=[change(acc, "92233720368547758.07", version=1, reason="")], submission_key=key, clock=clock)
+assert not again.created and again.batch.pk == r.batch.pk and acc.version == 2  # replay precedes version check
+rejects(lambda: record_balance_update(a, changes=[change(acc, "1.00", version=1)], submission_key=key, clock=clock), UpdateError, "farklı bilgilerle")
+rejects(lambda: record_balance_update(a, changes=[change(acc, "1.00", version=1)], submission_key=uuid4(), clock=clock), UpdateError, "değişti")
+err = rejects(lambda: record_balance_update(a, changes=[change(acc, "1.00")], submission_key=uuid4(), clock=clock), UpdateError, "düzeltme nedeni")
+assert err.code == "reason_required"
+fixed = record_balance_update(a, changes=[change(acc, "1.00", reason="typo")], submission_key=uuid4(), clock=clock)
+assert fixed.observations[0].supersedes.cash_minor == 2**63 - 1
+# equal-valued deliberate update on a new date is not deduplicated
+acc.refresh_from_db()
+record_balance_update(a, changes=[change(acc, "1.00", day=date(2026, 12, 8))], submission_key=uuid4(), clock=clock)
+assert BalanceObservation.objects.filter(account=acc).count() == 4
+# foreign and missing ids look the same; future date; nothing created for them
+e1 = rejects(lambda: record_balance_update(a, changes=[change(other, "1.00")], submission_key=uuid4(), clock=clock), UpdateError)
+e2 = rejects(lambda: record_balance_update(a, changes=[BalanceChange(10**9, 1, "1.00", TODAY)], submission_key=uuid4(), clock=clock), UpdateError)
+assert str(e1) == str(e2) and e1.code == e2.code == "not_found"
+rejects(lambda: record_balance_update(a, changes=[change(acc, "1.00", day=date(2026, 12, 11), version=acc.version)], submission_key=uuid4(), clock=clock), UpdateError, "gelecekte")
+other.refresh_from_db(); assert other.version == 1 and BalanceObservation.objects.filter(account=other).count() == 1
+# recorded view: latest eligible active revision
+card = recorded_accounts(a, clock=clock)["accounts"][0]
+assert card["minor"] == 1000 and str(card["effective_date"]) == "2026-12-10"  # opening dated today outranks older updates
+assert Decimal(card["minor"]) / 100 == Decimal("10")
+''')
+
+
+def test_failure_after_partial_write_rolls_back_and_does_not_consume_key(migrated, run_pg):
+    run_pg(migrated, PRELUDE + r'''
+a = user("a"); x, y = account(a, "X"), account(a, "Y")
+key = uuid4()
+real = BalanceObservation.objects.create
+calls = []
+def flaky(**kw):
+    calls.append(1)
+    if len(calls) == 2:
+        raise RuntimeError("injected")
+    return real(**kw)
+before = BalanceObservation.objects.count()
+with patch.object(BalanceObservation.objects, "create", side_effect=flaky):
+    rejects(lambda: record_balance_update(a, changes=[change(x, "2"), change(y, "3")], submission_key=key, clock=clock), RuntimeError)
+assert BalanceObservation.objects.count() == before and not UpdateBatch.objects.filter(submission_key=key).exists()
+x.refresh_from_db(); y.refresh_from_db(); assert x.version == y.version == 1
+assert record_balance_update(a, changes=[change(x, "2"), change(y, "3")], submission_key=key, clock=clock).created
+''')
+
+
+RACE = PRELUDE + r'''
+def race(jobs):
+    barrier, out = threading.Barrier(len(jobs)), [None] * len(jobs)
+    def work(i):
+        try:
+            barrier.wait()
+            out[i] = jobs[i]()
+        except Exception as error:  # noqa: BLE001
+            out[i] = error
+        finally:
+            connections.close_all()
+    threads = [threading.Thread(target=work, args=(i,)) for i in range(len(jobs))]
+    [t.start() for t in threads]; [t.join(60) for t in threads]
+    return out
+'''
+
+
+def test_concurrent_same_key_same_payload_commits_once(migrated, run_pg):
+    run_pg(migrated, RACE + r'''
+a = user("a"); acc = account(a)
+key = uuid4()
+intent = [change(acc, "5.00")]
+job = lambda: record_balance_update(a, changes=intent, submission_key=key, clock=clock)
+out = race([job] * 6)
+assert all(not isinstance(r, Exception) for r in out), out
+assert sum(r.created for r in out) == 1 and len({r.batch.pk for r in out}) == 1
+assert UpdateBatch.objects.filter(submission_key=key).count() == 1
+acc.refresh_from_db(); assert acc.version == 2
+connections.close_all()  # retry after reconnecting replays the stored result
+assert not job().created
+''')
+
+
+def test_concurrent_same_key_changed_payload_and_stale_versions(migrated, run_pg):
+    run_pg(migrated, RACE + r'''
+a = user("a"); acc = account(a)
+key = uuid4()
+out = race([lambda: record_balance_update(a, changes=[change(acc, "5.00")], submission_key=key, clock=clock),
+            lambda: record_balance_update(a, changes=[change(acc, "6.00")], submission_key=key, clock=clock)])
+wins = [r for r in out if not isinstance(r, Exception)]
+fails = [r for r in out if isinstance(r, UpdateError)]
+assert len(wins) == len(fails) == 1 and fails[0].code == "key_conflict", out
+# two different submissions from one version: exactly one wins, the other is stale
+acc.refresh_from_db()
+out = race([lambda i=i: record_balance_update(a, changes=[change(acc, f"{i}.00", day=date(2026, 12, 1 + i))], submission_key=uuid4(), clock=clock) for i in range(4)])
+assert sum(not isinstance(r, Exception) for r in out) == 1 and all(r.code == "stale" for r in out if isinstance(r, Exception)), out
+# opposite account order across two submissions does not deadlock
+x, y = account(a, "X"), account(a, "Y")
+out = race([lambda: record_balance_update(a, changes=[change(x, "1"), change(y, "1")], submission_key=uuid4(), clock=clock),
+            lambda: record_balance_update(a, changes=[change(y, "2"), change(x, "2")], submission_key=uuid4(), clock=clock)])
+assert sum(not isinstance(r, Exception) for r in out) == 1, out
+''')
+
+
+def test_append_only_blocks_delete_and_truncate(migrated, run_pg):
+    run_pg(migrated, PRELUDE + r'''
+a = user("a"); acc = account(a)
+record_balance_update(a, changes=[change(acc, "2.00", day=TODAY, reason="fix")], submission_key=uuid4(), clock=clock)
+fix = BalanceObservation.objects.get(supersedes__isnull=False)
+raw_fails("append-only", "DELETE FROM django_app_balanceobservation WHERE id=%s", (fix.pk,))
+raw_fails("append-only", "DELETE FROM django_app_updatebatch WHERE id=%s", (fix.batch_id,))
+raw_fails("django_app_balanceobservation rows are append-only", "TRUNCATE django_app_balanceobservation CASCADE")
+raw_fails("django_app_updatebatch rows are append-only", "TRUNCATE django_app_updatebatch CASCADE")
+rejects(lambda: BalanceObservation.objects.filter(pk=fix.pk).delete(), DatabaseError, "append-only")
+assert recorded_accounts(a, clock=clock)["accounts"][0]["minor"] == 200 and UpdateBatch.objects.count() == 2
+''')
+
+
+def test_currency_lock_cannot_be_bypassed(migrated, run_pg):
+    run_pg(migrated, PRELUDE + r'''
+a, b = user("a"), user("b")
+account(a); set_reporting_currency(b, "EUR")
+msg = "reporting currency is fixed"
+raw_fails(msg, "DELETE FROM django_app_usersettings WHERE owner_id=%s", (a.pk,))
+raw_fails(msg, "UPDATE django_app_usersettings SET owner_id=%s WHERE owner_id=%s", (b.pk, a.pk))  # away from an owner with accounts
+raw_fails(msg, "UPDATE django_app_usersettings SET owner_id=%s WHERE owner_id=%s", (a.pk, b.pk))  # onto an owner with accounts
+# INSERT for an owner with accounts: remove the row with the trigger off (superuser, disposable db), then try again
+with connection.cursor() as c:
+    c.execute("ALTER TABLE django_app_usersettings DISABLE TRIGGER usersettings_currency_lock")
+    c.execute("DELETE FROM django_app_usersettings WHERE owner_id=%s", (a.pk,))
+    c.execute("ALTER TABLE django_app_usersettings ENABLE TRIGGER usersettings_currency_lock")
+raw_fails(msg, "INSERT INTO django_app_usersettings (owner_id, reporting_currency, minor_unit_scale) VALUES (%s,'EUR',2)", (a.pk,))
+rejects(lambda: set_reporting_currency(a, "EUR"), CurrencyLockedError)  # the service refuses to re-create the row too
+assert not UserSettings.objects.filter(owner=a).exists()
+''')
+
+
+def test_recorded_accounts_reads_latest_eligible_active_revision(migrated, run_pg):
+    run_pg(migrated, PRELUDE + r'''
+from datetime import timedelta
+a = user("a"); acc = account(a, amount="10.00")  # opening dated TODAY, recorded at NOW
+# the correction is recorded EARLIER than the row it supersedes (clock moved back): only the successor filter picks it
+record_balance_update(a, changes=[change(acc, "3.00", day=TODAY, reason="fix")], submission_key=uuid4(), clock=lambda: NOW - timedelta(hours=1))
+assert recorded_accounts(a, clock=clock)["accounts"][0]["minor"] == 300
+# a future-dated row (bypassing services) is not eligible yet
+BalanceObservation.objects.create(owner=a, account=acc, batch=UpdateBatch.objects.filter(owner=a).first(), cash_minor=9999,
+    effective_date=date(2026, 12, 11), recorded_at=NOW)
+assert recorded_accounts(a, clock=clock)["accounts"][0]["minor"] == 300
+assert recorded_accounts(a, clock=lambda: datetime(2026, 12, 11, 1, tzinfo=timezone.utc))["accounts"][0]["minor"] == 9999
+''')
+
+
+def test_account_creation_and_currency_change_serialize_on_settings_row(migrated, run_pg):
+    run_pg(migrated, PRELUDE + r'''
+def pause(target, name, hold):
+    """Wrap target.name so the first caller announces itself, then waits for `hold`."""
+    real, entered = getattr(target, name), threading.Event()
+    def wrapper(*a, **k):
+        entered.set(); assert hold.wait(60)
+        return real(*a, **k)
+    return wrapper, entered
+# A: a currency change holds the settings row; account creation must wait, then see EUR and refuse.
+o = user("a"); set_reporting_currency(o, "USD")
+hold = threading.Event(); wrapper, entered = pause(UserSettings, "save", hold)
+with patch.object(UserSettings, "save", wrapper):
+    t1, r1 = in_thread(lambda: set_reporting_currency(o, "EUR"))
+    assert entered.wait(30)
+    t2, r2 = in_thread(lambda: create_savings_account(o, name="X", currency="USD", opening_balance="1", submission_key=uuid4(), clock=clock))
+    wait_blocked(); assert t2.is_alive()
+    hold.set(); t1.join(30); t2.join(30)
+assert not isinstance(r1["value"], Exception) and isinstance(r2["value"], CreationError), (r1, r2)
+assert not Account.objects.filter(owner=o).exists() and UserSettings.objects.get(owner=o).reporting_currency == "EUR"
+# B: an account creation holds the settings row; a currency change must wait, then see the account and refuse.
+o = user("b"); set_reporting_currency(o, "USD")
+hold = threading.Event(); wrapper, entered = pause(Account.objects, "create", hold)
+with patch.object(Account.objects, "create", wrapper):
+    t1, r1 = in_thread(lambda: create_savings_account(o, name="Y", currency="USD", opening_balance="1", submission_key=uuid4(), clock=clock))
+    assert entered.wait(30)
+    t2, r2 = in_thread(lambda: set_reporting_currency(o, "EUR"))
+    wait_blocked(); assert t2.is_alive()
+    hold.set(); t1.join(30); t2.join(30)
+assert not isinstance(r1["value"], Exception) and isinstance(r2["value"], CurrencyLockedError), (r1, r2)
+assert UserSettings.objects.get(owner=o).reporting_currency == "USD"
+''')
+
+
+def test_opposite_lock_order_losers_are_stale_never_deadlocked(migrated, run_pg):
+    run_pg(migrated, RACE + r'''
+a = user("a")
+for round_ in range(25):
+    x, y = account(a, f"X{round_}"), account(a, f"Y{round_}")
+    out = race([lambda: record_balance_update(a, changes=[change(x, "1"), change(y, "1")], submission_key=uuid4(), clock=clock),
+                lambda: record_balance_update(a, changes=[change(y, "2"), change(x, "2")], submission_key=uuid4(), clock=clock)])
+    losers = [r for r in out if isinstance(r, Exception)]
+    assert len(losers) == 1 and isinstance(losers[0], UpdateError) and losers[0].code == "stale", out
+''')
+
+
+def test_same_key_other_account_loses_through_the_integrity_error_branch(migrated, run_pg):
+    run_pg(migrated, PRELUDE + r'''
+a = user("a"); x, y = account(a, "X"), account(a, "Y")
+key = uuid4()
+record_balance_update(a, changes=[change(x, "5.00")], submission_key=key, clock=clock)
+real, calls = UpdateBatch.objects.filter, []
+def blind_first(*args, **kwargs):  # the loser's early lookup runs before the winner commits
+    calls.append(kwargs)
+    class Blind:
+        def first(self): return None
+    return Blind() if len(calls) == 1 else real(*args, **kwargs)
+with patch.object(UpdateBatch.objects, "filter", side_effect=blind_first):
+    err = rejects(lambda: record_balance_update(a, changes=[change(y, "6.00")], submission_key=key, clock=clock), UpdateError)
+assert err.code == "key_conflict" and len(calls) == 2
+y.refresh_from_db(); assert y.version == 1 and BalanceObservation.objects.filter(account=y).count() == 1
+''')
+
+
+def test_currency_change_waits_for_uncommitted_first_account_settings_row(migrated, run_pg):
+    run_pg(migrated, RACE + r'''
+o = user("first")  # no settings row yet: the first account creation inserts it
+hold, entered = threading.Event(), threading.Event()
+real = Account.objects.create
+def paused(*a, **k):
+    entered.set(); assert hold.wait(60)
+    return real(*a, **k)
+with patch.object(Account.objects, "create", paused):
+    t1, r1 = in_thread(lambda: create_savings_account(o, name="First", currency="USD", opening_balance="1", submission_key=uuid4(), clock=clock))
+    assert entered.wait(30)  # settings row inserted, uncommitted
+    t2, r2 = in_thread(lambda: set_reporting_currency(o, "EUR"))
+    wait_blocked(); assert t2.is_alive()
+    hold.set(); t1.join(30); t2.join(30)
+assert not isinstance(r1["value"], Exception) and isinstance(r2["value"], CurrencyLockedError), (r1, r2)
+assert UserSettings.objects.get(owner=o).reporting_currency == "USD"
+# concurrent first use of set_reporting_currency never leaks a raw IntegrityError
+p = user("race")
+out = race([lambda: set_reporting_currency(p, "EUR")] * 6)
+assert all(not isinstance(r, Exception) for r in out), out
+''')
