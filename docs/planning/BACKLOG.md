@@ -151,7 +151,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-003 — PostgreSQL observations and ownership
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Review. See the [TASK-003 review](../testing/TASK-003_REVIEW.md) and [DEC-042](../DECISION_LOG.md#dec-042-postgresql-driver-update-replay-rule-and-test-setup).
 - **WBS / estimate:** 1.3 / 20 h, focused tests and notes included.
 - **Dependencies:** TASK-002, TASK-022B, TASK-026.
 - **Related requirements:** FR-002, FR-032, FR-036, NFR-002, NFR-005, NFR-008, NFR-012; applicable tests in RTM.

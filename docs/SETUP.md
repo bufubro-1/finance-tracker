@@ -19,6 +19,20 @@ Fish uses `source .venv/bin/activate.fish`. The install commands are otherwise t
 
 [pyproject.toml](../pyproject.toml) declares direct requirements, developer extras, and the setuptools build backend. [requirements.lock](../requirements.lock) pins the Linux/Python 3.14 dependencies and tools. Resolve approved dependency changes in a fresh environment, review direct and transitive changes, regenerate the pins, and rerun relevant checks. Report compatibility failures against the approved Python range. Pi ARM64, Python and driver packages, host OS, images, Compose, and storage compatibility remain under TASK-024. TASK-020 covers separately authorized deployment and recovery rehearsal.
 
+### PostgreSQL tests
+
+`tests/postgres` needs a real PostgreSQL 17 and creates and drops its own disposable databases (the role needs CREATEDB). Example with a throwaway container on loopback:
+
+```bash
+PW="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"  # throwaway; never reuse a real password
+docker run -d --rm --name finance-tracker-pg -e POSTGRES_PASSWORD="$PW" -p 127.0.0.1:55432:5432 --tmpfs /var/lib/postgresql/data postgres:17
+export FINANCE_TRACKER_TEST_POSTGRES_HOST=127.0.0.1 FINANCE_TRACKER_TEST_POSTGRES_PORT=55432 \
+  FINANCE_TRACKER_TEST_POSTGRES_USER=postgres FINANCE_TRACKER_TEST_POSTGRES_PASSWORD="$PW"
+python -m pytest tests/postgres
+```
+
+Without these variables the tests skip with a reason. `FINANCE_TRACKER_REQUIRE_POSTGRES=1` makes a missing or unreachable database a failure (CI sets it). Never point them at a database you care about.
+
 ### Container checks
 
 The test image runs the CI checks inside a container (TASK-035, DEC-035). It is not the release image. From the repository root:

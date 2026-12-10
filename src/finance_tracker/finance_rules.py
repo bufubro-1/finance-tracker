@@ -17,6 +17,7 @@ from decimal import (
     Overflow, Rounded, localcontext,
 )
 from enum import Enum
+from types import MappingProxyType
 import re
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -24,6 +25,7 @@ MAX_MINOR = 2**63 - 1
 MAX_FRACTION_DIGITS = 8
 _MAX_ADJUSTED = 30  # rejects absurd magnitudes before any exact arithmetic
 _CURRENCY_SCALES = {"TRY": 2, "USD": 2, "EUR": 2, "GBP": 2, "JPY": 0, "KWD": 3}
+CURRENCY_SCALES = MappingProxyType(_CURRENCY_SCALES)  # read-only view for persistence constraints
 _PLAIN_DECIMAL = re.compile(r"[0-9]+(?:\.[0-9]+)?")
 # Every Decimal operation runs in this context: wide enough to be exact, and any
 # rounding raises (Inexact/Rounded) instead of happening silently (BR-011).

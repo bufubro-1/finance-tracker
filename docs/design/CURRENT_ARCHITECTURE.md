@@ -33,13 +33,13 @@ The [models](../../src/finance_tracker/django_app/models.py) are a disposable sy
 
 | Data model entity | Prototype implementation | Difference |
 |---|---|---|
-| USER_SETTINGS | `UserSettings` | Fixed USD/scale 2 by database check. No timezone, freshness settings or financial revision. |
-| ACCOUNT | `Account` | Savings kind only. No archive time or version. Stores `creation_key` and `creation_fingerprint` as the minimal creation replay guard. |
-| UPDATE_BATCH | None | The Account creation guard stands in for a submission batch. |
-| BALANCE_OBSERVATION | `BalanceObservation` | Owner comes from the mandatory Account rather than a direct owner FK. No batch FK, supersedes FK, reason or version. One opening observation per account. |
+| USER_SETTINGS | `UserSettings` | Accepts the currency/scale pairs known to `finance_rules` by database check; the pair cannot change once the owner has an account (service plus PostgreSQL trigger). The UI stays USD-only. No timezone, freshness settings or financial revision. |
+| ACCOUNT | `Account` | Savings kind only. No archive time. `version` (>= 1) is bumped by each committed write; unique (id, owner) is the composite-FK target. |
+| UPDATE_BATCH | `UpdateBatch` | Owner, submission key, immutable fingerprint and recorded time; unique (owner, key). Holds the account-creation and balance-update replay guards. |
+| BALANCE_OBSERVATION | `BalanceObservation` | Direct owner FK, batch FK, one-to-one `supersedes` and `reason`. One root per account and date; the chain tip is the active revision; a correction needs a reason. On PostgreSQL composite FKs enforce same owner for account and batch and same owner, account and date for the superseded row; rows are append-only. |
 | Other entities | None | Not implemented. |
 
-TASK-003 defines the PostgreSQL schema and its migration from this subset, including the fate of the creation guard fields and the one-opening constraint. Prototype records are disposable and are not a production migration source.
+TASK-003 (migration 0002) adds the batch, version and revision shape above. The development application still runs on SQLite; PostgreSQL integrity is proven by the tests in `tests/postgres`. Holdings, movements and prices remain unimplemented. Prototype records are disposable and are not a production migration source.
 
 ## Streamlit configuration shell
 

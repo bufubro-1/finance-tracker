@@ -19,6 +19,23 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    services:
+      postgres:
+        # postgres:17 multi-arch index digest; synthetic throwaway credentials, no repository secrets.
+        image: postgres@sha256:87c8b42f423b45d5247e6aa8fdb2e7762fec164c68a50fe3eb07e7bfcaf4dbcf
+        env:
+          POSTGRES_PASSWORD: ci-synthetic-only
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 12
+    env:
+      FINANCE_TRACKER_TEST_POSTGRES_HOST: 127.0.0.1
+      FINANCE_TRACKER_TEST_POSTGRES_PORT: "5432"
+      FINANCE_TRACKER_TEST_POSTGRES_USER: postgres
+      FINANCE_TRACKER_TEST_POSTGRES_PASSWORD: ci-synthetic-only
+      FINANCE_TRACKER_REQUIRE_POSTGRES: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -55,7 +55,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import connection, IntegrityError, OperationalError, transaction
 from django.test import Client
 from django.test.utils import setup_test_environment
-from finance_tracker.django_app.models import Account, BalanceObservation, UserSettings
+from finance_tracker.django_app.models import Account, BalanceObservation, UpdateBatch, UserSettings
 from finance_tracker.django_app.services import create_savings_account, recorded_accounts, CreationError
 setup_test_environment()
 User = get_user_model()
@@ -90,7 +90,7 @@ key = str(form["submission_key"].value())
 assert create(name="  Holiday Savings  ", opening_balance="1234.56", submission_key=key).status_code == 302
 account = Account.objects.get()
 assert account.owner_id == owner.pk and account.name == "Holiday Savings"
-assert account.kind == "savings" and str(account.creation_key) == key
+assert account.kind == "savings" and str(UpdateBatch.objects.get(observations__account=account).submission_key) == key
 settings = UserSettings.objects.get(owner=owner)
 assert (settings.reporting_currency, settings.minor_unit_scale) == ("USD", 2)
 observation = BalanceObservation.objects.get(account=account)
@@ -305,25 +305,48 @@ def test_database_constraints_and_missing_observation_is_not_zero(run_django, mi
     run_django(SETUP + r'''
 assert create(opening_balance="1.23").status_code == 302
 account = Account.objects.get()
-for changes in ({"cash_minor": -1}, {"account": account, "cash_minor": 1}):
+batch = UpdateBatch.objects.get()
+root = BalanceObservation.objects.get()
+def rejected(expected, **fields):
+    row = dict(owner=owner, account=account, batch=batch, cash_minor=1, effective_date=datetime(2026, 11, 5).date(),
+               recorded_at=datetime.now(timezone.utc))
+    row.update(fields)
     try:
         with transaction.atomic():
-            BalanceObservation.objects.create(account=changes.get("account", account), cash_minor=changes["cash_minor"],
-                effective_date=datetime(2026, 11, 5).date(), recorded_at=datetime.now(timezone.utc))
-    except IntegrityError:
-        pass
+            BalanceObservation.objects.create(**row)
+    except IntegrityError as error:
+        assert expected in str(error), str(error)  # the intended constraint fired, not an unrelated NOT NULL
     else:
         raise AssertionError("Invalid observation accepted")
+rejected("prototype_cash_minor_range", cash_minor=-1)  # fresh date: only the range rule can fire
+rejected("effective_date", effective_date=root.effective_date)  # second root for the date
+rejected("observation_correction_reason", supersedes=root, effective_date=root.effective_date)
+# Revision loops: a row may only supersede an older (smaller-id) row, including itself.
+def raw_chain(row_id, supersedes_id, day):
+    with connection.cursor() as cursor:
+        cursor.execute("INSERT INTO django_app_balanceobservation (id, owner_id, account_id, batch_id, cash_minor, effective_date, recorded_at, supersedes_id, reason) VALUES (%s,%s,%s,%s,1,%s,%s,%s,'loop')",
+                       [row_id, owner.pk, account.pk, batch.pk, day, "2026-11-05 00:00:00", supersedes_id])
+for row_id, supersedes_id in ((900, 900), (150, 200)):
+    try:
+        with transaction.atomic():
+            if supersedes_id == 200:
+                BalanceObservation.objects.create(id=200, owner=owner, account=account, batch=batch, cash_minor=1,
+                    effective_date=datetime(2026, 11, 6).date(), recorded_at=datetime.now(timezone.utc))
+            raw_chain(row_id, supersedes_id, "2026-11-06" if supersedes_id == 200 else "2026-11-07")
+    except IntegrityError as error:
+        assert "observation_supersedes_older" in str(error), str(error)
+    else:
+        raise AssertionError("Revision loop accepted")
 other = User.objects.create_user("unsupported@example.invalid")
 try:
     with transaction.atomic():
-        UserSettings.objects.create(owner=other, reporting_currency="EUR", minor_unit_scale=2)
+        UserSettings.objects.create(owner=other, reporting_currency="EUR", minor_unit_scale=3)
 except IntegrityError:
     pass
 else:
     raise AssertionError("Unsupported currency persisted")
 Account.objects.create(owner=owner, name="Missing observation", normalized_name="missing observation",
-    creation_key=uuid4(), creation_fingerprint="0" * 64, created_at=datetime.now(timezone.utc))
+    created_at=datetime.now(timezone.utc))
 response = client.get("/")
 assert not response.context["total_complete"] and response.context["total_balance"] == "1.23"
 assert "Eksik" in response.content.decode()
@@ -451,19 +474,19 @@ key = uuid4()
 args = dict(name="Raced", currency="USD", submission_key=key)
 committed = create_savings_account(owner, opening_balance="5.00", **args)  # The "other request" already committed.
 assert committed.created
-real_filter, calls = Account.objects.filter, []
+real_filter, calls = UpdateBatch.objects.filter, []
 def blind_first_lookup(*a, **kw):
     calls.append(kw)
     class Blind:
         def first(self):
             return None
     return Blind() if len(calls) == 1 else real_filter(*a, **kw)
-with patch.object(Account.objects, "filter", side_effect=blind_first_lookup):
+with patch.object(UpdateBatch.objects, "filter", side_effect=blind_first_lookup):
     same = create_savings_account(owner, opening_balance="5", **args)
-assert len(calls) == 2 and calls[0] == calls[1] == {"owner": owner, "creation_key": key}  # Insert ran, then the except lookup.
+assert len(calls) == 2 and calls[0] == calls[1] == {"owner": owner, "submission_key": key}  # Insert ran, then the except lookup.
 assert not same.created and same.account.pk == committed.account.pk
 calls.clear()
-with patch.object(Account.objects, "filter", side_effect=blind_first_lookup):
+with patch.object(UpdateBatch.objects, "filter", side_effect=blind_first_lookup):
     try:
         create_savings_account(owner, opening_balance="6.00", **args)
     except CreationError as error:
@@ -496,4 +519,45 @@ with patch.object(Account.objects, "create", side_effect=OperationalError("disk 
     else:
         raise AssertionError("Non-lock database error was swallowed")
 nothing_written()
+''')
+
+
+def test_sqlite_migration_from_0001_carries_existing_rows(run_django):
+    """The owner's local prototype file takes this path (migration 0002 with rows)."""
+    run_django(SETUP.split("setup_test_environment()")[0] + r'''
+import os
+os.umask(0o077)
+from django.core.management import call_command
+call_command("migrate", "identity", interactive=False, verbosity=0)
+call_command("migrate", "django_app", "0001", interactive=False, verbosity=0)
+owner = django.contrib.auth.get_user_model().objects.create_user("old@example.invalid", secrets.token_urlsafe(24))
+key = uuid4()
+with connection.cursor() as cursor:
+    cursor.execute("INSERT INTO django_app_usersettings (owner_id, reporting_currency, minor_unit_scale) VALUES (%s,'USD',2)", [owner.pk])
+    cursor.execute("INSERT INTO django_app_account (owner_id,name,normalized_name,kind,creation_key,creation_fingerprint,created_at) VALUES (%s,'Old','old','savings',%s,%s,'2026-11-01 00:00:00')",
+                   [owner.pk, key.hex, "a" * 64])
+    account = cursor.lastrowid
+    cursor.execute("INSERT INTO django_app_balanceobservation (account_id,cash_minor,effective_date,recorded_at) VALUES (%s,12345,'2026-11-01','2026-11-01 00:00:00')", [account])
+call_command("migrate", interactive=False, verbosity=0)
+from finance_tracker.django_app.models import Account, BalanceObservation
+observation = BalanceObservation.objects.get()
+assert (observation.owner_id, observation.cash_minor, observation.supersedes_id, observation.reason) == (owner.pk, 12345, None, "")
+assert observation.batch.submission_key == key and observation.batch.fingerprint == "a" * 64
+assert Account.objects.get().version == 1
+''')
+
+
+def test_currency_lock_survives_a_deleted_settings_row(run_django, migrated_prototype):
+    """SQLite has no trigger: the service alone must refuse to re-create settings for an owner with accounts."""
+    run_django(SETUP + r'''
+from finance_tracker.django_app.services import CurrencyLockedError, set_reporting_currency
+assert create().status_code == 302
+UserSettings.objects.filter(owner=owner).delete()
+try:
+    set_reporting_currency(owner, "EUR")
+except CurrencyLockedError:
+    pass
+else:
+    raise AssertionError("Currency changed after an account existed")
+assert not UserSettings.objects.filter(owner=owner).exists()
 ''')

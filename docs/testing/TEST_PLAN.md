@@ -46,7 +46,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-002.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Two users may choose different currencies; changing a used currency is rejected. Prototype fixtures explicitly choose a synthetic example currency.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b`.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b`. Scoped subset exercised by [TASK-003](TASK-003_REVIEW.md): reporting-currency lock only (service and PostgreSQL trigger); requires PostgreSQL 17.
 
 ### TC-003 — Account management
 
@@ -350,7 +350,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-037, FR-038, FR-049, NFR-005, FR-032.
 - **Setup and steps:** Inject failure between observations/movements/guard writes; separately commit and restart.
 - **Expected result:** No partial update; committed exact observations and annotations survive.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`. Scoped subset exercised by [TASK-003](TASK-003_REVIEW.md): atomic multi-account update, injected-failure rollback and replay on PostgreSQL; requires PostgreSQL 17.
 
 ### TC-041 — Independent financial domain
 
@@ -374,7 +374,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-036, FR-037, FR-048, NFR-008, FR-004.
 - **Setup and steps:** Against PostgreSQL try orphan/cross-owner references, negative/nonfinite/overflow values and competing goal links.
 - **Expected result:** Atomic rejection, exact persistence and unique active account-goal links; SQLite prototype checks do not satisfy PostgreSQL acceptance.
-- **Status:** Planned — Not Executed.
+- **Status:** Planned — Not Executed. Scoped subset exercised by [TASK-003](TASK-003_REVIEW.md): PostgreSQL same-owner composite FKs, append-only triggers, 64-bit boundary and migration from zero and from 0001; requires PostgreSQL 17.
 
 ### TC-044 — Supported deployment rehearsal
 
@@ -494,7 +494,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-036, NFR-008, FR-031, NFR-013.
 - **Setup and steps:** Exercise user A/B read/write, report, export, goal link, cache and scheduler paths using guessed IDs and cross-owner references.
 - **Expected result:** No cross-user values, existence details or writes; server owner context and database relationships agree.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`. Scoped subset exercised by [TASK-003](TASK-003_REVIEW.md): cross-owner raw-insert rejection and foreign-id indistinguishability for balance observations only; requires PostgreSQL 17.
 
 ### TC-059 — Manual observations and revisions
 
@@ -566,7 +566,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-038, FR-049, NFR-005, NFR-008.
 - **Setup and steps:** Replay identical and changed payload keys, race updates from two connections and restart between retries.
 - **Expected result:** Same intent commits once; changed key reuse or stale version rejects atomically; deliberate equal-valued new updates are not deduplicated.
-- **Status:** Planned — Not Executed.
+- **Status:** Planned — Not Executed. Scoped subset exercised by [TASK-003](TASK-003_REVIEW.md): replay, changed payload, stale version, same-key and opposite-order races from separate connections, and reconnect retry; requires PostgreSQL 17.
 
 ### TC-068 — Wealth dashboard and recovery acceptance
 
