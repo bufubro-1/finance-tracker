@@ -214,7 +214,7 @@ TASK-043 adds in-app notifications, first for recurring flows. Stock and currenc
 
 ## DEC-042 PostgreSQL driver, update replay rule and test setup
 
-- **Status** — Accepted owner technical decision, 2026-12-10, relayed by the orchestrating session. Implementation in review under TASK-003.
+- **Status** — Accepted owner technical decision, 2026-12-10, relayed by the orchestrating session. Implemented under TASK-003 and accepted in `v0.11.0`.
 - **Approval and scope** — The owner approved psycopg 3.3.10 with psycopg-binary 3.3.10, the OQ-007 rule below for TASK-003, and the test setup below.
 - **Related records** — OQ-007, [Data Model](design/DATA_MODEL.md), [TASK-003 review](testing/TASK-003_REVIEW.md).
 
