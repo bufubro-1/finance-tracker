@@ -4,7 +4,7 @@ Status: Owner-approved DEC-025 planning baseline. TASK-001, TASK-022A, TASK-025A
 
 ## Baseline and prototype allocation
 
-Count remaining executable MVP leaves only: **276 hours**, including **16 hours** for M-009 and **12 hours** for the design port added by [DEC-039](../DECISION_LOG.md#dec-039-design-port-tasks-in-the-baseline). TASK-001's historical four-hour estimate is excluded from remaining effort and is not an actual-time claim. Later Gemini TASK-014/015 total 24 hours outside the MVP. Deferred tasks/future candidates and all rollups contribute zero additional hours.
+Count remaining executable MVP leaves only: **292 hours**, including **16 hours** for M-009, **12 hours** for the design port added by [DEC-039](../DECISION_LOG.md#dec-039-design-port-tasks-in-the-baseline) and **16 hours** for account money flow added by [DEC-040](../DECISION_LOG.md#dec-040-account-money-flow-and-recurring-flows). TASK-001's historical four-hour estimate is excluded from remaining effort and is not an actual-time claim. Later Gemini TASK-014/015 total 24 hours outside the MVP. Deferred tasks/future candidates and all rollups contribute zero additional hours.
 
 | Package | Early prototype | Remaining portion | Total |
 |---|---|---|---|
@@ -12,6 +12,7 @@ Count remaining executable MVP leaves only: **276 hours**, including **16 hours*
 | Identity TASK-025 plus roles TASK-026 and MFA TASK-027 | TASK-025A: 4 h | TASK-025B: 16 h; TASK-026: 16 h; TASK-027: 12 h | 48 h |
 | Design port under DEC-039 | — | TASK-039: 6 h; TASK-040: 6 h | 12 h |
 | Rules, accounts, movements, valuation and history | TASK-004A1: 4 h | TASK-004A2: 2 h; TASK-004B: 4 h; TASK-002: 6 h; TASK-028: 6 h; TASK-008A/B: 6/2 h; TASK-010: 6 h | 36 h |
+| Account money flow under DEC-040 | — | TASK-041: 8 h; TASK-042: 8 h | 16 h |
 
 The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full infrastructure, PostgreSQL hardening, CI, invitations and Admin MFA are not prerequisites to that local synthetic demonstration. Initial exact cash parsing belongs to that form; complete monetary policy remains TASK-002. Full real-user/sensitive-data admission still waits for M-007.
 
@@ -20,7 +21,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 ### TASK-001 — Runtime skeleton and local configuration
 
 - **Status:** Completed — Accepted and Integrated, limited historical scope.
-- **Priority / historical estimate:** Must / 4 h, not an actual-effort claim; excluded from the 276 h remaining.
+- **Priority / historical estimate:** Must / 4 h, not an actual-effort claim; excluded from the 292 h remaining.
 - **Dependencies:** None.
 - **Requirements (historical wording):** FR-001, FR-002, FR-032; NFR-001, NFR-002, NFR-006, NFR-009, scoped setup portions only.
 - **Acceptance/evidence:** Commit `5052b5b` integrates accepted source `475492a`; its record states 58 pytest passes and successful pip check on Linux x86_64/Python 3.14.8. Not rerun in this documentation change. Existing package/configuration/Streamlit shell remains unchanged; no Django/financial/Pi acceptance is inferred.
@@ -175,6 +176,33 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 - **Acceptance criteria:** Rename/archive and owned asset definitions preserve history; revision reasons and superseded observations remain available; referenced unit changes cannot reinterpret history.
 - **Decision gates:** OQ-002.
 
+### TASK-028 — Classified savings updates
+
+- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **WBS / estimate:** 2.5 / 6 h, focused tests and notes included.
+- **Dependencies:** TASK-004A2, TASK-002.
+- **Related requirements:** FR-038, FR-039, NFR-005, NFR-008; applicable tests in RTM.
+- **Acceptance criteria:** Optional dated contributions/withdrawals/internal movement annotations save with observations once. Starting wealth is excluded; no double addition. Incomplete intervals or changed coverage give unknown attribution; matching replay is idempotent and conflicting key reuse fails.
+- **Decision gates:** OQ-007.
+
+### TASK-041 — Account page and money flow
+
+- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **WBS / estimate:** 2.6.1 / 8 h, focused tests and notes included; added to the baseline by [DEC-040](../DECISION_LOG.md#dec-040-account-money-flow-and-recurring-flows).
+- **Dependencies:** TASK-040, TASK-004B, TASK-028.
+- **Related requirements:** FR-052, BR-025, NFR-004, NFR-005, NFR-008; TC-075.
+- **Acceptance criteria:** Hesaplar rows open an owned account page showing its balance and only its own flow, newest first. **Para ekle** and **Para çek** save the new balance and its movement once, atomically, dated today in the owner's timezone, for cash in the reporting currency. Excess withdrawals, unknown balances, other currencies, stale versions and changed-payload replays fail without writing. Another owner's account is not found.
+- **Decision gates:** OQ-007. How a mistaken movement is corrected, using TASK-004B revisions, is settled at preparation.
+
+### TASK-042 — Confirmed recurring flows
+
+- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **WBS / estimate:** 2.6.2 / 8 h, focused tests and notes included; added to the baseline by [DEC-040](../DECISION_LOG.md#dec-040-account-money-flow-and-recurring-flows).
+- **Dependencies:** TASK-041.
+- **Related requirements:** FR-053, BR-026, NFR-004, NFR-005, NFR-008; TC-076.
+- **Acceptance criteria:** On an account page the owner defines, edits and stops weekly or monthly inflows and outflows. Due occurrences are listed for the owner to confirm, with an editable amount, or skip, after seeing the resulting balance and any BR-026 warning. Only confirmation changes the balance, once, through TASK-041. Missed occurrences stay separate. No background job, email or automatic posting.
+- **Decision gates:** None. How a long list of missed occurrences is shown is settled at preparation.
+
 ### TASK-008A — Manual prices and current wealth
 
 - **Type / priority / status:** Executable leaf / Must / Not Started.
@@ -192,15 +220,6 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 - **Related requirements:** FR-029, FR-030, NFR-011; applicable tests in RTM.
 - **Acceptance criteria:** Synthetic round-trip preserves ownership, observations and exact figures; invalid candidate leaves live data intact; verify safety backup, stopped writers, rollback, session invalidation and paused jobs. No personal data admitted yet.
 - **Decision gates:** OQ-006.
-
-### TASK-028 — Classified savings updates
-
-- **Type / priority / status:** Executable leaf / Must / Not Started.
-- **WBS / estimate:** 2.5 / 6 h, focused tests and notes included.
-- **Dependencies:** TASK-004A2, TASK-002.
-- **Related requirements:** FR-038, FR-039, NFR-005, NFR-008; applicable tests in RTM.
-- **Acceptance criteria:** Optional dated contributions/withdrawals/internal movement annotations save with observations once. Starting wealth is excluded; no double addition. Incomplete intervals or changed coverage give unknown attribution; matching replay is idempotent and conflicting key reuse fails.
-- **Decision gates:** OQ-007.
 
 ### TASK-008B — Valuation revisions and distribution
 
@@ -296,7 +315,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 - **Type / priority / status:** Executable leaf / Must / Not Started.
 - **WBS / estimate:** 7.1 / 24 h, focused tests and notes included.
-- **Dependencies:** TASK-007B, TASK-013, TASK-030, TASK-033, TASK-023, TASK-027.
+- **Dependencies:** TASK-007B, TASK-013, TASK-030, TASK-033, TASK-042, TASK-023, TASK-027.
 - **Related requirements:** FR-036, NFR-004, NFR-007, NFR-013; applicable tests in RTM.
 - **Acceptance criteria:** Run all MVP acceptance scenarios with synthetic multi-user fixtures, direct-ID/job/export/cache attacks, exact wealth/unknown attribution, usability and recovery. Record actual evidence and close mandatory defects.
 - **Decision gates:** None.
@@ -396,7 +415,7 @@ Original task descriptions/estimates remain in baseline `5052b5b`. No original I
 | TASK-017 | Scheduled Telegram summaries | Deferred ledger/reservation/Telegram work. Observation replay uses TASK-003/004A2/028; goal links use TASK-029; reports/email use TASK-031/032/033; composition uses TASK-008B. |
 | TASK-018 | Telegram goal notifications | Deferred ledger/reservation/Telegram work. Observation replay uses TASK-003/004A2/028; goal links use TASK-029; reports/email use TASK-031/032/033; composition uses TASK-008B. |
 
-## Later Gemini release — outside 276 hours
+## Later Gemini release — outside 292 hours
 
 ### TASK-014 — Later Gemini adapter and consent
 
@@ -423,7 +442,7 @@ Original task descriptions/estimates remain in baseline `5052b5b`. No original I
 | FUT-001 | Automatic prices and provider costs | Could / Not estimated / Deferred | Owner selects scope and approves requirements, dependencies and tests before work. FUT-006 does not defer the clean usable prototype layout. |
 | FUT-002 | Advanced multi-currency/FX analysis | Could / Not estimated / Deferred | Owner selects scope and approves requirements, dependencies and tests before work. FUT-006 does not defer the clean usable prototype layout. |
 | FUT-003 | Inflation adjustment and advanced portfolio analytics | Could / Not estimated / Deferred | Owner selects scope and approves requirements, dependencies and tests before work. FUT-006 does not defer the clean usable prototype layout. |
-| FUT-004 | Recurring records and AI categorization | Could / Not estimated / Deferred | Owner selects scope and approves requirements, dependencies and tests before work. FUT-006 does not defer the clean usable prototype layout. |
+| FUT-004 | AI categorization (recurring flows moved to TASK-042 by DEC-040) | Could / Not estimated / Deferred | Owner selects scope and approves requirements, dependencies and tests before work. FUT-006 does not defer the clean usable prototype layout. |
 | FUT-005 | Forecasting and scenarios | Could / Not estimated / Deferred | Owner selects scope and approves requirements, dependencies and tests before work. FUT-006 does not defer the clean usable prototype layout. |
 | FUT-006 | Advanced responsive layouts | Could / Not estimated / Deferred | Owner selects scope and approves requirements, dependencies and tests before work. FUT-006 does not defer the clean usable prototype layout. |
 

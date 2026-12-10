@@ -26,6 +26,8 @@ Initial prototype schema uses standard Django user/account/cash-observation mode
 | HOLDING_OBSERVATION | id, owner/account/asset/batch FKs, exact quantity, effective_date, recorded_at, supersedes FK, reason. | Non-cash quantities; zero closes a position; no trade journal is needed. |
 | PRICE_OBSERVATION | id, owner/asset FKs, exact positive unit price, effective_date, recorded_at, supersedes FK, reason. | Price is in owner reporting currency; preserve revisions and do not use future prices. |
 | SAVINGS_MOVEMENT | id, owner/batch FKs, effective_date, contribution/withdrawal/internal kind, positive amount_minor, optional source/destination account FKs. | External vs boundary of all tracked accounts; unknown in-kind amount prevents completeness, not an invented value. Amount is required for counted flow; an unknown flow can instead remain an unclassified update. |
+| RECURRING_FLOW | id, owner/account FKs, name, direction, positive amount_minor, weekly weekday or monthly day 1–28, start date, stopped date, version. | Planned under [DEC-040](../DECISION_LOG.md#dec-040-account-money-flow-and-recurring-flows). A definition only: it holds no balance. Same owner as its account and the account's cash currency. Schedule or direction changes keep earlier due dates (BR-026). |
+| RECURRING_OCCURRENCE | id, owner/flow FKs, due date, confirmed/skipped resolution, resolved_at, optional update-batch FK. | Unique flow/due date and unique batch. The due date fits the flow's schedule, and the batch has the flow's owner and account. A confirmed row commits with its batch; a skipped row has none. Pending occurrences are derived, not stored. |
 | MOVEMENT_CONFIRMATION | owner FK, start/end snapshot FKs, confirmed_at, coverage and source/movement revision binding. | Explicit all-external-movements declaration for the interval; never inferred from absence. Invalidate on affected revision/scope change. |
 | WEALTH_SNAPSHOT | id, owner FK, as_of_date, generated_at, currency/scale, calculation_version, revision_of FK, exact subtotal_minor, completeness flags. | Immutable snapshot header plus frozen coverage/source manifest; residual attribution stored only with valid confirmation. |
 | SNAPSHOT_LINE | snapshot/account/asset optional FKs, frozen quantity/price/value_minor, source IDs, observation dates, warnings. | Frozen values/provenance survive later edits; cash line has no noncash asset requirement. |
@@ -65,6 +67,9 @@ erDiagram
     UPDATE_BATCH ||--o{ HOLDING_OBSERVATION : records
     UPDATE_BATCH ||--o{ SAVINGS_MOVEMENT : explains
     ACCOUNT ||--o{ BALANCE_OBSERVATION : has
+    ACCOUNT ||--o{ RECURRING_FLOW : expects
+    RECURRING_FLOW ||--o{ RECURRING_OCCURRENCE : resolves
+    UPDATE_BATCH ||--o| RECURRING_OCCURRENCE : confirms
     ACCOUNT ||--o{ HOLDING_OBSERVATION : has
     ASSET ||--o{ HOLDING_OBSERVATION : identifies
     ASSET ||--o{ PRICE_OBSERVATION : values

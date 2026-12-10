@@ -220,6 +220,24 @@ As a Operator, I want to use verified CI and deployment procedures, so that the 
 - **Acceptance:** Given the specified owned/synthetic workspace, the linked requirements pass their stated success and rejection scenarios. CI uses no production data or deployment credentials, tests PostgreSQL behavior when introduced, and does not auto-deploy.
 - **Dependencies:** Authentication/owned settings as applicable; task DAG in [Backlog](../planning/BACKLOG.md). No deferred ledger/reservation prerequisites.
 
+## US-033 — See and update one account's money flow
+
+As a User, I want to open an account and add or withdraw money there, so that I see only its flow and keep its balance current.
+
+- **Priority / release:** Must / MVP.
+- **Requirements:** FR-052.
+- **Acceptance:** Given synthetic owned accounts, the linked requirement passes its stated success and rejection scenarios. The page shows no other account's records and the balance changes exactly once per entry.
+- **Dependencies:** US-026, US-027; task DAG in [Backlog](../planning/BACKLOG.md). No deferred ledger/reservation prerequisites.
+
+## US-034 — Enter a regular flow once
+
+As a User, I want to define a weekly or monthly flow once, so that I only confirm it when it happens.
+
+- **Priority / release:** Must / MVP.
+- **Requirements:** FR-053.
+- **Acceptance:** Given synthetic owned accounts and an explicit clock, the linked requirement passes its stated success and rejection scenarios. No unanswered occurrence changes a balance.
+- **Dependencies:** US-033; task DAG in [Backlog](../planning/BACKLOG.md). No deferred ledger/reservation prerequisites.
+
 ## Historical stories
 
 Retained identifiers; original acceptance at baseline `5052b5b`.

@@ -1,6 +1,6 @@
 # Finance Tracker — Work Breakdown Structure
 
-Status: Approved 276-hour remaining planning baseline (DEC-025 with the DEC-039 design port). TASK-001 retains historical acceptance. The M-009 closure recorded acceptance and integration of its three prototype leaves. TASK-022B was accepted and integrated separately at `a338168`. Other status and evidence fields retain their baseline snapshots. WBS leaf budgets include focused tests and notes. Parent/rollup rows are non-additive; completed/deferred/later work is excluded from the MVP total.
+Status: Approved 292-hour remaining planning baseline (DEC-025 with the DEC-039 design port and DEC-040 account money flow). TASK-001 retains historical acceptance. The M-009 closure recorded acceptance and integration of its three prototype leaves. TASK-022B was accepted and integrated separately at `a338168`. Other status and evidence fields retain their baseline snapshots. WBS leaf budgets include focused tests and notes. Parent/rollup rows are non-additive; completed/deferred/later work is excluded from the MVP total.
 
 ## Package accounting
 
@@ -11,6 +11,7 @@ Status: Approved 276-hour remaining planning baseline (DEC-025 with the DEC-039 
 | PostgreSQL observations and ownership | TASK-003 | 20 |
 | Design port | TASK-039, TASK-040 | 12 |
 | Rules, account updates, movements, valuation and history | TASK-002, TASK-004A1, TASK-004A2, TASK-004B, TASK-028, TASK-008A, TASK-008B, TASK-010 | 36 |
+| Account money flow | TASK-041, TASK-042 | 16 |
 | Goals | TASK-011, TASK-029, TASK-013 | 12 |
 | Optional profile | TASK-030 | 8 |
 | Reports, scheduling and generic reminder email | TASK-031, TASK-032, TASK-033 | 36 |
@@ -18,7 +19,7 @@ Status: Approved 276-hour remaining planning baseline (DEC-025 with the DEC-039 
 | System verification | TASK-019 | 24 |
 | Deployment rehearsal and release documentation | TASK-020, TASK-021 | 36 |
 
-Total: **276 h**, including M-009's **8+4+4=16 h** from existing packages and the 12 h design port added by DEC-039. The original allocation after M-009 is 248 h, including TASK-022B's subsequently accepted 8 h; this is not current remaining effort; no separate prototype budget is added. TASK-001's historical 4 h estimate and later Gemini's 24 h are not counted. The earlier seven-phase 152-hour baseline is superseded under DEC-025 and remains historical, not a concurrent budget.
+Total: **292 h**, including M-009's **8+4+4=16 h** from existing packages, the 12 h design port added by DEC-039 and the 16 h account money flow added by DEC-040. The original allocation after M-009 is 248 h, including TASK-022B's subsequently accepted 8 h; this is not current remaining effort; no separate prototype budget is added. TASK-001's historical 4 h estimate and later Gemini's 24 h are not counted. The earlier seven-phase 152-hour baseline is superseded under DEC-025 and remains historical, not a concurrent budget.
 
 ## Executable deliverables
 
@@ -127,6 +128,27 @@ Total: **276 h**, including M-009's **8+4+4=16 h** from existing packages and th
 - **Dependencies:** TASK-004A2; decision gates OQ-002.
 - **Evidence:** Applicable requirement/test links in the backlog and RTM; no execution or acceptance claimed.
 
+### 2.5 — Classified savings updates
+
+- **Backlog / effort:** TASK-028; 6 h.
+- **Deliverable / Definition of Done:** Optional dated contributions/withdrawals/internal movement annotations save with observations once. Starting wealth is excluded; no double addition. Incomplete intervals or changed coverage give unknown attribution; matching replay is idempotent and conflicting key reuse fails.
+- **Dependencies:** TASK-004A2, TASK-002; decision gates OQ-007.
+- **Evidence:** Applicable requirement/test links in the backlog and RTM; no execution or acceptance claimed.
+
+### 2.6.1 — Account page and money flow
+
+- **Backlog / effort:** TASK-041; 8 h.
+- **Deliverable / Definition of Done:** Owned account page with its own flow; add and withdraw save the new balance and its movement once, atomically.
+- **Dependencies:** TASK-040, TASK-004B, TASK-028; decision gates OQ-007.
+- **Evidence:** Applicable requirement/test links in the backlog and RTM; no execution or acceptance claimed.
+
+### 2.6.2 — Confirmed recurring flows
+
+- **Backlog / effort:** TASK-042; 8 h.
+- **Deliverable / Definition of Done:** Weekly and monthly account flows whose due occurrences the owner confirms or skips; no automatic posting.
+- **Dependencies:** TASK-041; decision gates None.
+- **Evidence:** Applicable requirement/test links in the backlog and RTM; no execution or acceptance claimed.
+
 ### 3.1.1 — Manual prices and current wealth
 
 - **Backlog / effort:** TASK-008A; 6 h.
@@ -139,13 +161,6 @@ Total: **276 h**, including M-009's **8+4+4=16 h** from existing packages and th
 - **Backlog / effort:** TASK-007A; 10 h.
 - **Deliverable / Definition of Done:** Synthetic round-trip preserves ownership, observations and exact figures; invalid candidate leaves live data intact; verify safety backup, stopped writers, rollback, session invalidation and paused jobs. No personal data admitted yet.
 - **Dependencies:** TASK-003, TASK-008A; decision gates OQ-006.
-- **Evidence:** Applicable requirement/test links in the backlog and RTM; no execution or acceptance claimed.
-
-### 2.5 — Classified savings updates
-
-- **Backlog / effort:** TASK-028; 6 h.
-- **Deliverable / Definition of Done:** Optional dated contributions/withdrawals/internal movement annotations save with observations once. Starting wealth is excluded; no double addition. Incomplete intervals or changed coverage give unknown attribution; matching replay is idempotent and conflicting key reuse fails.
-- **Dependencies:** TASK-004A2, TASK-002; decision gates OQ-007.
 - **Evidence:** Applicable requirement/test links in the backlog and RTM; no execution or acceptance claimed.
 
 ### 3.1.2 — Valuation revisions and distribution
@@ -222,7 +237,7 @@ Total: **276 h**, including M-009's **8+4+4=16 h** from existing packages and th
 
 - **Backlog / effort:** TASK-019; 24 h.
 - **Deliverable / Definition of Done:** Run all MVP acceptance scenarios with synthetic multi-user fixtures, direct-ID/job/export/cache attacks, exact wealth/unknown attribution, usability and recovery. Record actual evidence and close mandatory defects.
-- **Dependencies:** TASK-007B, TASK-013, TASK-030, TASK-033, TASK-023, TASK-027; decision gates None.
+- **Dependencies:** TASK-007B, TASK-013, TASK-030, TASK-033, TASK-042, TASK-023, TASK-027; decision gates None.
 - **Evidence:** Applicable requirement/test links in the backlog and RTM; no execution or acceptance claimed.
 
 ### 7.2 — Compose deployment and recovery rehearsal
@@ -250,8 +265,8 @@ Total: **276 h**, including M-009's **8+4+4=16 h** from existing packages and th
 | TASK-022 | TASK-022A, TASK-022B | 16 |
 | TASK-025 | TASK-025A, TASK-025B | 20 |
 
-M-009 requires TASK-022A/025A/004A1 plus P1-01–P1-06 demonstration and TC-053 evidence. M-001 is full secure foundation at 118 remaining hours: 106 h under DEC-025, where moving four account-work hours earlier explains the change from the former 102-hour proposal, plus the 12 h DEC-039 design port. M-001A is 140 h with W1-01–W1-04; M-004 is 180 h; M-007 is 276 h. Milestone gates add no work outside their leaves.
+M-009 requires TASK-022A/025A/004A1 plus P1-01–P1-06 demonstration and TC-053 evidence. M-001 is full secure foundation at 118 remaining hours: 106 h under DEC-025, where moving four account-work hours earlier explains the change from the former 102-hour proposal, plus the 12 h DEC-039 design port. M-002 is 146 h and, under DEC-040, precedes M-001A at 162 h with W1-01–W1-04; M-004 is 196 h; M-007 is 292 h. Milestone gates add no work outside their leaves.
 
 All intermediate work stays synthetic. M-007 requires full authentication, authorization, Admin MFA, privacy, PostgreSQL integrity, backup/recovery, system verification, deployment rehearsal and owner acceptance before real users or sensitive data. No timebox permits removing safeguards. Later Gemini packages 5.1/5.2 map to TASK-014/015 (12 h each); no Telegram or ledger/reservation package is committed. See [backlog](BACKLOG.md) for historical task dispositions.
 
-Historical WBS 1.1 remains accepted TASK-001 and is excluded from remaining effort. Retain original surviving leaf identities (1.2/1.3, 2.1.2, 2.4.1/2, 3.1.1/2, 3.3, 4.1/4.3, 5.1/5.2 and 7.1–7.3). WBS 2.1.1 is now a parent split into 2.1.1.1/2.1.1.2. Retired 2.2/2.3 ledger, 3.2 actual cash-flow, 4.2 reservation and 6.1–6.3 Telegram packages are not recycled. New Django/identity packages use 1.4–1.9, the design port 1.10, movements 2.5, goal links/profile 4.4/4.5 and reports/email 6.4–6.6.
+Historical WBS 1.1 remains accepted TASK-001 and is excluded from remaining effort. Retain original surviving leaf identities (1.2/1.3, 2.1.2, 2.4.1/2, 3.1.1/2, 3.3, 4.1/4.3, 5.1/5.2 and 7.1–7.3). WBS 2.1.1 is now a parent split into 2.1.1.1/2.1.1.2. Retired 2.2/2.3 ledger, 3.2 actual cash-flow, 4.2 reservation and 6.1–6.3 Telegram packages are not recycled. New Django/identity packages use 1.4–1.9, the design port 1.10, movements 2.5, account money flow 2.6.1–2.6.2, goal links/profile 4.4/4.5 and reports/email 6.4–6.6.
