@@ -52,7 +52,7 @@ for path, active, other in [("/", "/", "/accounts/"), ("/accounts/", "/accounts/
     assert "Yalnızca örnek veriler" in html
     assert "name=\"viewport\"" in html
     assert "/static/prototype/style.css" in html
-    assert '<html lang="tr">' in html
+    assert '<html lang="tr" data-bs-theme="dark">' in html
     assert '/static/prototype/theme.js' in html
     assert 'id="theme-toggle"' in html
 assert "Örnek Birikim" in html and "USD" in html and "1,000.00" in html

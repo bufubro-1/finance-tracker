@@ -130,12 +130,13 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-039 — Tabler foundation, shells, sign-in and Admin pages
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated (`v0.9.0`).
 - **WBS / estimate:** 1.10.1 / 6 h, focused tests and notes included; added to the baseline by [DEC-039](../DECISION_LOG.md#dec-039-design-port-tasks-in-the-baseline).
 - **Dependencies:** TASK-037, TASK-027, TASK-036.
 - **Related requirements:** NFR-004, FR-034; [DEC-038](../DECISION_LOG.md#dec-038-selected-ui-design-direction).
 - **Acceptance criteria:** Tabler 1.8.2 is vendored with its license under the Django `static/` tree and the DEC-038 tokens live in a local stylesheet. Dark is the default theme and a stored choice overrides it. The User shell has a bottom navigation bar below 992 px and a sidebar from 992 px. The Admin shell under `/yonetim/` is separate and shows no financial items. Sign-in with **Beni hatırla**, password reset, WebAuthn, error and CSRF pages and the Admin pages are restyled. URLs, forms, behaviour and the synthetic-data banner stay the same. Tests show no external asset URLs, shell separation and locally served static files; the full suite passes.
 - **Decision gates:** DEC-038; vendoring requires this task's implementation authorization.
+- **Accepted evidence:** owner accepted on 2026-12-10; Red review accepted in round 2; full suite 363 passed; [review record](../testing/TASK-039_REVIEW.md).
 
 ### TASK-040 — Overview, Accounts and account form port
 
