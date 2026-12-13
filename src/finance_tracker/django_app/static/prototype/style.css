@@ -148,3 +148,8 @@ p { max-width: 65ch; overflow-wrap: anywhere; }
 .login-panel a:not(.button), .form-actions a { display: inline-block; padding: .6rem 0; }
 .form-field input::placeholder { color: var(--ft-muted); opacity: 1; }
 .table-card { margin-bottom: 1rem; }
+.holding-list { margin: .25rem 0; padding-left: 1.1rem; overflow-wrap: anywhere; }
+.row-action { display: inline-flex; align-items: center; min-height: 44px; }
+.holding-row { display: grid; gap: .75rem; min-width: 0; margin: 0; padding: .75rem 1rem 1rem; border: 1px solid var(--ft-border); border-radius: var(--ft-radius-sm); }
+.holding-row legend { float: none; width: auto; margin: 0; padding: 0 .4rem; font-size: 1rem; font-weight: 600; }
+@media (min-width: 576px) { .holding-row { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; } }

@@ -1,7 +1,7 @@
-"""Owner-scoped ORM subset: accounts, update batches and revisable balance observations.
+"""Owner-scoped ORM subset: accounts, assets, update batches and revisable observations.
 
 Same-owner integrity beyond the simple owner FKs is enforced on PostgreSQL by composite
-foreign keys and append-only triggers added in migration 0002 (SQLite keeps the checks
+foreign keys and triggers added in migrations 0002 and 0003 (SQLite keeps the checks
 below plus the services). All records are disposable and synthetic until M-007.
 """
 
@@ -12,6 +12,12 @@ from django.db import models
 from finance_tracker.finance_rules import CURRENCY_SCALES
 
 from .account_rules import MAX_MINOR
+from .fields import ExactDecimalField
+
+ACCOUNT_KINDS = {"savings": "Birikim", "investment": "Yatırım"}
+ASSET_CURRENCIES = ("TRY", "USD", "EUR")
+GOLD_UNITS = {"gram": "gr altın", "ceyrek": "çeyrek altın", "yarim": "yarım altın", "tam": "tam altın"}
+COIN_KARATS = (14, 18, 22, 24)  # DEC-044; gram gold has no karat (0)
 
 
 class UserSettings(models.Model):
@@ -45,7 +51,7 @@ class Account(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     name = models.CharField(max_length=100)
     normalized_name = models.CharField(max_length=300)
-    kind = models.CharField(max_length=10, default="savings", editable=False)
+    kind = models.CharField(max_length=10, default="savings", editable=False)  # ACCOUNT_KINDS
     version = models.PositiveIntegerField(default=1, editable=False)  # bumped by every committed write
     created_at = models.DateTimeField(editable=False)
 
@@ -53,7 +59,7 @@ class Account(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["owner", "normalized_name"], name="prototype_owner_account_name"),
             models.UniqueConstraint(fields=["id", "owner"], name="account_id_owner"),  # composite-FK target
-            models.CheckConstraint(condition=models.Q(kind="savings"), name="prototype_savings_only"),
+            models.CheckConstraint(condition=models.Q(kind__in=list(ACCOUNT_KINDS)), name="account_known_kind"),
             models.CheckConstraint(condition=models.Q(version__gte=1), name="account_version_positive"),
         ]
         ordering = ["name", "pk"]
@@ -95,5 +101,69 @@ class BalanceObservation(models.Model):
             models.CheckConstraint(
                 condition=models.Q(supersedes__isnull=True) | models.Q(supersedes__lt=models.F("id")),
                 name="observation_supersedes_older",
+            ),
+        ]
+
+
+class Asset(models.Model):
+    """What a holding counts. "" and 0 are the "none" values so the unique key has no NULL holes."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    kind = models.CharField(max_length=8, editable=False)  # currency | gold
+    currency = models.CharField(max_length=3, blank=True, editable=False)
+    unit = models.CharField(max_length=6, blank=True, editable=False)
+    karat = models.PositiveSmallIntegerField(default=0, editable=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "kind", "currency", "unit", "karat"], name="asset_owner_identity",
+            ),
+            models.UniqueConstraint(fields=["id", "owner"], name="asset_id_owner"),  # composite-FK target
+            models.CheckConstraint(
+                condition=models.Q(kind="currency", currency__in=ASSET_CURRENCIES, unit="", karat=0)
+                | models.Q(kind="gold", currency="", unit="gram", karat=0)
+                | models.Q(kind="gold", currency="", unit__in=["ceyrek", "yarim", "tam"], karat__in=COIN_KARATS),
+                name="asset_known_combination",
+            ),
+        ]
+
+    @property
+    def label(self):
+        if self.kind == "currency":
+            return self.currency
+        return GOLD_UNITS[self.unit] + (f" ({self.karat} ayar)" if self.karat else "")
+
+
+class HoldingObservation(models.Model):
+    """Append-only, like BalanceObservation: one chain per account, asset and date."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="holdings")
+    asset = models.ForeignKey(Asset, on_delete=models.PROTECT, related_name="observations")
+    batch = models.ForeignKey(UpdateBatch, on_delete=models.PROTECT, related_name="holdings")
+    quantity = ExactDecimalField(max_digits=38, decimal_places=8)  # 0 closes the position
+    effective_date = models.DateField()
+    recorded_at = models.DateTimeField(editable=False)
+    supersedes = models.OneToOneField(
+        "self", null=True, editable=False, on_delete=models.PROTECT, related_name="successor",
+    )
+    reason = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(quantity__gte=0), name="holding_quantity_nonnegative"),
+            models.UniqueConstraint(
+                fields=["account", "asset", "effective_date"], condition=models.Q(supersedes__isnull=True),
+                name="holding_one_root_per_date",
+            ),
+            models.UniqueConstraint(
+                fields=["id", "owner", "account", "asset", "effective_date"], name="holding_chain_key",
+            ),  # composite-FK target
+            models.CheckConstraint(
+                condition=models.Q(supersedes__isnull=True) | ~models.Q(reason=""),
+                name="holding_correction_reason",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(supersedes__isnull=True) | models.Q(supersedes__lt=models.F("id")),
+                name="holding_supersedes_older",
             ),
         ]

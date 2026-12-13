@@ -4,11 +4,14 @@ from decimal import Decimal, localcontext
 import re
 import unicodedata
 
+from finance_tracker.finance_rules import parse_decimal
+
 
 PROTOTYPE_CURRENCY = "USD"
 PROTOTYPE_SCALE = 2
 MAX_MINOR = 2**63 - 1
 MAX_NAME_LENGTH = 100
+MAX_QUANTITY = Decimal("1e30")  # first value that no longer fits NUMERIC(38, 8)
 
 
 def clean_account_name(value):
@@ -51,3 +54,17 @@ def format_minor(value):
         raise ValueError("Expected a nonnegative integer balance.")
     whole, fraction = divmod(value, 100)
     return f"{whole:,}.{fraction:02d}"
+
+
+def parse_quantity(value):
+    """Exact holding quantity: nonnegative, at most 8 fractional digits, fits the column."""
+    quantity = parse_decimal(value)
+    if quantity >= MAX_QUANTITY:
+        raise ValueError("Quantity is too large.")
+    return quantity
+
+
+def quantity_text(value):
+    """Canonical text without trailing zeros; string work only, so no context can round it."""
+    text = format(value, "f")
+    return text.rstrip("0").rstrip(".") if "." in text else text

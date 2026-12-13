@@ -62,7 +62,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-004.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Referenced units cannot be silently changed; instruments with history retain their identity; foreign holdings use manual reporting-currency prices.
-- **Status:** Planned — Not Executed.
+- **Status:** Planned — Not Executed as a whole case. Scoped subset exercised by [TASK-004A2](TASK-004A2_REVIEW.md): asset combinations, ownership and the referenced-unit lock (PostgreSQL); foreign prices are not implemented.
 
 ### TC-005 — Dated manual prices
 
@@ -502,7 +502,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-037, FR-049.
 - **Setup and steps:** Save opening cash/holdings, revise a balance with reason, remove a holding through zero observation and reopen history.
 - **Expected result:** No transaction ledger is required; opening adds no contribution, original is retained, account total is not added twice.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`; [TASK-004A2](TASK-004A2_REVIEW.md) added cash and holding revisions with reason and zero closing.
 
 ### TC-060 — Savings classification and internal movements
 
@@ -566,7 +566,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-038, FR-049, NFR-005, NFR-008.
 - **Setup and steps:** Replay identical and changed payload keys, race updates from two connections and restart between retries.
 - **Expected result:** Same intent commits once; changed key reuse or stale version rejects atomically; deliberate equal-valued new updates are not deduplicated.
-- **Status:** Planned — Not Executed. Scoped subset exercised by [TASK-003](TASK-003_REVIEW.md): replay, changed payload, stale version, same-key and opposite-order races from separate connections, and reconnect retry; requires PostgreSQL 17.
+- **Status:** Planned — Not Executed. Scoped subset exercised by [TASK-003](TASK-003_REVIEW.md): replay, changed payload, stale version, same-key and opposite-order races from separate connections, and reconnect retry; requires PostgreSQL 17. [TASK-004A2](TASK-004A2_REVIEW.md) added holdings to the replay fingerprint and a same-key race that creates new assets.
 
 ### TC-068 — Wealth dashboard and recovery acceptance
 
@@ -574,7 +574,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-011, FR-012, FR-029, FR-030, FR-037.
 - **Setup and steps:** Exercise W1-01 through W1-04 using PostgreSQL synthetic fixtures; value, restart, back up and restore.
 - **Expected result:** 128-hour milestone scope passes; full security/real-data release gate is still pending.
-- **Status:** Planned — Not Executed.
+- **Status:** Planned — Not Executed. [TASK-004A2](TASK-004A2_REVIEW.md) exercised only the incomplete total for an unpriced holding.
 
 ### TC-069 — Immutable coherent snapshots
 
