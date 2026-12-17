@@ -24,8 +24,8 @@
   {% if not currency %}<p>Para birimi desteklenmediği için toplam gösterilemiyor.</p>{% endif %}
   {% if chart.unknown %}<p class="unknown-note"><span class="swatch sw-unknown" aria-hidden="true"></span>Değer bilinmiyor — boyut temsilidir (kesikli dış yay; pay değil, toplama dahil değil)</p>{% endif %}
   <p>{{ account_count }} kayıtlı deneme hesabı.</p>
-  <p class="muted">Yalnızca açılış bakiyelerini içerir. Bu tutar yeni birikim veya yatırım getirisi değildir. Borçlar dahil değildir.</p>
-  {% if not total_complete %}<p role="status">Bazı açılış bilgileri eksik veya desteklenmiyor. Eksik bakiyeler sıfır kabul edilmez.</p>{% endif %}
+  <p class="muted">Yalnızca kayıtlı nakit bakiyelerini içerir; döviz ve altın varlıkları henüz değerlenmez. Bu tutar yeni birikim veya yatırım getirisi değildir. Borçlar dahil değildir.</p>
+  {% if not total_complete %}<p role="status">Bazı bilgiler eksik, desteklenmiyor veya fiyatı bilinmeyen varlık içeriyor. Bilinmeyen değerler sıfır kabul edilmez.</p>{% endif %}
   <p><a class="button" href="{% url 'create_account' %}">Hesap oluştur</a></p>
   <details class="overview-table">
     <summary>Hesapları tablo olarak göster</summary>
@@ -37,7 +37,7 @@
         {% for account in accounts %}
           <tr>
             <th scope="row"><span class="swatch {% if account.swatch %}sw-{{ account.swatch }}{% else %}sw-unknown{% endif %}" aria-hidden="true"></span>{{ account.name }}</th>
-            <td class="num">{% if account.balance != None %}{{ account.currency }} {{ account.balance }}{% else %}değer bilinmiyor{% endif %}</td>
+            <td class="num">{% if account.balance != None %}{{ account.currency }} {{ account.balance }}{% else %}değer bilinmiyor{% endif %}{% if account.holdings %}<br><small>Değeri bilinmeyen: {{ account.holdings|join:", " }}</small>{% endif %}</td>
           </tr>
         {% endfor %}
         </tbody>

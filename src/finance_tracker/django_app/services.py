@@ -1,6 +1,6 @@
-"""Owner-scoped synthetic openings and reads; no integration or movement writes."""
+"""Owner-scoped synthetic openings, updates and reads; no integration or movement writes."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 import hashlib
 import json
@@ -13,11 +13,14 @@ from django.db.models import Prefetch
 
 from .account_rules import (
     account_name_key, clean_account_name, format_minor, parse_opening_balance,
-    validate_currency,
+    parse_quantity, quantity_text, validate_currency,
 )
 from finance_tracker.finance_rules import currency_scale, parse_money_minor
 
-from .models import Account, BalanceObservation, UpdateBatch, UserSettings
+from .models import (
+    ACCOUNT_KINDS, ASSET_CURRENCIES, COIN_KARATS, GOLD_UNITS,
+    Account, Asset, BalanceObservation, HoldingObservation, UpdateBatch, UserSettings,
+)
 
 
 class CreationError(ValueError):
@@ -60,14 +63,17 @@ def _fingerprint(canonical):
     return hashlib.sha256(json.dumps(canonical, ensure_ascii=True, separators=(",", ":")).encode("ascii")).hexdigest()
 
 
-def create_savings_account(owner, *, name, currency, opening_balance, submission_key, clock=utc_now):
+def create_savings_account(owner, *, name, currency, opening_balance, submission_key, kind="savings", clock=utc_now):
     require_owner(owner)
+    if kind not in ACCOUNT_KINDS:
+        raise CreationError("Geçerli bir hesap türü seçin.", "kind")
     name = clean_account_name(name)
     normalized_name = account_name_key(name)
     currency = validate_currency(currency)
     minor = parse_opening_balance(opening_balance)
     key = UUID(str(submission_key))
-    fingerprint = _fingerprint([name, currency, 2, minor])
+    # "savings" keeps the pre-kind shape so stored fingerprints still replay.
+    fingerprint = _fingerprint([name, currency, 2, minor] + ([] if kind == "savings" else [kind]))
     try:
         with transaction.atomic():
             existing = UpdateBatch.objects.filter(owner=owner, submission_key=key).first()
@@ -85,7 +91,7 @@ def create_savings_account(owner, *, name, currency, opening_balance, submission
                 owner=owner, submission_key=key, fingerprint=fingerprint, recorded_at=instant,
             )
             account = Account.objects.create(
-                owner=owner, name=name, normalized_name=normalized_name, created_at=instant,
+                owner=owner, name=name, normalized_name=normalized_name, kind=kind, created_at=instant,
             )
             BalanceObservation.objects.create(
                 owner=owner, account=account, batch=batch, cash_minor=minor,
@@ -114,12 +120,19 @@ class UpdateError(ValueError):
 
 
 @dataclass(frozen=True)
+class HoldingChange:
+    asset_id: int
+    quantity: object  # str, Decimal or int; parsed exactly, never float. 0 closes the position
+
+
+@dataclass(frozen=True)
 class BalanceChange:
     account_id: int
     expected_version: int
-    amount: object  # str, Decimal or int major units; parsed exactly, never float
+    amount: object  # str, Decimal or int major units; parsed exactly, never float. None: cash unchanged
     effective_date: date
     reason: str = ""
+    holdings: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -127,27 +140,55 @@ class UpdateResult:
     batch: UpdateBatch
     observations: list
     created: bool
+    holdings: list = field(default_factory=list)
 
 
 def _clean_change(change, currency):
     if (not isinstance(change, BalanceChange) or type(change.account_id) is not int
             or type(change.expected_version) is not int or change.expected_version < 1
-            or type(change.effective_date) is not date or not isinstance(change.reason, str)):
+            or type(change.effective_date) is not date or not isinstance(change.reason, str)
+            or type(change.holdings) is not tuple
+            or any(not isinstance(h, HoldingChange) or type(h.asset_id) is not int for h in change.holdings)):
         raise UpdateError("Güncelleme bilgileri geçersiz.")
     reason = change.reason.strip()
     if len(reason) > 200 or any(unicodedata.category(c).startswith("C") for c in reason):
         raise UpdateError("Neden en fazla 200 karakter olabilir ve kontrol karakteri içeremez.")
     try:
-        minor = parse_money_minor(change.amount, currency)
+        minor = None if change.amount is None else parse_money_minor(change.amount, currency)
     except ValueError:
         raise UpdateError("Geçerli, sıfır veya pozitif bir tutar girin.") from None
-    return change, minor, reason
+    try:
+        holdings = sorted((h.asset_id, parse_quantity(h.quantity)) for h in change.holdings)
+    except ValueError:
+        raise UpdateError("Geçerli, sıfır veya pozitif bir miktar girin (en fazla 8 ondalık basamak).") from None
+    if len({asset_id for asset_id, _ in holdings}) != len(holdings):
+        raise UpdateError("Her varlığı bir güncellemede yalnızca bir kez girin.")
+    if minor is None and not holdings:
+        raise UpdateError("Nakit bakiyesi veya en az bir varlık miktarı girin.")
+    return change, minor, reason, holdings
 
 
 def _update_replay(batch, fingerprint):
     if batch.fingerprint != fingerprint:
         raise UpdateError("Bu gönderim daha önce farklı bilgilerle kullanıldı. Formu yeniden açın.", "key_conflict")
-    return UpdateResult(batch, list(batch.observations.order_by("account_id")), False)
+    return UpdateResult(
+        batch, list(batch.observations.order_by("account_id")), False,
+        list(batch.holdings.order_by("account_id", "asset_id")),
+    )
+
+
+def _busy_or_raise(error):
+    if "locked" not in str(error).lower():
+        raise error
+    raise UpdateError("Yerel veritabanı meşgul. Tekrar gönderin; güncelleme yalnızca bir kez kaydedilir.", "busy") from None
+
+
+def _supersede(model, reason, **chain):
+    """Current tip of one account/date (and asset) chain; replacing it needs a reason."""
+    tip = model.objects.filter(successor__isnull=True, **chain).first()
+    if tip and not reason:
+        raise UpdateError("Bu tarih için kayıt var; düzeltme nedeni girin.", "reason_required")
+    return tip
 
 
 def record_balance_update(owner, *, changes, submission_key, clock=utc_now):
@@ -166,50 +207,95 @@ def record_balance_update(owner, *, changes, submission_key, clock=utc_now):
                 raise UpdateError("Güncellenecek hesap bulunamadı.", "not_found")
             cleaned = sorted((_clean_change(c, preferences.reporting_currency) for c in changes),
                              key=lambda item: item[0].account_id)
+            # Cash-only items keep the TASK-003 shape so stored fingerprints still replay.
             fingerprint = _fingerprint({"kind": "balance_update", "items": [
                 [c.account_id, c.expected_version, minor, c.effective_date.isoformat(), reason]
-                for c, minor, reason in cleaned]})
+                + ([[[asset_id, quantity_text(q)] for asset_id, q in holdings]] if holdings else [])
+                for c, minor, reason, holdings in cleaned]})
             # Deterministic pk order avoids deadlocks; foreign ids simply do not match.
             accounts = {a.pk: a for a in Account.objects.select_for_update().filter(
-                owner=owner, pk__in=[c.account_id for c, _, _ in cleaned]).order_by("pk")}
+                owner=owner, pk__in=[c.account_id for c, *_ in cleaned]).order_by("pk")}
             # Replay is decided after the locks, before versions: a race loser sees the winner's batch.
             existing = UpdateBatch.objects.filter(owner=owner, submission_key=key).first()
             if existing:
                 return _update_replay(existing, fingerprint)
-            if len(accounts) != len(cleaned):
+            asset_ids = {asset_id for *_, holdings in cleaned for asset_id, _ in holdings}
+            assets = list(Asset.objects.filter(owner=owner, pk__in=asset_ids))
+            if len(accounts) != len(cleaned) or len(assets) != len(asset_ids):
                 raise UpdateError("Güncellenecek hesap bulunamadı.", "not_found")
-            for c, _, _ in cleaned:
+            if any(a.currency == preferences.reporting_currency for a in assets):
+                raise UpdateError("Raporlama para birimindeki tutarı nakit bakiyesi olarak girin.")
+            for c, *_ in cleaned:
                 if c.effective_date > today:
                     raise UpdateError("Geçerlilik tarihi gelecekte olamaz.")
                 if accounts[c.account_id].version != c.expected_version:
-                    raise UpdateError("Hesap başka bir güncellemeyle değişti. Sayfayı yenileyip tekrar deneyin.", "stale")
+                    raise UpdateError("Hesap başka bir güncellemeyle değişti. Formu aşağıdaki bağlantıyla yeniden açıp tekrar deneyin.", "stale")
             batch = UpdateBatch.objects.create(
                 owner=owner, submission_key=key, fingerprint=fingerprint, recorded_at=instant,
             )
-            written = []
-            for c, minor, reason in cleaned:
+            written, held = [], []
+            for c, minor, reason, holdings in cleaned:
                 account = accounts[c.account_id]
-                tip = BalanceObservation.objects.filter(
-                    account=account, effective_date=c.effective_date, successor__isnull=True,
-                ).first()
-                if tip and not reason:
-                    raise UpdateError("Bu tarih için kayıt var; düzeltme nedeni girin.", "reason_required")
-                written.append(BalanceObservation.objects.create(
-                    owner=owner, account=account, batch=batch, cash_minor=minor,
-                    effective_date=c.effective_date, recorded_at=instant, supersedes=tip, reason=reason,
-                ))
+                row = {"owner": owner, "account": account, "batch": batch, "effective_date": c.effective_date,
+                       "recorded_at": instant, "reason": reason}
+                if minor is not None:
+                    tip = _supersede(BalanceObservation, reason, account=account, effective_date=c.effective_date)
+                    written.append(BalanceObservation.objects.create(cash_minor=minor, supersedes=tip, **row))
+                for asset_id, quantity in holdings:
+                    tip = _supersede(HoldingObservation, reason, account=account, asset_id=asset_id,
+                                     effective_date=c.effective_date)
+                    held.append(HoldingObservation.objects.create(
+                        asset_id=asset_id, quantity=quantity, supersedes=tip, **row))
                 account.version += 1
                 account.save(update_fields=["version"])
-            return UpdateResult(batch, written, True)
+            return UpdateResult(batch, written, True, held)
     except IntegrityError:
         existing = UpdateBatch.objects.filter(owner=owner, submission_key=key).first()
         if existing and fingerprint:
             return _update_replay(existing, fingerprint)
         raise
     except OperationalError as error:
-        if "locked" not in str(error).lower():
-            raise
-        raise UpdateError("Yerel veritabanı meşgul. Tekrar gönderin; güncelleme yalnızca bir kez kaydedilir.", "busy") from None
+        _busy_or_raise(error)
+
+
+def _asset_identity(kind, currency="", unit="", karat=0):
+    valid = type(karat) is int and (
+        (kind == "currency" and currency in ASSET_CURRENCIES and unit == "" and karat == 0)
+        or (kind == "gold" and currency == "" and unit in GOLD_UNITS
+            and (karat == 0 if unit == "gram" else karat in COIN_KARATS))
+    )
+    if not valid:
+        raise UpdateError("Geçerli bir varlık ve ayar seçin.")
+    return kind, currency, unit, karat
+
+
+def get_or_create_asset(owner, *, kind, currency="", unit="", karat=0):
+    """Owner-scoped and idempotent; the unique key absorbs a concurrent create."""
+    require_owner(owner)
+    _asset_identity(kind, currency, unit, karat)
+    preferences = UserSettings.objects.filter(owner=owner).first()
+    if preferences is None:
+        raise UpdateError("Güncellenecek hesap bulunamadı.", "not_found")
+    if currency == preferences.reporting_currency:
+        raise UpdateError("Raporlama para birimindeki tutarı nakit bakiyesi olarak girin.")
+    return Asset.objects.get_or_create(owner=owner, kind=kind, currency=currency, unit=unit, karat=karat)[0]
+
+
+def record_account_update(owner, *, account_id, expected_version, effective_date, submission_key,
+                          amount=None, reason="", holdings=(), clock=utc_now):
+    """One account, with holdings given as (asset fields, quantity); new assets roll back with a failure."""
+    require_owner(owner)
+    try:
+        with transaction.atomic():
+            # One creation order for every submission, so two of them cannot deadlock on the unique key.
+            ordered = sorted(holdings, key=lambda item: _asset_identity(**item[0]))
+            resolved = tuple(HoldingChange(get_or_create_asset(owner, **asset).pk, quantity)
+                             for asset, quantity in ordered)
+            return record_balance_update(owner, changes=[BalanceChange(
+                account_id, expected_version, amount, effective_date, reason, resolved,
+            )], submission_key=submission_key, clock=clock)
+    except OperationalError as error:
+        _busy_or_raise(error)
 
 
 class CurrencyLockedError(ValueError):
@@ -244,25 +330,33 @@ def recorded_accounts(owner, *, clock=utc_now):
         preferences = UserSettings.objects.filter(owner=owner).first()
         # Latest eligible active revision: effective <= today (UTC date; no user timezone yet), then recorded order.
         today = _aware_utc(clock).date()
-        accounts = list(Account.objects.filter(owner=owner).prefetch_related(Prefetch(
-            "observations", to_attr="opening_records", queryset=BalanceObservation.objects.filter(
-                effective_date__lte=today, successor__isnull=True,
-            ).order_by("-effective_date", "-recorded_at", "-pk"),
-        )))
+        eligible = {"effective_date__lte": today, "successor__isnull": True}
+        newest_first = ("-effective_date", "-recorded_at", "-pk")
+        accounts = list(Account.objects.filter(owner=owner).prefetch_related(
+            Prefetch("observations", to_attr="opening_records",
+                     queryset=BalanceObservation.objects.filter(**eligible).order_by(*newest_first)),
+            Prefetch("holdings", to_attr="holding_records",
+                     queryset=HoldingObservation.objects.filter(**eligible).select_related("asset").order_by(*newest_first)),
+        ))
     currency_ok = preferences is not None and (
         preferences.reporting_currency, preferences.minor_unit_scale
     ) == ("USD", 2)
     total = 0
-    complete = True
+    unknown = 0
     cards = []
     slices = []
     for account in accounts:
         known = currency_ok and bool(account.opening_records)
         observation = account.opening_records[0] if known else None
+        latest = {}
+        for row in account.holding_records:
+            latest.setdefault(row.asset_id, row)
+        # BR-002: an open position has no price yet, so the account's value is unknown, never zero.
+        held = sorted((row for row in latest.values() if row.quantity != 0),
+                      key=lambda r: (r.asset.kind, r.asset.currency, r.asset.unit, r.asset.karat))
         if known:
             total += observation.cash_minor
-        else:
-            complete = False
+        unknown += bool(held) or not known
         card = {
             "id": account.pk, "name": account.name,
             "currency": "USD" if currency_ok else "Desteklenmeyen para birimi",
@@ -270,19 +364,21 @@ def recorded_accounts(owner, *, clock=utc_now):
             "minor": observation.cash_minor if known else None,
             "effective_date": observation.effective_date if known else None,
             "swatch": None,
+            "kind_label": ACCOUNT_KINDS[account.kind],
+            "updated": account.version > 1,
+            "holdings": [f"{quantity_text(row.quantity)} {row.asset.label}" for row in held],
         }
         if known:
             # Swatches cycle through six chart colours; the table and tooltip tell accounts apart.
             card["swatch"] = len(slices) % 6 + 1
             slices.append({"name": account.name, "minor": card["minor"], "text": f"USD {card['balance']}"})
         cards.append(card)
-    unknown = len(cards) - len(slices)
     # Display strings come from the server; the browser only uses the integers for arc size (BR-011).
     summary = "; ".join(f"{item['name']} {item['text']}" for item in slices) or "Bilinen bakiye yok"
     if unknown:
         summary += f"; {unknown} hesap için değer bilinmiyor (dış kesikli yay, pay değil)"
     return {
         "accounts": cards, "account_count": len(cards), "total_balance": format_minor(total),
-        "total_complete": complete, "currency": "USD" if currency_ok else None,
+        "total_complete": not unknown, "currency": "USD" if currency_ok else None,
         "chart": {"slices": slices, "unknown": unknown}, "chart_summary": f"Hesaba göre dağılım: {summary}",
     }

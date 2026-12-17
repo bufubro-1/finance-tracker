@@ -391,3 +391,130 @@ p = user("race")
 out = race([lambda: set_reporting_currency(p, "EUR")] * 6)
 assert all(not isinstance(r, Exception) for r in out), out
 ''')
+
+
+HOLDINGS = PRELUDE + r'''
+from finance_tracker.django_app.models import Asset, HoldingObservation
+from finance_tracker.django_app.services import HoldingChange, get_or_create_asset, record_account_update
+GRAM = {"kind": "gold", "unit": "gram"}
+YESTERDAY = date(2026, 12, 9)
+def hold(owner, acc, quantity, *, day=YESTERDAY, key=None, reason="", version=1, asset=GRAM):
+    return record_account_update(owner, account_id=acc.pk, expected_version=version, effective_date=day,
+        submission_key=key or uuid4(), reason=reason, holdings=[(asset, quantity)], clock=clock)
+H_INSERT = ("INSERT INTO django_app_holdingobservation (owner_id, account_id, asset_id, batch_id, quantity, effective_date, "
+            "recorded_at, supersedes_id, reason) VALUES (%s,%s,%s,%s,%s,%s,now(),%s,%s)")
+'''
+
+
+def test_holdings_same_owner_keys_and_append_only(migrated, run_pg):
+    run_pg(migrated, HOLDINGS + r'''
+a, b = user("a"), user("b")
+acc_a, acc_a2, acc_b = account(a), account(a, "A2"), account(b, "B")
+row = hold(a, acc_a, "1").holdings[0]
+theirs = hold(b, acc_b, "1").holdings[0]
+own = (a.pk, acc_a.pk, row.asset_id, row.batch_id)
+day = str(YESTERDAY)
+raw_fails("holding_account_same_owner", H_INSERT, (a.pk, acc_b.pk, row.asset_id, row.batch_id, 1, day, None, ""))
+raw_fails("holding_asset_same_owner", H_INSERT, (a.pk, acc_a.pk, theirs.asset_id, row.batch_id, 1, "2026-01-01", None, ""))
+raw_fails("holding_batch_same_owner", H_INSERT, (a.pk, acc_a.pk, row.asset_id, theirs.batch_id, 1, "2026-01-01", None, ""))
+silver = get_or_create_asset(a, kind="currency", currency="EUR")
+raw_fails("holding_supersedes_same_chain", H_INSERT, (a.pk, acc_a.pk, row.asset_id, row.batch_id, 1, "2026-01-02", row.pk, "x"))
+raw_fails("holding_supersedes_same_chain", H_INSERT, (a.pk, acc_a2.pk, row.asset_id, row.batch_id, 1, day, row.pk, "x"))
+raw_fails("holding_supersedes_same_chain", H_INSERT, (a.pk, acc_a.pk, silver.pk, row.batch_id, 1, day, row.pk, "x"))
+raw_fails("holding_one_root_per_date", H_INSERT, (*own, 1, day, None, ""))
+raw_fails("holding_correction_reason", H_INSERT, (*own, 1, day, row.pk, ""))
+raw_fails("holding_quantity_nonnegative", H_INSERT, (*own, -1, "2026-01-03", None, ""))
+with connection.cursor() as c:
+    c.execute(H_INSERT, (*own, 2, day, row.pk, "fix"))
+raw_fails("supersedes_id", H_INSERT, (*own, 3, day, row.pk, "second successor"))
+raw_fails("django_app_holdingobservation rows are append-only", "UPDATE django_app_holdingobservation SET quantity = 5")
+raw_fails("django_app_holdingobservation rows are append-only", "DELETE FROM django_app_holdingobservation WHERE id=%s", (theirs.pk,))
+raw_fails("django_app_holdingobservation rows are append-only", "TRUNCATE django_app_holdingobservation CASCADE")
+raw_fails("django_app_holdingobservation rows are append-only", "TRUNCATE django_app_asset CASCADE")
+raw_fails("violates foreign key constraint", "DELETE FROM django_app_asset WHERE id=%s", (row.asset_id,))
+assert HoldingObservation.objects.count() == 3
+''')
+
+
+def test_referenced_asset_identity_is_locked(migrated, run_pg):
+    run_pg(migrated, HOLDINGS + r'''
+a = user("a"); acc = account(a)
+used = hold(a, acc, "1").holdings[0].asset_id
+free = get_or_create_asset(a, kind="gold", unit="tam", karat=22)
+msg = "a referenced asset keeps its kind"
+for assignment in ("unit='ceyrek', karat=22", "karat=14, unit='yarim'", "kind='currency', unit='', currency='EUR'"):
+    raw_fails(msg, f"UPDATE django_app_asset SET {assignment} WHERE id=%s", (used,))
+with connection.cursor() as c:
+    c.execute("UPDATE django_app_asset SET karat=24 WHERE id=%s", (free.pk,))  # unreferenced: allowed
+assert Asset.objects.get(pk=used).unit == "gram"
+# an update racing an uncommitted first reference waits for it, then is refused
+batch = UpdateBatch.objects.filter(owner=a).first()
+def change_unit():
+    with connection.cursor() as c:
+        c.execute("UPDATE django_app_asset SET karat=14 WHERE id=%s", (free.pk,))
+hold_open, inserted = threading.Event(), threading.Event()
+def first_reference():
+    with transaction.atomic():
+        HoldingObservation.objects.create(owner=a, account=acc, asset_id=free.pk, batch=batch, quantity=1,
+            effective_date=date(2026, 1, 1), recorded_at=NOW)
+        inserted.set(); assert hold_open.wait(60)
+t1, r1 = in_thread(first_reference)  # this thread stays outside a transaction: pg_stat_activity is frozen inside one
+assert inserted.wait(30)
+t2, box = in_thread(change_unit)
+wait_blocked(); assert t2.is_alive()
+hold_open.set(); t1.join(30); t2.join(30)
+assert not isinstance(r1.get("value"), Exception), r1
+assert msg in str(box["value"]), box
+assert Asset.objects.get(pk=free.pk).karat == 24
+''')
+
+
+def test_holding_quantity_round_trips_exactly_as_numeric(migrated, run_pg):
+    run_pg(migrated, HOLDINGS + r'''
+a = user("a"); acc = account(a)
+largest = "999999999999999999999999999999.99999999"
+for version, value in enumerate((largest, "0.00000001", "12345678.12345678"), 1):
+    row = hold(a, acc, value, day=date(2026, 12, version), version=version).holdings[0]
+    assert HoldingObservation.objects.get(pk=row.pk).quantity == Decimal(value)
+    with connection.cursor() as c:
+        c.execute("SELECT quantity, pg_typeof(quantity)::text FROM django_app_holdingobservation WHERE id=%s", (row.pk,))
+        assert c.fetchone() == (Decimal(value), "numeric")
+''')
+
+
+def test_holdings_concurrent_same_key_and_same_new_assets(migrated, run_pg):
+    run_pg(migrated, RACE + HOLDINGS[len(PRELUDE):] + r'''
+a = user("a"); acc = account(a)
+key = uuid4()
+eur = {"kind": "currency", "currency": "EUR"}
+job = lambda: record_account_update(a, account_id=acc.pk, expected_version=1, effective_date=YESTERDAY,
+    submission_key=key, holdings=[(GRAM, "1"), (eur, "2")], clock=clock)
+out = race([job] * 6)
+assert all(not isinstance(r, Exception) for r in out), out
+assert sum(r.created for r in out) == 1 and len({r.batch.pk for r in out}) == 1
+assert Asset.objects.count() == 2 and HoldingObservation.objects.count() == 2
+# two accounts creating the same two new assets in opposite order neither deadlock nor duplicate
+for round_ in range(10):
+    Asset.objects.filter(observations__isnull=True).delete()
+    b = user(f"b{round_}")
+    x, y = account(b, "X"), account(b, "Y")
+    jobs = [lambda acc=acc, items=items: record_account_update(b, account_id=acc.pk, expected_version=1,
+                effective_date=YESTERDAY, submission_key=uuid4(), holdings=items, clock=clock)
+            for acc, items in ((x, [(GRAM, "1"), (eur, "1")]), (y, [(eur, "2"), (GRAM, "2")]))]
+    out = race(jobs)
+    assert all(not isinstance(r, Exception) for r in out), out
+    assert Asset.objects.filter(owner=b).count() == 2
+''')
+
+
+def test_migration_0003_reverses_and_reapplies(migrated, run_pg):
+    run_pg(migrated, PRELUDE + r'''
+from django.core.management import call_command
+call_command("migrate", "django_app", "0002", interactive=False, verbosity=0)
+with connection.cursor() as c:
+    c.execute("select count(*) from pg_proc where proname in ('ft_asset_identity_lock', 'ft_append_only')")
+    assert c.fetchone()[0] == 1  # 0002's function stays
+call_command("migrate", interactive=False, verbosity=0)
+raw_fails("account_known_kind", "INSERT INTO django_app_account (owner_id,name,normalized_name,kind,version,created_at) "
+          "VALUES (%s,'n','n','loan',1,now())", (user("m").pk,))
+''')

@@ -4,14 +4,14 @@ Status: Owner-approved DEC-025 planning baseline. TASK-001, TASK-022A, TASK-025A
 
 ## Baseline and prototype allocation
 
-Count remaining executable MVP leaves only: **298 hours**, including **16 hours** for M-009, **12 hours** for the design port added by [DEC-039](../DECISION_LOG.md#dec-039-design-port-tasks-in-the-baseline) and **22 hours** for account money flow and notifications under [DEC-040](../DECISION_LOG.md#dec-040-account-money-flow-and-recurring-flows) and [DEC-041](../DECISION_LOG.md#dec-041-automatic-recurring-flows-and-notifications). TASK-001's historical four-hour estimate is excluded from remaining effort and is not an actual-time claim. Later Gemini TASK-014/015 total 24 hours outside the MVP. Deferred tasks/future candidates and all rollups contribute zero additional hours.
+Count remaining executable MVP leaves only: **304 hours**, including **16 hours** for M-009, **12 hours** for the design port added by [DEC-039](../DECISION_LOG.md#dec-039-design-port-tasks-in-the-baseline) and **22 hours** for account money flow and notifications under [DEC-040](../DECISION_LOG.md#dec-040-account-money-flow-and-recurring-flows) and [DEC-041](../DECISION_LOG.md#dec-041-automatic-recurring-flows-and-notifications), and the **6-hour** TASK-004A2 re-estimate under [DEC-044](../DECISION_LOG.md#dec-044-holdings-scope-and-gold-karats). TASK-001's historical four-hour estimate is excluded from remaining effort and is not an actual-time claim. Later Gemini TASK-014/015 total 24 hours outside the MVP. Deferred tasks/future candidates and all rollups contribute zero additional hours.
 
 | Package | Early prototype | Remaining portion | Total |
 |---|---|---|---|
 | Django foundation TASK-022 plus CI TASK-023 and compatibility TASK-024 | TASK-022A: 8 h | TASK-022B: 8 h; TASK-023: 6 h; TASK-024: 6 h | 28 h |
 | Identity TASK-025 plus roles TASK-026 and MFA TASK-027 | TASK-025A: 4 h | TASK-025B: 16 h; TASK-026: 16 h; TASK-027: 12 h | 48 h |
 | Design port under DEC-039 | — | TASK-039: 6 h; TASK-040: 6 h | 12 h |
-| Rules, accounts, movements, valuation and history | TASK-004A1: 4 h | TASK-004A2: 2 h; TASK-004B: 4 h; TASK-002: 6 h; TASK-028: 6 h; TASK-008A/B: 6/2 h; TASK-010: 6 h | 36 h |
+| Rules, accounts, movements, valuation and history | TASK-004A1: 4 h | TASK-004A2: 8 h; TASK-004B: 4 h; TASK-002: 6 h; TASK-028: 6 h; TASK-008A/B: 6/2 h; TASK-010: 6 h | 42 h |
 | Account money flow and notifications under DEC-040/041 | — | TASK-041: 8 h; TASK-042: 8 h; TASK-043: 6 h | 22 h |
 
 The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full infrastructure, PostgreSQL hardening, CI, invitations and Admin MFA are not prerequisites to that local synthetic demonstration. Initial exact cash parsing belongs to that form; complete monetary policy remains TASK-002. Full real-user/sensitive-data admission still waits for M-007.
@@ -21,7 +21,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 ### TASK-001 — Runtime skeleton and local configuration
 
 - **Status:** Completed — Accepted and Integrated, limited historical scope.
-- **Priority / historical estimate:** Must / 4 h, not an actual-effort claim; excluded from the 298 h remaining.
+- **Priority / historical estimate:** Must / 4 h, not an actual-effort claim; excluded from the 304 h remaining.
 - **Dependencies:** None.
 - **Requirements (historical wording):** FR-001, FR-002, FR-032; NFR-001, NFR-002, NFR-006, NFR-009, scoped setup portions only.
 - **Acceptance/evidence:** Commit `5052b5b` integrates accepted source `475492a`; its record states 58 pytest passes and successful pip check on Linux x86_64/Python 3.14.8. Not rerun in this documentation change. Existing package/configuration/Streamlit shell remains unchanged; no Django/financial/Pi acceptance is inferred.
@@ -161,12 +161,13 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-004A2 — Complete balance and holding observations
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
-- **WBS / estimate:** 2.1.1.2 / 2 h, focused tests and notes included.
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated (`v0.12.0`). See the [TASK-004A2 review](../testing/TASK-004A2_REVIEW.md) and [DEC-044](../DECISION_LOG.md#dec-044-holdings-scope-and-gold-karats).
+- **WBS / estimate:** 2.1.1.2 / 8 h (2 h before [DEC-044](../DECISION_LOG.md#dec-044-holdings-scope-and-gold-karats)), focused tests and notes included.
 - **Dependencies:** TASK-004A1, TASK-003.
 - **Related requirements:** FR-003, FR-004, FR-032, FR-037, FR-049, NFR-005; applicable tests in RTM.
 - **Acceptance criteria:** Extend the existing form/model path to full account holdings and dated observations; exact validation, atomicity, conflict detection and replay service tests use the shared PostgreSQL foundation. Preserve the prototype workflow.
 - **Decision gates:** OQ-002, OQ-007.
+- **Accepted evidence:** owner accepted on 2026-12-17; Red review accepted in round 2; full suite 413 passed with PostgreSQL 17; hosted CI and ARM64 passed at `7a74992`; [review record](../testing/TASK-004A2_REVIEW.md).
 
 ### TASK-004B — Account lifecycle and observation revision
 
@@ -425,7 +426,7 @@ Original task descriptions/estimates remain in baseline `5052b5b`. No original I
 | TASK-017 | Scheduled Telegram summaries | Deferred ledger/reservation/Telegram work. Observation replay uses TASK-003/004A2/028; goal links use TASK-029; reports/email use TASK-031/032/033; composition uses TASK-008B. |
 | TASK-018 | Telegram goal notifications | Deferred ledger/reservation/Telegram work. Observation replay uses TASK-003/004A2/028; goal links use TASK-029; reports/email use TASK-031/032/033; composition uses TASK-008B. |
 
-## Later Gemini release — outside 298 hours
+## Later Gemini release — outside 304 hours
 
 ### TASK-014 — Later Gemini adapter and consent
 

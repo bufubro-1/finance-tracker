@@ -48,7 +48,7 @@ as_admin, as_member = signed_in(admin), signed_in(member)
 
 PUBLIC = {"login", "logout", "accept_invitation", "password_reset", "password_reset_done",
           "password_reset_confirm", "password_reset_complete", "mfa_verify", "mfa_enroll"}
-FINANCIAL = {"dashboard", "accounts", "create_account"}
+FINANCIAL = {"dashboard", "accounts", "create_account", "update_account"}
 ADMIN = {"admin_members", "admin_suspend", "admin_reactivate", "admin_invitations",
          "admin_revoke", "admin_health", "admin_keys", "admin_step_up", "admin_remove_key"}
 def path_for(name):

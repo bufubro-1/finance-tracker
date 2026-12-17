@@ -1,6 +1,6 @@
 # Finance Tracker — Work Breakdown Structure
 
-Status: Approved 298-hour remaining planning baseline (DEC-025 with the DEC-039 design port, DEC-040 account money flow and DEC-041 notifications). TASK-001 retains historical acceptance. The M-009 closure recorded acceptance and integration of its three prototype leaves. TASK-022B was accepted and integrated separately at `a338168`. Other status and evidence fields retain their baseline snapshots. WBS leaf budgets include focused tests and notes. Parent/rollup rows are non-additive; completed/deferred/later work is excluded from the MVP total.
+Status: Approved 304-hour remaining planning baseline (DEC-025 with the DEC-039 design port, DEC-040 account money flow, DEC-041 notifications and the DEC-044 TASK-004A2 re-estimate). TASK-001 retains historical acceptance. The M-009 closure recorded acceptance and integration of its three prototype leaves. TASK-022B was accepted and integrated separately at `a338168`. Other status and evidence fields retain their baseline snapshots. WBS leaf budgets include focused tests and notes. Parent/rollup rows are non-additive; completed/deferred/later work is excluded from the MVP total.
 
 ## Package accounting
 
@@ -10,7 +10,7 @@ Status: Approved 298-hour remaining planning baseline (DEC-025 with the DEC-039 
 | Authentication, invitations, roles and Admin MFA | TASK-025A, TASK-025B, TASK-026, TASK-027 | 48 |
 | PostgreSQL observations and ownership | TASK-003 | 20 |
 | Design port | TASK-039, TASK-040 | 12 |
-| Rules, account updates, movements, valuation and history | TASK-002, TASK-004A1, TASK-004A2, TASK-004B, TASK-028, TASK-008A, TASK-008B, TASK-010 | 36 |
+| Rules, account updates, movements, valuation and history | TASK-002, TASK-004A1, TASK-004A2, TASK-004B, TASK-028, TASK-008A, TASK-008B, TASK-010 | 42 |
 | Account money flow and notifications | TASK-041, TASK-042, TASK-043 | 22 |
 | Goals | TASK-011, TASK-029, TASK-013 | 12 |
 | Optional profile | TASK-030 | 8 |
@@ -19,7 +19,7 @@ Status: Approved 298-hour remaining planning baseline (DEC-025 with the DEC-039 
 | System verification | TASK-019 | 24 |
 | Deployment rehearsal and release documentation | TASK-020, TASK-021 | 36 |
 
-Total: **298 h**, including M-009's **8+4+4=16 h** from existing packages, the 12 h design port added by DEC-039 and the 22 h account money flow and notifications under DEC-040 and DEC-041. The original allocation after M-009 is 248 h, including TASK-022B's subsequently accepted 8 h; this is not current remaining effort; no separate prototype budget is added. TASK-001's historical 4 h estimate and later Gemini's 24 h are not counted. The earlier seven-phase 152-hour baseline is superseded under DEC-025 and remains historical, not a concurrent budget.
+Total: **304 h**, including M-009's **8+4+4=16 h** from existing packages, the 12 h design port added by DEC-039 and the 22 h account money flow and notifications under DEC-040 and DEC-041, and the 6 h TASK-004A2 re-estimate under DEC-044. The original allocation after M-009 is 248 h, including TASK-022B's subsequently accepted 8 h; this is not current remaining effort; no separate prototype budget is added. TASK-001's historical 4 h estimate and later Gemini's 24 h are not counted. The earlier seven-phase 152-hour baseline is superseded under DEC-025 and remains historical, not a concurrent budget.
 
 ## Executable deliverables
 
@@ -116,7 +116,7 @@ Total: **298 h**, including M-009's **8+4+4=16 h** from existing packages, the 1
 
 ### 2.1.1.2 — Complete balance and holding observations
 
-- **Backlog / effort:** TASK-004A2; 2 h.
+- **Backlog / effort:** TASK-004A2; 8 h (2 h before DEC-044).
 - **Deliverable / Definition of Done:** Extend the existing form/model path to full account holdings and dated observations; exact validation, atomicity, conflict detection and replay service tests use the shared PostgreSQL foundation. Preserve the prototype workflow.
 - **Dependencies:** TASK-004A1, TASK-003; decision gates OQ-002, OQ-007.
 - **Evidence:** Applicable requirement/test links in the backlog and RTM; no execution or acceptance claimed.
@@ -272,7 +272,7 @@ Total: **298 h**, including M-009's **8+4+4=16 h** from existing packages, the 1
 | TASK-022 | TASK-022A, TASK-022B | 16 |
 | TASK-025 | TASK-025A, TASK-025B | 20 |
 
-M-009 requires TASK-022A/025A/004A1 plus P1-01–P1-06 demonstration and TC-053 evidence. M-001 is full secure foundation at 118 remaining hours: 106 h under DEC-025, where moving four account-work hours earlier explains the change from the former 102-hour proposal, plus the 12 h DEC-039 design port. M-002 is 152 h and, under DEC-040, precedes M-001A at 168 h with W1-01–W1-04; M-004 is 202 h; M-007 is 298 h. Milestone gates add no work outside their leaves.
+M-009 requires TASK-022A/025A/004A1 plus P1-01–P1-06 demonstration and TC-053 evidence. M-001 is full secure foundation at 118 remaining hours: 106 h under DEC-025, where moving four account-work hours earlier explains the change from the former 102-hour proposal, plus the 12 h DEC-039 design port. M-002 is 158 h and, under DEC-040, precedes M-001A at 174 h with W1-01–W1-04; M-004 is 208 h; M-007 is 304 h. Milestone gates add no work outside their leaves.
 
 All intermediate work stays synthetic. M-007 requires full authentication, authorization, Admin MFA, privacy, PostgreSQL integrity, backup/recovery, system verification, deployment rehearsal and owner acceptance before real users or sensitive data. No timebox permits removing safeguards. Later Gemini packages 5.1/5.2 map to TASK-014/015 (12 h each); no Telegram or ledger/reservation package is committed. See [backlog](BACKLOG.md) for historical task dispositions.
 

@@ -1,0 +1,28 @@
+{% extends 'prototype/base.html' %}
+{% block title %}Hesabı güncelle{% endblock %}
+{% block content %}
+<p class="eyebrow">{{ account.kind_label }} hesabı</p>
+<h1>{{ account.name }} · Güncelle</h1>
+<p class="intro">Seçtiğiniz tarihteki nakit bakiyesini ve varlık miktarlarını girin. Girmediğiniz kalemler değişmez.</p>
+<p>Kayıtlı nakit: {% if account.balance != None %}{{ account.currency }} {{ account.balance }}{% else %}bilinmiyor{% endif %}{% if account.holdings %} · Varlıklar: {{ account.holdings|join:", " }}{% endif %}</p>
+<section class="creation-panel" aria-label="Güncelleme bilgileri">
+  <form method="post" action="{% url 'update_account' account.id %}" class="account-form">
+    {% csrf_token %}
+    {% if form.errors %}<div class="form-errors" role="alert"><p>Lütfen aşağıdaki hataları düzeltin. Girdiğiniz bilgiler korundu.</p>{{ form.non_field_errors }}{% for hidden in form.hidden_fields %}{{ hidden.errors }}{% endfor %}{% if reopen %}<p><a class="row-action" href="{% url 'update_account' account.id %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
+    {% include 'prototype/form_field.html' with field=form.effective_date only %}
+    {% include 'prototype/form_field.html' with field=form.cash only %}
+    <p class="field-help">Ayar yalnızca çeyrek, yarım ve tam altın için kullanılır. Varlık kalmadıysa miktara 0 yazın.</p>
+    {% for number, asset, karat, quantity in form.rows %}
+    <fieldset class="holding-row">
+      <legend>Varlık {{ number }}</legend>
+      {% include 'prototype/form_field.html' with field=asset only %}
+      {% include 'prototype/form_field.html' with field=karat only %}
+      {% include 'prototype/form_field.html' with field=quantity only %}
+    </fieldset>
+    {% endfor %}
+    {% include 'prototype/form_field.html' with field=form.reason only %}
+    {{ form.expected_version }}{{ form.submission_key }}
+    <div class="form-actions"><button class="button" type="submit">Güncellemeyi kaydet</button><a href="{% url 'accounts' %}">Vazgeç</a></div>
+  </form>
+</section>
+{% endblock %}

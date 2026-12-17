@@ -5,17 +5,21 @@ from uuid import uuid4
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, PasswordResetConfirmView, PasswordResetView
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_safe
 
-from .forms import AccountCreationForm
+from .forms import AccountCreationForm, AccountUpdateForm
 from .identity import services as identity
 from .identity.forms import InvitationForm, NewPasswordForm, VerifiedPasswordResetForm
 from .mfa_views import start_pending
-from .services import CreationError, create_savings_account, recorded_accounts, require_owner
+from .models import Account, UserSettings
+from .services import (
+    CreationError, UpdateError, create_savings_account, record_account_update, recorded_accounts,
+    require_owner, utc_now,
+)
 
 
 @never_cache
@@ -104,7 +108,8 @@ def dashboard(request):
 def accounts(request):
     context = {"active_page": "accounts", **recorded_accounts(request.user)}
     # Only acknowledge a saved object owned by this session; never echo query-string names.
-    context["saved"] = any(str(card["id"]) == request.GET.get("saved") for card in context["accounts"])
+    for flag in ("saved", "updated"):
+        context[flag] = any(str(card["id"]) == request.GET.get(flag) for card in context["accounts"])
     return render(request, "prototype/accounts.html", context)
 
 
@@ -125,3 +130,35 @@ def create_account(request):
         else:
             return redirect(f"{reverse('accounts')}?saved={result.account.pk}")
     return render(request, "prototype/account_form.html", {"active_page": "create", "form": form})
+
+
+@never_cache
+@login_required
+@require_http_methods(["GET", "POST"])
+def update_account(request, pk):
+    require_owner(request.user)
+    account = get_object_or_404(Account, pk=pk, owner=request.user)
+    today = utc_now().date()
+    form = AccountUpdateForm(
+        request.POST if request.method == "POST" else None,
+        currency=UserSettings.objects.get(owner=request.user).reporting_currency, today=today,
+        initial={"effective_date": today, "expected_version": account.version, "submission_key": uuid4()},
+    )
+    reopen = False  # a stale or reused form cannot succeed again; only a fresh GET gets a new version and key
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        try:
+            record_account_update(
+                request.user, account_id=account.pk, expected_version=data["expected_version"],
+                effective_date=data["effective_date"], submission_key=data["submission_key"],
+                amount=data["cash"], reason=data["reason"], holdings=data["holdings"],
+            )
+        except UpdateError as error:
+            form.add_error(None, str(error))
+            reopen = error.code in ("stale", "key_conflict")
+        else:
+            return redirect(f"{reverse('accounts')}?updated={account.pk}")
+    card = next(c for c in recorded_accounts(request.user)["accounts"] if c["id"] == account.pk)
+    return render(request, "prototype/account_update.html", {
+        "active_page": "accounts", "form": form, "account": card, "reopen": reopen,
+    })
