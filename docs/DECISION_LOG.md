@@ -232,7 +232,7 @@ The CI workflow gains two jobs. `dependency-audit` runs a pinned pip-audit again
 
 ## DEC-044 Holdings scope and gold karats
 
-- **Status** — Accepted owner decision, 2026-12-13, relayed by the orchestrating session. Implemented under TASK-004A2; review pending.
+- **Status** — Accepted owner decision, 2026-12-13, relayed by the orchestrating session. Implemented under TASK-004A2 and accepted in `v0.12.0`.
 - **Approval and scope** — TASK-004A2 delivers the observation service and a small account update form; the account page and money in/out stay in TASK-041. All MVP assets are included: TRY, USD and EUR currency assets and gold by gram or as çeyrek, yarım and tam coins. A second account kind, `investment`, is added next to `savings`. The estimate is revised from 2 h to 8 h.
 - **Related records** — FR-003, FR-004, FR-037, FR-049, BR-002, [Backlog](planning/BACKLOG.md), [TASK-004A2 review](testing/TASK-004A2_REVIEW.md).
 

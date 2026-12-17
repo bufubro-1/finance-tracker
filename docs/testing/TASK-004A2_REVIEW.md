@@ -1,11 +1,11 @@
 # TASK-004A2 — Complete balance and holding observations review
 
-Status: **Implemented; independent review accepted (round 2, 2026-12-13). Owner acceptance pending at the Human Review Gate.**
+Status: **Implemented; independent review accepted (round 2, 2026-12-13). On 2026-12-17 the owner accepted the task and approved integration as `v0.12.0`.**
 
 ## Authorization and baseline
 
 - Owner authorization of 2026-12-13, relayed by the orchestrating session; scope recorded in [DEC-044](../DECISION_LOG.md#dec-044-holdings-scope-and-gold-karats).
-- Baseline `d7e1e93`, branch `feat/TASK-004A2-holdings`, worktree `/tmp/finance-tracker-task-004a2`. The package version is not bumped here.
+- Baseline `d7e1e93`, branch `feat/TASK-004A2-holdings`, worktree `/tmp/finance-tracker-task-004a2`. The acceptance commit sets the package version to 0.12.0.
 
 ## Scope
 
@@ -61,7 +61,7 @@ Another owner's account returns 404 and foreign or missing account and asset ids
 
 ## Remaining approvals
 
-Independent review, owner acceptance at the Human Review Gate, then commit, integration and version tag.
+None. The independent review and the owner acceptance are complete; see Owner acceptance.
 
 ## Round 2
 
@@ -96,7 +96,11 @@ After acceptance the orchestrating session made two small changes, re-verified b
 - The stale-version message now points to the reopen link instead of asking for a page refresh, which would re-POST.
 - The package tables in the Backlog, Project Schedule and WBS carry the 6 h re-estimate (36 h to 42 h); the package total is 304 h.
 
-Open: owner acceptance, owner confirmation of the CHARTER.md baseline change, hosted CI and ARM64, and a visual check of the update form. A raw ORM create with `Decimal("-0")` fails the SQLite text CHECK while PostgreSQL stores 0; no service path reaches it.
+Open at that point: owner acceptance, owner confirmation of the CHARTER.md baseline change, hosted CI and ARM64, and a visual check of the update form. A raw ORM create with `Decimal("-0")` fails the SQLite text CHECK while PostgreSQL stores 0; no service path reaches it.
+
+## Owner acceptance
+
+On 2026-12-17 the owner accepted the task, including the CHARTER.md baseline change to 304 h, and authorized the merge, push and `v0.12.0` tag. Before acceptance, `main` with Django 5.2.20 was merged into the branch because the dependency audit failed on Django 5.2.19. Hosted CI (tests, dependency audit, CodeQL) and the ARM64 container build passed at `7a74992`. The owner was told that the update form had no interactive browser check.
 
 ## Known gaps
 
@@ -107,4 +111,4 @@ Open: owner acceptance, owner confirmation of the CHARTER.md baseline change, ho
 - Five asset rows per submission. No history view, prices, valuation, archive or rename.
 - Reversing migration 0003 fails if `investment` accounts exist.
 - Dates use the UTC date; no user timezone yet.
-- ARM64 and the hosted CI run were not exercised.
+- The update form had no interactive browser check, only the screenshots listed above.

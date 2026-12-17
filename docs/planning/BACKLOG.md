@@ -161,12 +161,13 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-004A2 — Complete balance and holding observations
 
-- **Type / priority / status:** Executable leaf / Must / In Review (2026-12-13, branch `feat/TASK-004A2-holdings`; independent review accepted in round 2; owner acceptance pending; owner scope in [DEC-044](../DECISION_LOG.md#dec-044-holdings-scope-and-gold-karats)).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated (`v0.12.0`). See the [TASK-004A2 review](../testing/TASK-004A2_REVIEW.md) and [DEC-044](../DECISION_LOG.md#dec-044-holdings-scope-and-gold-karats).
 - **WBS / estimate:** 2.1.1.2 / 8 h (2 h before [DEC-044](../DECISION_LOG.md#dec-044-holdings-scope-and-gold-karats)), focused tests and notes included.
 - **Dependencies:** TASK-004A1, TASK-003.
 - **Related requirements:** FR-003, FR-004, FR-032, FR-037, FR-049, NFR-005; applicable tests in RTM.
 - **Acceptance criteria:** Extend the existing form/model path to full account holdings and dated observations; exact validation, atomicity, conflict detection and replay service tests use the shared PostgreSQL foundation. Preserve the prototype workflow.
 - **Decision gates:** OQ-002, OQ-007.
+- **Accepted evidence:** owner accepted on 2026-12-17; Red review accepted in round 2; full suite 413 passed with PostgreSQL 17; hosted CI and ARM64 passed at `7a74992`; [review record](../testing/TASK-004A2_REVIEW.md).
 
 ### TASK-004B — Account lifecycle and observation revision
 
