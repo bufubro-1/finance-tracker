@@ -1,6 +1,6 @@
 # TASK-041 review — Account page and money flow
 
-Status: **Accepted by the owner on 2026-12-20; independent review Ready in round 2. Feature commit `f30225e`.**
+Status: **Accepted by the owner on 2026-12-20; independent review Ready in round 2. Feature commit `f30225e`, merged to `main` as `c92afbe`; CI and ARM64 container workflows passed; tagged `v0.16.0`.**
 
 ## Scope
 
