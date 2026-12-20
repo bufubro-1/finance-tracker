@@ -38,6 +38,7 @@ The accepted local runtime includes the historical TASK-001 Streamlit shell, the
 - [Context management](agents/CONTEXT_MANAGEMENT.md) covers instruction discovery, source retrieval and handoff.
 - [Delegation](agents/DELEGATION.md) defines authorized task partitioning and accountability.
 - [AI review](agents/AI_REVIEW.md) defines review scope and how to report findings.
+- [Review checklist](agents/REVIEW.md) gives reviewers, including Gemini agents, the checks and report format.
 - [Verification](agents/VERIFICATION.md) defines check selection and evidence reporting.
 
 ## Acceptance and history
