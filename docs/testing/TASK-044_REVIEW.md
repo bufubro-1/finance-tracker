@@ -1,6 +1,6 @@
 # TASK-044 review — Single-unit accounts and first-run setup
 
-Status: **Accepted by the owner on 2026-12-20; independent review Ready in round 2. Feature commit `c146f71`.**
+Status: **Accepted by the owner on 2026-12-20; independent review Ready in round 2. Feature commit `c146f71`, merged to `main` as `006b666`; CI and ARM64 container workflows passed; tagged `v0.15.0`.**
 
 ## Scope
 

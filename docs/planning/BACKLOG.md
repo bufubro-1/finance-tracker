@@ -191,7 +191,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-044 — Single-unit accounts and first-run setup
 
-- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.15.0`); integration evidence follows the merge. See the [TASK-044 review](../testing/TASK-044_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated (`v0.15.0`). See the [TASK-044 review](../testing/TASK-044_REVIEW.md).
 - **WBS / estimate:** 2.7 / 8 h, focused tests and notes included; added to the baseline by [DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup).
 - **Dependencies:** TASK-028, TASK-004B.
 - **Related requirements:** FR-003, FR-004, FR-037, NFR-004, NFR-012; [DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup).
