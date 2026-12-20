@@ -9,6 +9,7 @@ from finance_tracker.finance_rules import parse_decimal
 
 SUPPORTED_CURRENCIES = ("TRY", "USD", "EUR")
 DEFAULT_REPORTING_CURRENCY = "USD"
+DEFAULT_TIMEZONE = "Europe/Istanbul"
 PROTOTYPE_SCALE = 2
 ACCOUNT_UNITS = {"TRY": "TL", "USD": "USD", "EUR": "EUR", "gold": "Gram altın"}
 MAX_MINOR = 2**63 - 1

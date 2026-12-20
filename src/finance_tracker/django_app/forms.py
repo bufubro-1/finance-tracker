@@ -2,6 +2,8 @@
 
 from django import forms
 
+from finance_tracker.finance_rules import parse_money_minor
+
 from .account_rules import (
     ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, SUPPORTED_CURRENCIES,
     clean_account_name, parse_opening_balance, parse_quantity,
@@ -141,3 +143,56 @@ class AccountArchiveForm(forms.Form):
 
     def clean_archived(self):
         return self.cleaned_data["archived"] == "1"
+
+
+class MoneyFlowForm(forms.Form):
+    amount = forms.CharField(
+        label="Tutar", max_length=64,
+        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
+    )
+    direction = forms.ChoiceField(choices=[("add", "Para ekle"), ("withdraw", "Para çek")])
+    expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+    submission_key = forms.UUIDField(widget=forms.HiddenInput)
+
+    def __init__(self, *args, unit="USD", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.unit = unit
+        if unit == "gold":
+            self.fields["amount"].help_text = (
+                "Gram cinsinden tutar girin; ondalık için nokta kullanın (en fazla 8 ondalık basamak, örnek: 0.5)."
+            )
+            self.fields["amount"].widget.attrs["placeholder"] = "0.5"
+        else:
+            unit_name = ACCOUNT_UNITS.get(unit, unit)
+            self.fields["amount"].help_text = (
+                f"{unit_name} biriminde tutar girin; ondalık için nokta kullanın (en fazla 2 ondalık basamak, örnek: 100.00)."
+            )
+            self.fields["amount"].widget.attrs["placeholder"] = "100.00"
+
+    def clean_amount(self):
+        value = self.cleaned_data["amount"].strip()
+        if self.unit == "gold":
+            try:
+                quantity = parse_quantity(value)
+            except ValueError:
+                raise forms.ValidationError(
+                    "Sıfırdan büyük bir gram miktarı girin; ondalık için nokta kullanın, en fazla 8 ondalık basamak."
+                ) from None
+            if quantity <= 0:
+                raise forms.ValidationError("Sıfırdan büyük bir gram miktarı girin.")
+            return value
+        try:
+            minor = parse_money_minor(value, self.unit)
+        except ValueError:
+            raise forms.ValidationError(
+                "Sıfırdan büyük bir tutar girin; ondalık için nokta kullanın, en fazla 2 ondalık basamak."
+            ) from None
+        if minor <= 0:
+            raise forms.ValidationError("Sıfırdan büyük bir tutar girin.")
+        return value
+
+
+class MoneyFlowUndoForm(forms.Form):
+    movement_id = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+    expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+    submission_key = forms.UUIDField(widget=forms.HiddenInput)

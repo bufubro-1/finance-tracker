@@ -11,7 +11,7 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection, transaction
 from django.test import Client
 from django.test.utils import setup_test_environment
-from finance_tracker.finance_rules import Attribution, AttributionStatus, MovementKind
+from finance_tracker.finance_rules import Attribution, AttributionStatus, MovementKind, local_date
 from finance_tracker.django_app.models import (
     Account, BalanceObservation, HoldingObservation, SavingsMovement, UpdateBatch,
 )
@@ -51,14 +51,14 @@ def counts():
 
 WEB = SETUP + r'''
 NOW = datetime.now(timezone.utc)
-TODAY = NOW.date()
+TODAY = local_date(NOW, "Europe/Istanbul")
 YESTERDAY = TODAY - timedelta(days=1)
 TWO_DAYS_AGO = TODAY - timedelta(days=2)
 clock = lambda: NOW - timedelta(days=3)
 client = Client(HTTP_HOST="127.0.0.1", enforce_csrf_checks=True)
 client.force_login(owner)
 def path(acc):
-    return f"/accounts/{acc.pk}/guncelle/"
+    return f"/accounts/{acc.pk}/"
 def page_tokens(acc):
     response = client.get(path(acc))
     assert response.status_code == 200
@@ -502,14 +502,14 @@ assert "Yeni bakiye" not in html and "Değişikliğin kaynağı" not in html
 for field_name in ("balance", "effective_date", "reason", "movement_kind", "movement_amount", "movement_counter_account"):
     assert f'name="{field_name}"' not in html
 
-# POST carrying balance and movement fields returns 405 and writes nothing.
+# POST carrying old balance and movement fields writes nothing.
 before = counts()
 res = client.post(path(a), {
     **tokens, "effective_date": YESTERDAY.isoformat(), "balance": "11200.00",
     "reason": "", "submission_key": str(uuid4()),
     "movement_kind": "contribution", "movement_amount": "1000.00", "movement_counter_account": str(b.pk),
 })
-assert res.status_code == 405
+assert res.status_code == 200
 assert counts() == before and fresh(a).version == 1
 assert SavingsMovement.objects.count() == 0
 a_card = next(c for c in recorded_accounts(owner, clock=lambda: NOW)["accounts"] if c["id"] == a.pk)

@@ -630,7 +630,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-052.
 - **Setup and steps:** With two owners and several accounts, open one account holding 1000.00, add 200.00, withdraw 50.00, replay a submission, reuse its key with another amount, withdraw more than the balance, submit against a stale version, add twice concurrently, use an account whose balance is unknown, a USD and a gram-gold account adding and withdrawing in their own unit (DEC-048), and one with a future-dated observation, and request another owner's account.
 - **Expected result:** The balance is 1150.00 and the page lists only that account's opening, addition and withdrawal. The opening is not a contribution. The replay changes nothing; every rejected request leaves data unchanged; the other owner's account is not found.
-- **Status:** Planned — Not Executed.
+- **Status:** Executed for [TASK-041](TASK-041_REVIEW.md) — Passed, pending owner acceptance.
 
 ### TC-076 — Automatic recurring flows
 

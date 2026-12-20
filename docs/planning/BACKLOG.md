@@ -200,7 +200,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-041 — Account page and money flow
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.16.0`). See the [TASK-041 review](../testing/TASK-041_REVIEW.md).
 - **WBS / estimate:** 2.6.1 / 8 h, focused tests and notes included; added to the baseline by [DEC-040](../DECISION_LOG.md#dec-040-account-money-flow-and-recurring-flows).
 - **Dependencies:** TASK-040, TASK-004B, TASK-028, TASK-044.
 - **Related requirements:** FR-052, BR-025, NFR-004, NFR-005, NFR-008; TC-075.

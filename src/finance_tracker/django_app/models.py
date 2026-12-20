@@ -11,7 +11,7 @@ from django.db import models
 
 from finance_tracker.finance_rules import CURRENCY_SCALES, MovementKind
 
-from .account_rules import ACCOUNT_UNITS, MAX_MINOR, SUPPORTED_CURRENCIES
+from .account_rules import ACCOUNT_UNITS, DEFAULT_TIMEZONE, MAX_MINOR, SUPPORTED_CURRENCIES
 from .fields import ExactDecimalField
 
 ACCOUNT_KINDS = {"savings": "Birikim", "investment": "Yatırım"}
@@ -37,6 +37,7 @@ class UserSettings(models.Model):
     owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     reporting_currency = models.CharField(max_length=3)
     minor_unit_scale = models.PositiveSmallIntegerField()
+    timezone = models.CharField(max_length=64, default=DEFAULT_TIMEZONE, db_default=DEFAULT_TIMEZONE)
 
     class Meta:
         constraints = [models.CheckConstraint(

@@ -1,0 +1,117 @@
+{% extends 'prototype/base.html' %}
+{% block title %}{{ account.name }}{% endblock %}
+{% block content %}
+<p class="eyebrow">{{ account.kind_label }} hesabı · Birim: {{ account.unit_label }}{% if is_archived %} · Arşivlendi{% endif %}</p>
+<h1>{{ account.name }}</h1>
+<p class="balance">{% if account.balance != None %}<span class="currency">{{ account.currency }}</span> {{ account.balance }}{% elif account.unit_balance != None %}{{ account.unit_balance }}{% else %}Bilinmiyor{% endif %}</p>
+<p><a href="{% url 'accounts' %}">Hesaplara dön</a></p>
+{% if saved %}<div class="success-state" role="status">Deneme hesabınız kaydedildi.</div>{% endif %}
+{% if added %}<div class="success-state" role="status">Para ekleme işlemi kaydedildi.</div>{% endif %}
+{% if withdrawn %}<div class="success-state" role="status">Para çekme işlemi kaydedildi.</div>{% endif %}
+{% if undone %}<div class="success-state" role="status">İşlem geri alındı.</div>{% endif %}
+{% if renamed %}<div class="success-state" role="status">Hesap adı güncellendi.</div>{% endif %}
+{% if archived_notice %}<div class="success-state" role="status">Hesap arşivlendi.</div>{% endif %}
+{% if unarchived %}<div class="success-state" role="status">Hesap arşivden çıkarıldı.</div>{% endif %}
+{% if is_archived %}
+<p class="intro">Bu hesap arşivlenmiştir. Geçmiş akışı aşağıda görebilir veya hesabı arşivden çıkarabilirsiniz.</p>
+{% if flow_form and flow_form.errors %}<div class="form-errors" role="alert" tabindex="-1">{{ flow_form.non_field_errors }}{{ flow_form.amount.errors }}{{ flow_form.direction.errors }}</div>{% endif %}
+{% if rename_form and rename_form.non_field_errors %}<div class="form-errors" role="alert" tabindex="-1">{{ rename_form.non_field_errors }}</div>{% endif %}
+{% elif account.value_known %}
+<section class="creation-panel" aria-labelledby="flow-form-heading">
+  <h2 id="flow-form-heading">Para ekle veya çek</h2>
+  <form method="post" action="{% url 'account_detail' account.id %}" class="account-form">
+    {% csrf_token %}
+    {% if flow_form.errors %}<div class="form-errors" role="alert" tabindex="-1"><p>Lütfen aşağıdaki hataları düzeltin. Girdiğiniz bilgiler korundu.</p>{{ flow_form.non_field_errors }}{% for hidden in flow_form.hidden_fields %}{{ hidden.errors }}{% endfor %}{% if flow_form.direction.errors %}{{ flow_form.direction.errors }}{% endif %}{% if reopen %}<p><a class="row-action" href="{% url 'account_detail' account.id %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
+    {% include 'prototype/form_field.html' with field=flow_form.amount only %}
+    {{ flow_form.expected_version }}{{ flow_form.submission_key }}
+    <div class="form-actions">
+      <button class="button" type="submit" name="direction" value="add">Para ekle</button>
+      <button class="logout-button" type="submit" name="direction" value="withdraw">Para çek</button>
+    </div>
+  </form>
+</section>
+{% else %}
+{% if flow_form and flow_form.errors %}<div class="form-errors" role="alert" tabindex="-1">{{ flow_form.non_field_errors }}{{ flow_form.amount.errors }}{{ flow_form.direction.errors }}</div>{% endif %}
+<p class="muted">Bu hesabın güncel bakiyesi bilinmediği için para ekleme veya çekme yapılamaz.</p>
+{% endif %}
+<section class="page-section" aria-labelledby="flow-heading">
+  <h2 id="flow-heading">Akış</h2>
+  {% if undo_error %}<div class="form-errors" role="alert" tabindex="-1"><p>{{ undo_error }}</p>{% if undo_reopen %}<p><a class="row-action" href="{% url 'account_detail' account.id %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
+  {% if history %}
+  <div class="table-card table-responsive table-scroll">
+    <table class="table">
+      <caption class="sr-only">{{ account.name }} hesap akışı</caption>
+      <thead>
+        <tr>
+          <th scope="col">İşlem</th>
+          <th scope="col">Bakiye</th>
+          <th scope="col">Tarih</th>
+          <th scope="col">Kayıt zamanı</th>
+          {% if not is_archived %}<th scope="col"><span class="sr-only">Geri al</span></th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+      {% for row in history %}
+        <tr>
+          <td>
+            {{ row.flow_label }}
+            {% if row.movement %}<div class="muted">{% if row.currency %}{{ row.currency }} {% endif %}{{ row.movement.amount }}{% if row.movement.counter_account %} · {{ row.movement.counter_account }}{% endif %}{% if row.movement.withdrawn %} (geri alındı){% endif %}</div>{% endif %}
+          </td>
+          <td class="text-nowrap">{% if row.currency %}{{ row.currency }} {% endif %}{{ row.value }}</td>
+          <td class="text-nowrap">{{ row.effective_date|date:"Y-m-d" }}</td>
+          <td class="text-nowrap">{{ row.recorded_local }}</td>
+          {% if not is_archived %}
+          <td>
+            {% if row.can_undo %}
+            <form method="post" action="{% url 'undo_money_flow' account.id %}">
+              {% csrf_token %}
+              <input type="hidden" name="movement_id" value="{{ row.movement_id }}">
+              <input type="hidden" name="expected_version" value="{{ account.version }}">
+              <input type="hidden" name="submission_key" value="{{ row.undo_key }}">
+              <button type="submit" class="logout-button">Geri al<span class="sr-only">: {{ row.flow_label }} {% if row.currency %}{{ row.currency }} {% endif %}{{ row.movement.amount }}</span></button>
+            </form>
+            {% else %}—{% endif %}
+          </td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">Henüz kayıtlı işlem yok.</p>
+  {% endif %}
+</section>
+{% if is_archived %}
+<section class="creation-panel" aria-labelledby="unarchive-heading">
+  <h2 id="unarchive-heading">Arşivden çıkar</h2>
+  <form method="post" action="{% url 'archive_account' account.id %}" class="account-form">
+    {% csrf_token %}
+    {% if archive_form.errors %}<div class="form-errors" role="alert" tabindex="-1">{{ archive_form.non_field_errors }}{% for hidden in archive_form.hidden_fields %}{{ hidden.errors }}{% endfor %}{% if reopen %}<p><a class="row-action" href="{% url 'account_detail' account.id %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
+    {{ archive_form.archived }}{{ archive_form.expected_version }}
+    <div class="form-actions"><button class="button" type="submit">Arşivden çıkar</button><a href="{% url 'accounts' %}">Hesaplara dön</a></div>
+  </form>
+</section>
+{% else %}
+<section class="creation-panel" aria-labelledby="rename-heading">
+  <h2 id="rename-heading">Hesap adını değiştir</h2>
+  <form method="post" action="{% url 'rename_account' account.id %}" class="account-form">
+    {% csrf_token %}
+    {% if rename_form.errors %}<div class="form-errors" role="alert" tabindex="-1"><p>Lütfen aşağıdaki hataları düzeltin. Girdiğiniz bilgiler korundu.</p>{{ rename_form.non_field_errors }}{% for hidden in rename_form.hidden_fields %}{{ hidden.errors }}{% endfor %}{% if reopen %}<p><a class="row-action" href="{% url 'account_detail' account.id %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
+    {% include 'prototype/form_field.html' with field=rename_form.name only %}
+    {{ rename_form.expected_version }}
+    <div class="form-actions"><button class="button" type="submit">Adı kaydet</button></div>
+  </form>
+</section>
+<section class="creation-panel" aria-labelledby="archive-heading">
+  <h2 id="archive-heading">Hesabı arşivle</h2>
+  <p class="muted">Arşivlenen hesap ana listeden ve toplamdan çıkarılır; geçmiş kayıtları korunur ve istediğiniz zaman arşivden çıkarabilirsiniz.</p>
+  <form method="post" action="{% url 'archive_account' account.id %}" class="account-form">
+    {% csrf_token %}
+    {% if archive_form.errors %}<div class="form-errors" role="alert" tabindex="-1">{{ archive_form.non_field_errors }}{% for hidden in archive_form.hidden_fields %}{{ hidden.errors }}{% endfor %}{% if reopen %}<p><a class="row-action" href="{% url 'account_detail' account.id %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
+    {{ archive_form.archived }}{{ archive_form.expected_version }}
+    <div class="form-actions"><button class="logout-button" type="submit">Arşivle</button></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

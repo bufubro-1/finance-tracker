@@ -17,7 +17,7 @@ from django.db import IntegrityError, transaction
 from django.test import Client
 from django.test.utils import setup_test_environment
 
-from finance_tracker.finance_rules import Attribution, AttributionStatus
+from finance_tracker.finance_rules import Attribution, AttributionStatus, local_date
 from finance_tracker.django_app.models import (
     ACCOUNT_UNITS, Account, Asset, BalanceObservation, HoldingObservation,
     SavingsMovement, UpdateBatch, UserSettings,
@@ -67,7 +67,7 @@ def counts():
 
 WEB = SETUP + r'''
 NOW = datetime.now(timezone.utc)
-TODAY = NOW.date()
+TODAY = local_date(NOW, "Europe/Istanbul")
 YESTERDAY = TODAY - timedelta(days=1)
 clock = lambda: NOW
 client = Client(HTTP_HOST="127.0.0.1", enforce_csrf_checks=True)
@@ -490,12 +490,16 @@ assert "100.00" in dash_html and "0.5 Gram altın" in dash_html and "Eksik" in d
 from finance_tracker.django_app import forms as app_forms
 assert not hasattr(app_forms, "AccountUpdateForm")
 
-# Account detail page for gold account: heading with unit, recorded value, no balance form, no "(USD)", no holdings.js.
-utok, gold_page = csrf(client, f"/accounts/{gold_acc.pk}/guncelle/")
+# Removed /accounts/<pk>/guncelle/ returns 404.
+assert client.get(f"/accounts/{gold_acc.pk}/guncelle/").status_code == 404
+assert client.get(f"/accounts/{usd_acc.pk}/guncelle/").status_code == 404
+
+# Account detail page for gold account: heading with unit, recorded value, no old balance form, no "(USD)", no holdings.js.
+utok, gold_page = csrf(client, f"/accounts/{gold_acc.pk}/")
 gold_html = gold_page.content.decode()
 assert "(USD)" not in gold_html and "holdings.js" not in gold_html
-assert "Hesap ayrıntıları" in gold_html and "Birim: Gram altın" in gold_html and "0.5 Gram altın" in gold_html
-assert "Hesap adını değiştir" in gold_html and "Hesabı arşivle" in gold_html and "Değişiklik geçmişi" in gold_html
+assert "Birim: Gram altın" in gold_html and "0.5 Gram altın" in gold_html
+assert "Hesap adını değiştir" in gold_html and "Hesabı arşivle" in gold_html and "Akış" in gold_html
 for gone in (
     "Yeni bakiye", "Güncellemeyi kaydet", "· Güncelle", "Hesabı güncelle",
     'name="balance"', 'name="effective_date"', 'name="reason"',
@@ -504,9 +508,9 @@ for gone in (
 ):
     assert gone not in gold_html, gone
 
-# POST to /accounts/<pk>/guncelle/ for gold account returns 405 and writes nothing.
+# POST carrying old balance/holding fields to /accounts/<pk>/ writes nothing.
 before = counts()
-post_gold = client.post(f"/accounts/{gold_acc.pk}/guncelle/", {
+post_gold = client.post(f"/accounts/{gold_acc.pk}/", {
     "csrfmiddlewaretoken": utok,
     "effective_date": YESTERDAY.isoformat(),
     "balance": "1.25000001",
@@ -517,17 +521,17 @@ post_gold = client.post(f"/accounts/{gold_acc.pk}/guncelle/", {
     "mode_1": "add",
     "quantity_1": "99",
 })
-assert post_gold.status_code == 405
+assert post_gold.status_code == 200
 assert counts() == before and Account.objects.get(pk=gold_acc.pk).version == 1
 
-# Account detail page for USD (reporting) account has no balance form and rejects POST without writing.
-utok2, usd_page = csrf(client, f"/accounts/{usd_acc.pk}/guncelle/")
+# Account detail page for USD (reporting) account has no old balance form and rejects old fields without writing.
+utok2, usd_page = csrf(client, f"/accounts/{usd_acc.pk}/")
 usd_html = usd_page.content.decode()
 assert "(USD)" not in usd_html and "holdings.js" not in usd_html
-assert "Hesap ayrıntıları" in usd_html and "Birim: USD" in usd_html and "USD 100.00" in usd_html
+assert "Birim: USD" in usd_html and "USD 100.00" in usd_html
 for gone in ("Yeni bakiye", "Güncellemeyi kaydet", 'name="balance"', 'name="effective_date"', 'name="reason"'):
     assert gone not in usd_html, gone
-post_usd = client.post(f"/accounts/{usd_acc.pk}/guncelle/", {
+post_usd = client.post(f"/accounts/{usd_acc.pk}/", {
     "csrfmiddlewaretoken": utok2,
     "effective_date": YESTERDAY.isoformat(),
     "balance": "150.75",
@@ -535,7 +539,7 @@ post_usd = client.post(f"/accounts/{usd_acc.pk}/guncelle/", {
     "expected_version": "1",
     "submission_key": str(uuid4()),
 })
-assert post_usd.status_code == 405
+assert post_usd.status_code == 200
 assert counts() == before and Account.objects.get(pk=usd_acc.pk).version == 1
 ''')
 

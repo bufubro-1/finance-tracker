@@ -283,7 +283,7 @@ for name in ("Maximum one", "Maximum two"):
 assert client.get("/").context["total_balance"] == "184,467,440,737,095,516.14"
 for observation in BalanceObservation.objects.all():
     assert observation.cash_minor == 2**63 - 1
-    assert str(observation.effective_date) == "2026-11-04"
+    assert str(observation.effective_date) == "2026-11-05"
     assert observation.recorded_at == instant.astimezone(timezone.utc)
 try:
     create_savings_account(owner, name="Invalid clock", unit="USD", opening_balance="1",
