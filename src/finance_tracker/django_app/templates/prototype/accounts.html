@@ -6,7 +6,6 @@
 <p class="intro">Hesap adlarını, para birimlerini ve bakiyelerini bir arada görün.</p>
 <p><a class="button" href="{% url 'create_account' %}">Hesap oluştur</a></p>
 {% if saved %}<div class="success-state" role="status">Deneme hesabınız kaydedildi. Açılış bakiyesini aşağıda ve Genel Bakış sayfasında görebilirsiniz.</div>{% endif %}
-{% if updated %}<div class="success-state" role="status">Güncelleme kaydedildi.</div>{% endif %}
 {% if renamed %}<div class="success-state" role="status">Hesap adı güncellendi.</div>{% endif %}
 {% if archived_notice %}<div class="success-state" role="status">Hesap arşivlendi.</div>{% endif %}
 {% if unarchived %}<div class="success-state" role="status">Hesap arşivden çıkarıldı.</div>{% endif %}
@@ -14,13 +13,13 @@
 <section aria-labelledby="saved-heading">
   <h2 id="saved-heading">Kaydedilen deneme hesapları</h2>
   <ul class="account-list">
-    {% for account in accounts %}{% include 'prototype/account_card.html' with name=account.name currency=account.currency balance=account.balance effective_date=account.effective_date id=account.id kind_label=account.kind_label updated=account.updated holdings=account.holdings only %}{% endfor %}
+    {% for account in accounts %}{% include 'prototype/account_card.html' with name=account.name currency=account.currency balance=account.balance unit_balance=account.unit_balance unit_label=account.unit_label effective_date=account.effective_date id=account.id kind_label=account.kind_label updated=account.updated holdings=account.holdings only %}{% endfor %}
   </ul>
   {% if total_complete %}
   <p class="recorded-total">Toplam kayıtlı bakiye: <strong>{{ currency }} {{ total_balance }}</strong></p>
-  {% elif cash_complete %}
+  {% elif cash_complete and chart.slices %}
   <p class="recorded-total">Toplam kayıtlı nakit: <strong>{{ currency }} {{ total_balance }}</strong></p>
-  {% else %}
+  {% elif not cash_complete %}
   <p role="status">Kayıtlı nakit bakiyesi eksik. Bir hesabın nakit bilgileri eksik veya desteklenmiyor.</p>
   {% endif %}
   {% if unpriced_holdings %}
@@ -35,6 +34,7 @@
   {% else %}
   <h2 id="empty-heading">Henüz kaydedilmiş hesap yok</h2>
   <p>İlk deneme hesabınızı oluşturun. Kayıtlı bakiyeniz burada ve Genel Bakış sayfasında görünecek.</p>
+  <p><a class="row-action" href="{% url 'onboarding' %}">Hızlı başlangıç kurulumunu aç</a></p>
   {% endif %}
 </section>
 {% endif %}
@@ -45,7 +45,7 @@
     {% for account in archived %}
     <li class="account-row">
       <div class="account-main">
-        <p class="eyebrow">Arşivlendi · Deneme hesabı{% if account.kind_label %} · {{ account.kind_label }}{% endif %}</p>
+        <p class="eyebrow">Arşivlendi · Deneme hesabı{% if account.kind_label %} · {{ account.kind_label }}{% endif %}{% if account.unit_label %} · {{ account.unit_label }}{% endif %}</p>
         <h3>{{ account.name }}</h3>
         <p><a class="row-action" href="{% url 'update_account' account.id %}">Geçmiş<span class="sr-only">: {{ account.name }}</span></a></p>
       </div>

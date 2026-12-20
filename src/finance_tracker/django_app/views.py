@@ -1,4 +1,4 @@
-"""Invitation, recovery and synthetic account pages; owner context comes from the session."""
+"""Invitation, recovery, onboarding and synthetic account pages; owner context comes from the session."""
 
 from uuid import uuid4
 
@@ -11,15 +11,19 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from .forms import AccountArchiveForm, AccountCreationForm, AccountRenameForm, AccountUpdateForm
+from .account_rules import ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, SUPPORTED_CURRENCIES
+from .forms import (
+    AccountArchiveForm, AccountCreationForm, AccountRenameForm, OnboardingForm,
+)
 from .identity import services as identity
 from .identity.forms import InvitationForm, NewPasswordForm, VerifiedPasswordResetForm
 from .mfa_views import start_pending
 from .models import ACCOUNT_KINDS, Account, UserSettings
 from .services import (
-    CreationError, UpdateError, account_history, create_savings_account,
-    record_account_update, recorded_accounts, rename_account as rename_account_service,
-    require_owner, set_account_archived, utc_now,
+    CreationError, CurrencyLockedError, UpdateError, account_history,
+    complete_onboarding, create_savings_account,
+    recorded_accounts, rename_account as rename_account_service,
+    require_owner, set_account_archived, set_reporting_currency,
 )
 
 
@@ -30,6 +34,13 @@ def csrf_failure(request, reason=""):
 
 
 class RoleLoginView(LoginView):
+    def get_default_redirect_url(self):
+        user = self.request.user
+        if (user.is_authenticated and not user.is_staff and not user.is_superuser
+                and not UserSettings.objects.filter(owner=user).exists()):
+            return reverse("onboarding")
+        return super().get_default_redirect_url()
+
     def form_valid(self, form):
         user = form.get_user()
         if user.is_staff:  # DEC-034: a password alone never signs an Admin in.
@@ -95,6 +106,51 @@ class VerifiedPasswordResetConfirmView(PasswordResetConfirmView):
 
 
 @never_cache
+@login_required
+@require_http_methods(["GET", "POST"])
+def onboarding(request):
+    require_owner(request.user)
+    has_accounts = Account.objects.filter(owner=request.user).exists()
+    if request.method == "GET":
+        if has_accounts:
+            return redirect("dashboard")
+        preferences = UserSettings.objects.filter(owner=request.user).first()
+        initial_currency = (
+            preferences.reporting_currency
+            if preferences and preferences.reporting_currency in SUPPORTED_CURRENCIES
+            else DEFAULT_REPORTING_CURRENCY
+        )
+        form = OnboardingForm(initial={
+            "reporting_currency": initial_currency,
+            "submission_key": uuid4(),
+        })
+        return render(request, "prototype/onboarding.html", {"active_page": "onboarding", "form": form})
+    if request.POST.get("action") == "skip":
+        if not has_accounts:
+            try:
+                set_reporting_currency(request.user, DEFAULT_REPORTING_CURRENCY)
+            except CurrencyLockedError:
+                pass
+        return redirect("dashboard")
+    form = OnboardingForm(request.POST)
+    if form.is_valid():
+        data = form.cleaned_data
+        amounts = {unit: data[f"amount_{unit}"] for unit in ACCOUNT_UNITS}
+        try:
+            complete_onboarding(
+                request.user,
+                reporting_currency=data["reporting_currency"],
+                amounts=amounts,
+                submission_key=data["submission_key"],
+            )
+        except CreationError as error:
+            form.add_error(error.field, str(error))
+        else:
+            return redirect("dashboard")
+    return render(request, "prototype/onboarding.html", {"active_page": "onboarding", "form": form})
+
+
+@never_cache
 @require_safe
 @login_required
 def dashboard(request):
@@ -111,7 +167,7 @@ def accounts(request):
     # Only acknowledge a saved object owned by this session; never echo query-string names.
     active_ids = {str(card["id"]) for card in context["accounts"]}
     archived_ids = {str(item["id"]) for item in context["archived"]}
-    for flag in ("saved", "updated", "renamed", "unarchived"):
+    for flag in ("saved", "renamed", "unarchived"):
         context[flag] = request.GET.get(flag) in active_ids
     context["archived_notice"] = request.GET.get("archived") in archived_ids
     return render(request, "prototype/accounts.html", context)
@@ -136,24 +192,18 @@ def create_account(request):
     return render(request, "prototype/account_form.html", {"active_page": "create", "form": form})
 
 
-def _render_update_page(request, account, *, update_form=None, rename_form=None, archive_form=None, reopen=False):
+def _render_update_page(request, account, *, rename_form=None, archive_form=None, reopen=False):
     account.refresh_from_db()
     is_archived = account.archived_at is not None
-    today = utc_now().date()
     if is_archived:
         card = {
             "id": account.pk, "name": account.name,
             "kind_label": ACCOUNT_KINDS[account.kind],
-            "balance": None, "currency": None, "holdings": [],
+            "unit_label": ACCOUNT_UNITS[account.unit],
+            "balance": None, "unit_balance": None, "currency": None, "holdings": [],
         }
     else:
         card = next(c for c in recorded_accounts(request.user)["accounts"] if c["id"] == account.pk)
-        if update_form is None:
-            currency = UserSettings.objects.get(owner=request.user).reporting_currency
-            update_form = AccountUpdateForm(
-                currency=currency, today=today,
-                initial={"effective_date": today, "expected_version": account.version, "submission_key": uuid4()},
-            )
         if rename_form is None:
             rename_form = AccountRenameForm(initial={"name": account.name, "expected_version": account.version})
     if archive_form is None:
@@ -163,40 +213,18 @@ def _render_update_page(request, account, *, update_form=None, rename_form=None,
         })
     return render(request, "prototype/account_update.html", {
         "active_page": "accounts", "account": card, "is_archived": is_archived,
-        "form": update_form, "rename_form": rename_form, "archive_form": archive_form,
+        "rename_form": rename_form, "archive_form": archive_form,
         "history": account_history(request.user, account.pk), "reopen": reopen,
     })
 
 
 @never_cache
+@require_safe
 @login_required
-@require_http_methods(["GET", "POST"])
 def update_account(request, pk):
     require_owner(request.user)
     account = get_object_or_404(Account, pk=pk, owner=request.user)
-    if request.method == "GET":
-        return _render_update_page(request, account)
-    today = utc_now().date()
-    form = AccountUpdateForm(
-        request.POST,
-        currency=UserSettings.objects.get(owner=request.user).reporting_currency, today=today,
-        initial={"effective_date": today, "expected_version": account.version, "submission_key": uuid4()},
-    )
-    reopen = False  # a stale or reused form cannot succeed again; only a fresh GET gets a new version and key
-    if form.is_valid():
-        data = form.cleaned_data
-        try:
-            record_account_update(
-                request.user, account_id=account.pk, expected_version=data["expected_version"],
-                effective_date=data["effective_date"], submission_key=data["submission_key"],
-                amount=data["cash"], reason=data["reason"], holdings=data["holdings"],
-            )
-        except UpdateError as error:
-            form.add_error(None, str(error))
-            reopen = error.code in ("stale", "key_conflict")
-        else:
-            return redirect(f"{reverse('accounts')}?updated={account.pk}")
-    return _render_update_page(request, account, update_form=form, reopen=reopen)
+    return _render_update_page(request, account)
 
 
 @never_cache

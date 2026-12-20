@@ -654,7 +654,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-003, FR-004, FR-037; [DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup).
 - **Setup and steps:** Sign in as a new synthetic user; skip the first-run step once and complete it once with another user, choosing a reporting currency and TRY, USD, EUR and gram-gold starting amounts. Open accounts of each unit, try to record a second unit or cash on a non-reporting-currency account through the service and on PostgreSQL, and try to change an account's unit.
 - **Expected result:** The step appears once and can be skipped; the chosen currency locks after the first record. Each account holds only its unit; other units, coins, karats and unit changes are refused without writing. Non-reporting-currency accounts show their own amount and stay unknown in the total. Labels do not repeat the currency in every field.
-- **Status:** Planned — Not Executed.
+- **Status:** Executed for [TASK-044](TASK-044_REVIEW.md) — Passed; owner accepted 2026-12-20.
 
 ## Verification and regressions
 

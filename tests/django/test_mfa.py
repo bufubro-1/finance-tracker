@@ -127,7 +127,7 @@ assert member.is_active
 
 client = browser()
 response = password_step(client, member)
-assert response.status_code == 302 and response.url == "/" and signed_in(client) == str(member.pk)
+assert response.status_code == 302 and response.url == "/baslangic/" and signed_in(client) == str(member.pk)
 ''')
 
 

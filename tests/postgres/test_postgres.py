@@ -18,8 +18,8 @@ def user(n): return User.objects.create_user(f"{n}-{uuid4().hex[:6]}@example.inv
 NOW = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
 TODAY = NOW.date()
 clock = lambda: NOW
-def account(owner, name="A", amount="10.00"):
-    return create_savings_account(owner, name=name, currency="USD", opening_balance=amount, submission_key=uuid4(), clock=clock).account
+def account(owner, name="A", amount="10.00", unit="USD"):
+    return create_savings_account(owner, name=name, unit=unit, opening_balance=amount, submission_key=uuid4(), clock=clock).account
 def change(acc, amount="20.00", version=None, day=date(2026, 12, 9), reason=""):
     return BalanceChange(acc.pk, acc.version if version is None else version, amount, day, reason)
 def rejects(fn, exc=Exception, text=None):
@@ -135,6 +135,7 @@ for o in BalanceObservation.objects.select_related("batch"):
     owner_id, key = keys[o.account_id]
     assert (o.owner_id, o.supersedes_id, o.reason, o.batch.submission_key) == (owner_id, None, "", key) and o.batch.fingerprint == "a" * 64
 assert {a.version for a in Account.objects.all()} == {1}
+assert {a.unit for a in Account.objects.all()} == {"USD"}
 ''')
 
 
@@ -142,7 +143,8 @@ def test_currency_lock_service_and_trigger(migrated, run_pg):
     run_pg(migrated, PRELUDE + r'''
 o = user("fx")
 assert set_reporting_currency(o, "TRY").reporting_currency == "TRY"
-set_reporting_currency(o, "JPY")  # no account yet
+assert set_reporting_currency(o, "EUR").reporting_currency == "EUR"  # no account yet
+rejects(lambda: set_reporting_currency(o, "JPY"), ValueError)
 p = user("lock")
 account(p)
 rejects(lambda: set_reporting_currency(p, "EUR"), CurrencyLockedError)
@@ -315,22 +317,25 @@ def pause(target, name, hold):
         entered.set(); assert hold.wait(60)
         return real(*a, **k)
     return wrapper, entered
-# A: a currency change holds the settings row; account creation must wait, then see EUR and refuse.
+# A: a currency change holds the settings row; account creation must wait, then see EUR and write a USD holding (not cash).
 o = user("a"); set_reporting_currency(o, "USD")
 hold = threading.Event(); wrapper, entered = pause(UserSettings, "save", hold)
 with patch.object(UserSettings, "save", wrapper):
     t1, r1 = in_thread(lambda: set_reporting_currency(o, "EUR"))
     assert entered.wait(30)
-    t2, r2 = in_thread(lambda: create_savings_account(o, name="X", currency="USD", opening_balance="1", submission_key=uuid4(), clock=clock))
+    t2, r2 = in_thread(lambda: create_savings_account(o, name="X", unit="USD", opening_balance="1", submission_key=uuid4(), clock=clock))
     wait_blocked(); assert t2.is_alive()
     hold.set(); t1.join(30); t2.join(30)
-assert not isinstance(r1["value"], Exception) and isinstance(r2["value"], CreationError), (r1, r2)
-assert not Account.objects.filter(owner=o).exists() and UserSettings.objects.get(owner=o).reporting_currency == "EUR"
+assert not isinstance(r1["value"], Exception) and not isinstance(r2["value"], Exception), (r1, r2)
+assert UserSettings.objects.get(owner=o).reporting_currency == "EUR"
+assert not BalanceObservation.objects.filter(owner=o).exists()
+from finance_tracker.django_app.models import HoldingObservation
+assert HoldingObservation.objects.filter(owner=o).count() == 1
 # B: an account creation holds the settings row; a currency change must wait, then see the account and refuse.
 o = user("b"); set_reporting_currency(o, "USD")
 hold = threading.Event(); wrapper, entered = pause(Account.objects, "create", hold)
 with patch.object(Account.objects, "create", wrapper):
-    t1, r1 = in_thread(lambda: create_savings_account(o, name="Y", currency="USD", opening_balance="1", submission_key=uuid4(), clock=clock))
+    t1, r1 = in_thread(lambda: create_savings_account(o, name="Y", unit="USD", opening_balance="1", submission_key=uuid4(), clock=clock))
     assert entered.wait(30)
     t2, r2 = in_thread(lambda: set_reporting_currency(o, "EUR"))
     wait_blocked(); assert t2.is_alive()
@@ -379,7 +384,7 @@ def paused(*a, **k):
     entered.set(); assert hold.wait(60)
     return real(*a, **k)
 with patch.object(Account.objects, "create", paused):
-    t1, r1 = in_thread(lambda: create_savings_account(o, name="First", currency="USD", opening_balance="1", submission_key=uuid4(), clock=clock))
+    t1, r1 = in_thread(lambda: create_savings_account(o, name="First", unit="USD", opening_balance="1", submission_key=uuid4(), clock=clock))
     assert entered.wait(30)  # settings row inserted, uncommitted
     t2, r2 = in_thread(lambda: set_reporting_currency(o, "EUR"))
     wait_blocked(); assert t2.is_alive()
@@ -409,7 +414,9 @@ H_INSERT = ("INSERT INTO django_app_holdingobservation (owner_id, account_id, as
 def test_holdings_same_owner_keys_and_append_only(migrated, run_pg):
     run_pg(migrated, HOLDINGS + r'''
 a, b = user("a"), user("b")
-acc_a, acc_a2, acc_b = account(a), account(a, "A2"), account(b, "B")
+acc_a = account(a, "A", "0", unit="gold")
+acc_a2 = account(a, "A2", "0", unit="gold")
+acc_b = account(b, "B", "0", unit="gold")
 row = hold(a, acc_a, "1").holdings[0]
 theirs = hold(b, acc_b, "1").holdings[0]
 own = (a.pk, acc_a.pk, row.asset_id, row.batch_id)
@@ -420,7 +427,7 @@ raw_fails("holding_batch_same_owner", H_INSERT, (a.pk, acc_a.pk, row.asset_id, t
 silver = get_or_create_asset(a, kind="currency", currency="EUR")
 raw_fails("holding_supersedes_same_chain", H_INSERT, (a.pk, acc_a.pk, row.asset_id, row.batch_id, 1, "2026-01-02", row.pk, "x"))
 raw_fails("holding_supersedes_same_chain", H_INSERT, (a.pk, acc_a2.pk, row.asset_id, row.batch_id, 1, day, row.pk, "x"))
-raw_fails("holding_supersedes_same_chain", H_INSERT, (a.pk, acc_a.pk, silver.pk, row.batch_id, 1, day, row.pk, "x"))
+raw_fails("holding observation asset must match account unit", H_INSERT, (a.pk, acc_a.pk, silver.pk, row.batch_id, 1, day, row.pk, "x"))
 raw_fails("holding_one_root_per_date", H_INSERT, (*own, 1, day, None, ""))
 raw_fails("holding_correction_reason", H_INSERT, (*own, 1, day, row.pk, ""))
 raw_fails("holding_quantity_nonnegative", H_INSERT, (*own, -1, "2026-01-03", None, ""))
@@ -432,30 +439,31 @@ raw_fails("django_app_holdingobservation rows are append-only", "DELETE FROM dja
 raw_fails("django_app_holdingobservation rows are append-only", "TRUNCATE django_app_holdingobservation CASCADE")
 raw_fails("django_app_holdingobservation rows are append-only", "TRUNCATE django_app_asset CASCADE")
 raw_fails("violates foreign key constraint", "DELETE FROM django_app_asset WHERE id=%s", (row.asset_id,))
-assert HoldingObservation.objects.count() == 3
+assert HoldingObservation.objects.count() == 6
 ''')
 
 
 def test_referenced_asset_identity_is_locked(migrated, run_pg):
     run_pg(migrated, HOLDINGS + r'''
-a = user("a"); acc = account(a)
-used = hold(a, acc, "1").holdings[0].asset_id
-free = get_or_create_asset(a, kind="gold", unit="tam", karat=22)
+a = user("a"); acc = account(a, "G", "1", unit="gold")
+used = HoldingObservation.objects.get(account=acc).asset_id
+free = get_or_create_asset(a, kind="currency", currency="TRY")
 msg = "a referenced asset keeps its kind"
 for assignment in ("unit='ceyrek', karat=22", "karat=14, unit='yarim'", "kind='currency', unit='', currency='EUR'"):
     raw_fails(msg, f"UPDATE django_app_asset SET {assignment} WHERE id=%s", (used,))
 with connection.cursor() as c:
-    c.execute("UPDATE django_app_asset SET karat=24 WHERE id=%s", (free.pk,))  # unreferenced: allowed
+    c.execute("UPDATE django_app_asset SET currency='EUR' WHERE id=%s", (free.pk,))  # unreferenced: allowed
 assert Asset.objects.get(pk=used).unit == "gram"
+eur_acc = Account.objects.create(owner=a, name="E", normalized_name="e", unit="EUR", created_at=NOW)
 # an update racing an uncommitted first reference waits for it, then is refused
 batch = UpdateBatch.objects.filter(owner=a).first()
 def change_unit():
     with connection.cursor() as c:
-        c.execute("UPDATE django_app_asset SET karat=14 WHERE id=%s", (free.pk,))
+        c.execute("UPDATE django_app_asset SET currency='TRY' WHERE id=%s", (free.pk,))
 hold_open, inserted = threading.Event(), threading.Event()
 def first_reference():
     with transaction.atomic():
-        HoldingObservation.objects.create(owner=a, account=acc, asset_id=free.pk, batch=batch, quantity=1,
+        HoldingObservation.objects.create(owner=a, account=eur_acc, asset_id=free.pk, batch=batch, quantity=1,
             effective_date=date(2026, 1, 1), recorded_at=NOW)
         inserted.set(); assert hold_open.wait(60)
 t1, r1 = in_thread(first_reference)  # this thread stays outside a transaction: pg_stat_activity is frozen inside one
@@ -465,13 +473,13 @@ wait_blocked(); assert t2.is_alive()
 hold_open.set(); t1.join(30); t2.join(30)
 assert not isinstance(r1.get("value"), Exception), r1
 assert msg in str(box["value"]), box
-assert Asset.objects.get(pk=free.pk).karat == 24
+assert Asset.objects.get(pk=free.pk).currency == "EUR"
 ''')
 
 
 def test_holding_quantity_round_trips_exactly_as_numeric(migrated, run_pg):
     run_pg(migrated, HOLDINGS + r'''
-a = user("a"); acc = account(a)
+a = user("a"); acc = account(a, "G", "0", unit="gold")
 largest = "999999999999999999999999999999.99999999"
 for version, value in enumerate((largest, "0.00000001", "12345678.12345678"), 1):
     row = hold(a, acc, value, day=date(2026, 12, version), version=version).holdings[0]
@@ -484,26 +492,23 @@ for version, value in enumerate((largest, "0.00000001", "12345678.12345678"), 1)
 
 def test_holdings_concurrent_same_key_and_same_new_assets(migrated, run_pg):
     run_pg(migrated, RACE + HOLDINGS[len(PRELUDE):] + r'''
-a = user("a"); acc = account(a)
+a = user("a"); acc = account(a, "G", "0", unit="gold")
 key = uuid4()
-eur = {"kind": "currency", "currency": "EUR"}
 job = lambda: record_account_update(a, account_id=acc.pk, expected_version=1, effective_date=YESTERDAY,
-    submission_key=key, holdings=[(GRAM, "1"), (eur, "2")], clock=clock)
+    submission_key=key, holdings=[(GRAM, "1")], clock=clock)
 out = race([job] * 6)
 assert all(not isinstance(r, Exception) for r in out), out
 assert sum(r.created for r in out) == 1 and len({r.batch.pk for r in out}) == 1
-assert Asset.objects.count() == 2 and HoldingObservation.objects.count() == 2
-# two accounts creating the same two new assets in opposite order neither deadlock nor duplicate
+assert Asset.objects.count() == 1 and HoldingObservation.objects.count() == 2
+# two accounts concurrently creating the same owner asset neither deadlock nor duplicate
 for round_ in range(10):
-    Asset.objects.filter(observations__isnull=True).delete()
     b = user(f"b{round_}")
-    x, y = account(b, "X"), account(b, "Y")
-    jobs = [lambda acc=acc, items=items: record_account_update(b, account_id=acc.pk, expected_version=1,
-                effective_date=YESTERDAY, submission_key=uuid4(), holdings=items, clock=clock)
-            for acc, items in ((x, [(GRAM, "1"), (eur, "1")]), (y, [(eur, "2"), (GRAM, "2")]))]
+    set_reporting_currency(b, "USD")
+    jobs = [lambda i=i: create_savings_account(b, name=f"G{i}", unit="gold", opening_balance=str(i),
+                submission_key=uuid4(), clock=clock) for i in (1, 2)]
     out = race(jobs)
     assert all(not isinstance(r, Exception) for r in out), out
-    assert Asset.objects.filter(owner=b).count() == 2
+    assert Asset.objects.filter(owner=b).count() == 1
 ''')
 
 
@@ -515,8 +520,8 @@ with connection.cursor() as c:
     c.execute("select count(*) from pg_proc where proname in ('ft_asset_identity_lock', 'ft_append_only')")
     assert c.fetchone()[0] == 1  # 0002's function stays
 call_command("migrate", interactive=False, verbosity=0)
-raw_fails("account_known_kind", "INSERT INTO django_app_account (owner_id,name,normalized_name,kind,version,created_at) "
-          "VALUES (%s,'n','n','loan',1,now())", (user("m").pk,))
+raw_fails("account_known_kind", "INSERT INTO django_app_account (owner_id,name,normalized_name,kind,unit,version,created_at) "
+          "VALUES (%s,'n','n','loan','USD',1,now())", (user("m").pk,))
 ''')
 
 
@@ -561,8 +566,10 @@ if acc.archived_at is not None:
 
 def test_concurrent_same_date_adds_serialize_and_never_lose_an_update(migrated, run_pg):
     run_pg(migrated, RACE + HOLDINGS[len(PRELUDE):] + r'''
+from datetime import timedelta
 a = user("a")
-acc = account(a)
+acc = create_savings_account(a, name="TL", unit="TRY", opening_balance="0",
+                             submission_key=uuid4(), clock=lambda: NOW - timedelta(days=1)).account
 TRY = {"kind": "currency", "currency": "TRY"}
 record_account_update(a, account_id=acc.pk, expected_version=1, effective_date=TODAY,
                       submission_key=uuid4(), holdings=[(TRY, "212", "set")], clock=clock)
@@ -587,7 +594,7 @@ second = record_account_update(a, account_id=acc.pk, expected_version=3, effecti
 assert second.holdings[0].quantity == Decimal("362")
 assert second.holdings[0].supersedes_id == wins[0].holdings[0].pk
 assert recorded_accounts(a, clock=clock)["accounts"][0]["holdings"] == ["362 TRY"]
-assert HoldingObservation.objects.filter(account=acc).count() == 3
+assert HoldingObservation.objects.filter(account=acc).count() == 4
 ''')
 
 
@@ -633,4 +640,57 @@ raw_fails("append-only", "UPDATE django_app_savingsmovement SET withdrawn_at = N
 raw_fails("append-only", "DELETE FROM django_app_savingsmovement WHERE id=%s", (m_id,))
 raw_fails("append-only", "TRUNCATE django_app_savingsmovement CASCADE")
 assert SavingsMovement.objects.count() == 2
+''')
+
+
+def test_single_unit_triggers_enforce_unit_immutability_and_matching_writes(migrated, run_pg):
+    run_pg(migrated, HOLDINGS + r'''
+from django.core.management import call_command
+from finance_tracker.django_app.models import SavingsMovement
+a = user("a")
+usd = account(a, "USD", "100.00", unit="USD")
+eur = account(a, "EUR", "50.00", unit="EUR")
+gold = account(a, "Gold", "1.0", unit="gold")
+gold2 = account(a, "Gold2", "2.0", unit="gold")
+batch = UpdateBatch.objects.filter(owner=a).first()
+eur_asset = Asset.objects.get(owner=a, kind="currency", currency="EUR")
+gold_asset = Asset.objects.get(owner=a, kind="gold", unit="gram", karat=0)
+legacy_coin = Asset.objects.create(owner=a, kind="gold", currency="", unit="ceyrek", karat=22)
+
+# 1. Account.unit cannot change once created.
+raw_fails("account unit cannot be changed", "UPDATE django_app_account SET unit='EUR' WHERE id=%s", (usd.pk,))
+raw_fails("account unit cannot be changed", "UPDATE django_app_account SET unit='USD' WHERE id=%s", (gold.pk,))
+
+# 2. BalanceObservation requires account.unit = usersettings.reporting_currency.
+raw_fails("balance observation requires account unit to match reporting currency",
+          INSERT, (a.pk, eur.pk, batch.pk, 100, "2026-12-09", None, ""))
+raw_fails("balance observation requires account unit to match reporting currency",
+          INSERT, (a.pk, gold.pk, batch.pk, 100, "2026-12-09", None, ""))
+
+# 3. HoldingObservation requires non-reporting account AND matching single asset (never coins/karats).
+raw_fails("holding observation is not allowed on a reporting-currency account",
+          H_INSERT, (a.pk, usd.pk, gold_asset.pk, batch.pk, Decimal("1"), "2026-12-09", None, ""))
+raw_fails("holding observation asset must match account unit",
+          H_INSERT, (a.pk, gold.pk, eur_asset.pk, batch.pk, Decimal("1"), "2026-12-09", None, ""))
+raw_fails("holding observation asset must match account unit",
+          H_INSERT, (a.pk, eur.pk, gold_asset.pk, batch.pk, Decimal("1"), "2026-12-09", None, ""))
+raw_fails("holding observation asset must match account unit",
+          H_INSERT, (a.pk, gold.pk, legacy_coin.pk, batch.pk, Decimal("1"), "2026-12-09", None, ""))
+
+# 4. SavingsMovement with a counter-account requires counter.unit = account.unit.
+M_INSERT = ("INSERT INTO django_app_savingsmovement "
+            "(owner_id, account_id, batch_id, kind, amount, effective_date, counter_account_id, withdrawn_at, recorded_at) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,NULL,now())")
+raw_fails("transfer counter account must share the account unit",
+          M_INSERT, (a.pk, usd.pk, batch.pk, "internal_out", Decimal("10.00"), "2026-12-09", eur.pk))
+raw_fails("transfer counter account must share the account unit",
+          M_INSERT, (a.pk, gold.pk, batch.pk, "internal_in", Decimal("0.5"), "2026-12-09", usd.pk))
+with connection.cursor() as c:
+    c.execute(M_INSERT, (a.pk, gold.pk, batch.pk, "internal_out", Decimal("0.5"), "2026-12-09", gold2.pk))
+assert SavingsMovement.objects.count() == 1
+
+# Migration 0006 reverses cleanly to 0005 and reapplies.
+call_command("migrate", "django_app", "0005", interactive=False, verbosity=0)
+call_command("migrate", interactive=False, verbosity=0)
+raw_fails("account unit cannot be changed", "UPDATE django_app_account SET unit='TRY' WHERE id=%s", (usd.pk,))
 ''')

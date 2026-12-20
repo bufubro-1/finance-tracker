@@ -1,4 +1,4 @@
-"""Exact rules for synthetic USD openings; no ORM, UI, clocks or network."""
+"""Exact rules for synthetic single-unit openings; no ORM, UI, clocks or network."""
 
 from decimal import Decimal, localcontext
 import re
@@ -7,8 +7,10 @@ import unicodedata
 from finance_tracker.finance_rules import parse_decimal
 
 
-PROTOTYPE_CURRENCY = "USD"
+SUPPORTED_CURRENCIES = ("TRY", "USD", "EUR")
+DEFAULT_REPORTING_CURRENCY = "USD"
 PROTOTYPE_SCALE = 2
+ACCOUNT_UNITS = {"TRY": "TL", "USD": "USD", "EUR": "EUR", "gold": "Gram altın"}
 MAX_MINOR = 2**63 - 1
 MAX_NAME_LENGTH = 100
 MAX_QUANTITY = Decimal("1e30")  # first value that no longer fits NUMERIC(38, 8)
@@ -30,8 +32,14 @@ def account_name_key(name):
 
 
 def validate_currency(value):
-    if value != PROTOTYPE_CURRENCY:
-        raise ValueError("USD seçin. Bu deneme prototipi yalnızca 2 ondalık basamaklı USD tutarlarını destekler.")
+    if type(value) is not str or value not in SUPPORTED_CURRENCIES:
+        raise ValueError("Geçerli bir raporlama para birimi seçin (TRY, USD veya EUR).")
+    return value
+
+
+def validate_unit(value):
+    if type(value) is not str or value not in ACCOUNT_UNITS:
+        raise ValueError("Geçerli bir birim seçin (TL, USD, EUR veya Gram altın).")
     return value
 
 
@@ -45,7 +53,7 @@ def parse_opening_balance(value):
         amount = Decimal(value.strip())
         minor = amount * 100
         if minor > MAX_MINOR:
-            raise ValueError("Açılış bakiyesi en fazla 92,233,720,368,547,758.07 USD olabilir.")
+            raise ValueError("Açılış bakiyesi en fazla 92,233,720,368,547,758.07 olabilir.")
         return int(minor)
 
 

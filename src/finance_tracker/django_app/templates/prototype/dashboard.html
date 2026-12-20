@@ -38,7 +38,7 @@
         {% for account in accounts %}
           <tr>
             <th scope="row"><span class="swatch {% if account.swatch %}sw-{{ account.swatch }}{% else %}sw-unknown{% endif %}" aria-hidden="true"></span>{{ account.name }}</th>
-            <td class="num">{% if account.balance != None %}{{ account.currency }} {{ account.balance }}{% else %}değer bilinmiyor{% endif %}{% if account.holdings %}<br><small>Değeri bilinmeyen: {{ account.holdings|join:", " }}</small>{% endif %}</td>
+            <td class="num">{% if account.balance != None %}{{ account.currency }} {{ account.balance }}{% elif account.unit_balance != None %}{{ account.unit_balance }}<br><small>değer bilinmiyor</small>{% else %}değer bilinmiyor{% endif %}{% if account.balance != None and account.holdings %}<br><small>Değeri bilinmeyen: {{ account.holdings|join:", " }}</small>{% endif %}</td>
           </tr>
         {% endfor %}
         </tbody>

@@ -23,7 +23,7 @@ def test_every_page_loads_only_same_origin_assets(run_django, migrated_prototype
 import re
 anonymous_client = Client(HTTP_HOST="127.0.0.1")
 pages = [(anonymous_client, p) for p in ("/login/", "/password_reset/", "/missing/")] + [
-    (as_member, p) for p in ("/", "/accounts/", "/accounts/create/")] + [
+    (as_member, p) for p in ("/", "/baslangic/", "/accounts/", "/accounts/create/")] + [
     (as_admin, reverse(n)) for n in ("admin_members", "admin_invitations", "admin_health", "admin_keys")]
 seen = 0
 for client, path in pages:

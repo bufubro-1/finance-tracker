@@ -32,6 +32,7 @@ urlpatterns = [
         },
     ), name="password_reset_complete"),
     path("", views.dashboard, name="dashboard"),
+    path("baslangic/", views.onboarding, name="onboarding"),
     path("accounts/", views.accounts, name="accounts"),
     path("accounts/create/", views.create_account, name="create_account"),
     path("accounts/<int:pk>/guncelle/", views.update_account, name="update_account"),
