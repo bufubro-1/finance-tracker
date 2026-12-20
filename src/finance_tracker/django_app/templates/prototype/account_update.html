@@ -91,7 +91,10 @@
       {% for row in history %}
         <tr>
           <td>{{ row.kind_label }}</td>
-          <td class="text-nowrap">{% if row.currency %}{{ row.currency }} {% endif %}{{ row.value }}</td>
+          <td>
+            <span class="text-nowrap">{% if row.currency %}{{ row.currency }} {% endif %}{{ row.value }}</span>
+            {% if row.movement %}<div class="muted">{{ row.movement.kind_label }}: {% if row.currency %}{{ row.currency }} {% endif %}{{ row.movement.amount }}{% if row.movement.counter_account %} · {{ row.movement.counter_account }}{% endif %}{% if row.movement.withdrawn %} (geri alındı){% endif %}</div>{% endif %}
+          </td>
           <td class="text-nowrap">{{ row.effective_date|date:"Y-m-d" }}</td>
           <td class="text-nowrap">{{ row.recorded_at|date:"Y-m-d H:i" }}</td>
           <td>{{ row.reason|default:"—" }}</td>

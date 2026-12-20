@@ -9,7 +9,7 @@ from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
-from finance_tracker.finance_rules import CURRENCY_SCALES
+from finance_tracker.finance_rules import CURRENCY_SCALES, MovementKind
 
 from .account_rules import MAX_MINOR
 from .fields import ExactDecimalField
@@ -18,6 +18,19 @@ ACCOUNT_KINDS = {"savings": "Birikim", "investment": "Yatırım"}
 ASSET_CURRENCIES = ("TRY", "USD", "EUR")
 GOLD_UNITS = {"gram": "gr altın", "ceyrek": "çeyrek altın", "yarim": "yarım altın", "tam": "tam altın"}
 COIN_KARATS = (14, 18, 22, 24)  # DEC-044; gram gold has no karat (0)
+MOVEMENT_KINDS = {
+    "contribution": "Katkı",
+    "withdrawal": "Çekim",
+    "internal_in": "Transfer (gelen)",
+    "internal_out": "Transfer (giden)",
+}
+INTERNAL_MOVEMENT_KINDS = ("internal_in", "internal_out")
+MOVEMENT_RULE_KINDS = {
+    "contribution": MovementKind.CONTRIBUTION,
+    "withdrawal": MovementKind.WITHDRAWAL,
+    "internal_in": MovementKind.INTERNAL,
+    "internal_out": MovementKind.INTERNAL,
+}
 
 
 class UserSettings(models.Model):
@@ -168,3 +181,45 @@ class HoldingObservation(models.Model):
                 name="holding_supersedes_older",
             ),
         ]
+
+
+class SavingsMovement(models.Model):
+    """Append-only except withdrawn_at. Explains a cash balance change; never adds to a balance."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="movements")
+    batch = models.ForeignKey(UpdateBatch, on_delete=models.PROTECT, related_name="movements")
+    kind = models.CharField(max_length=12)  # MOVEMENT_KINDS
+    amount = ExactDecimalField(max_digits=38, decimal_places=8)
+    effective_date = models.DateField()
+    counter_account = models.ForeignKey(
+        Account, null=True, blank=True, on_delete=models.PROTECT, related_name="counter_movements",
+    )
+    withdrawn_at = models.DateTimeField(null=True, blank=True, editable=False)
+    recorded_at = models.DateTimeField(editable=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0),
+                name="movement_amount_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=list(MOVEMENT_KINDS)),
+                name="movement_known_kind",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    (models.Q(kind__in=INTERNAL_MOVEMENT_KINDS) & models.Q(counter_account__isnull=False))
+                    | (~models.Q(kind__in=INTERNAL_MOVEMENT_KINDS) & models.Q(counter_account__isnull=True))
+                ),
+                name="movement_internal_counter_account",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(counter_account__isnull=True) | ~models.Q(counter_account=models.F("account")),
+                name="movement_distinct_counter_account",
+            ),
+        ]
+
+    @property
+    def rule_kind(self):
+        return MOVEMENT_RULE_KINDS[self.kind]

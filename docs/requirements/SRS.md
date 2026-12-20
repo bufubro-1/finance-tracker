@@ -40,24 +40,24 @@ The system shall require one reporting currency and scale per User before financ
 
 ### FR-003 — Account management
 
-The system shall create, rename, list and archive owned savings and investment accounts.
+The system shall create, rename, list and archive owned savings and investment accounts. Each account holds exactly one unit chosen at creation: TRY, USD, EUR or gram gold ([DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup)).
 
 - **Priority / release:** Must / MVP
 - **Rationale:** Support the approved savings/wealth scope and privacy boundaries.
 - **Acceptance criteria:** Names are unique within an owner; history survives archive; archival changes comparison coverage and cannot manufacture savings.
 - **Dependencies:** Applicable ownership/currency prerequisites and task DAG in the backlog; no deferred ledger or reservation dependency.
-- **Trace:** TASK-004A1, TASK-004A2, TASK-004B; US-002; UC-002; TC-003, TC-039, TC-053.
+- **Trace:** TASK-004A1, TASK-004A2, TASK-004B, TASK-044; US-002; UC-002; TC-003, TC-039, TC-053, TC-078.
 - **Source:** Charter D2 and DEC-020 through DEC-026; BR-016, BR-018.
 
 ### FR-004 — Asset definitions
 
-The system shall maintain owned instrument definitions for TL cash, USD, EUR and gold with declared units. Gold uses grams by default, with optional çeyrek, yarım and tam units that record the karat. Stocks, funds, other currencies and precious metals follow after the MVP ([DEC-036](../DECISION_LOG.md#dec-036-mvp-content-decisions)).
+The system shall maintain owned instrument definitions for TL cash, USD, EUR and gold with declared units. Gold uses grams; çeyrek, yarım and tam units are no longer offered ([DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup)). Stocks, funds, other currencies and precious metals follow after the MVP ([DEC-036](../DECISION_LOG.md#dec-036-mvp-content-decisions)).
 
 - **Priority / release:** Must / MVP
 - **Rationale:** Support the approved savings/wealth scope and privacy boundaries.
 - **Acceptance criteria:** Referenced units cannot be silently changed; instruments with history retain their identity; foreign holdings use manual reporting-currency prices.
 - **Dependencies:** Applicable ownership/currency prerequisites and task DAG in the backlog; no deferred ledger or reservation dependency.
-- **Trace:** TASK-004A2, TASK-004B; US-003; UC-002; TC-004, TC-043.
+- **Trace:** TASK-004A2, TASK-004B, TASK-044; US-003; UC-002; TC-004, TC-043, TC-078.
 - **Source:** Charter D2 and DEC-020 through DEC-026; BR-001, BR-011, BR-016.
 
 ### FR-005 — Dated manual prices
@@ -297,14 +297,14 @@ The system shall let users enter their current cash balances and holding quantit
 
 - **Priority / release:** Must / MVP
 - **Rationale:** Support the approved savings/wealth scope and privacy boundaries.
-- **Acceptance criteria:** An initial observation establishes starting wealth, not a contribution; validate exact nonnegative amounts; investment totals derive from cash and holdings, never an added duplicate account total.
+- **Acceptance criteria:** An initial observation establishes starting wealth, not a contribution; validate exact nonnegative amounts; investment totals derive from cash and holdings, never an added duplicate account total. After the first observation, amounts change through account money flow (FR-052) in the account's unit; no form asks for a new total ([DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup)).
 - **Dependencies:** Applicable ownership/currency prerequisites and task DAG in the backlog; no deferred ledger or reservation dependency.
-- **Trace:** TASK-004A1, TASK-004A2; US-026; UC-023; TC-059, TC-053, TC-068.
+- **Trace:** TASK-004A1, TASK-004A2, TASK-044; US-026; UC-023; TC-059, TC-053, TC-068, TC-078.
 - **Source:** Charter D2 and DEC-020 through DEC-026; BR-002, BR-016, BR-023.
 
 ### FR-038 — Simple savings movements
 
-The system shall optionally record external savings contributed/withdrawn alongside a balance update.
+The system shall optionally record external savings contributed/withdrawn alongside a balance update. Movements are saved by account money flow and recurring flows, not typed on a separate form; the amount is in the account's unit ([DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup)).
 
 - **Priority / release:** Must / MVP
 - **Rationale:** Support the approved savings/wealth scope and privacy boundaries.
@@ -429,7 +429,7 @@ The system shall correct manual observations while preserving their earlier valu
 
 - **Priority / release:** Must / MVP
 - **Rationale:** Support the approved savings/wealth scope and privacy boundaries.
-- **Acceptance criteria:** A revision records its original and reason; historical snapshots stay unchanged; stale concurrent edits fail; no immutable transaction-ledger subsystem is required.
+- **Acceptance criteria:** A revision records its original and reason; historical snapshots stay unchanged; stale concurrent edits fail; no immutable transaction-ledger subsystem is required. After TASK-041 the user corrects an entry with Geri al rather than a typed revision ([DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup)).
 - **Dependencies:** Applicable ownership/currency prerequisites and task DAG in the backlog; no deferred ledger or reservation dependency.
 - **Trace:** TASK-004A2, TASK-004B, TASK-008B; US-026; UC-023; TC-059, TC-067.
 - **Source:** Charter D2 and DEC-020 through DEC-026; BR-016, BR-019, BR-023.
@@ -462,7 +462,7 @@ The system shall show each owned account's own money flow and let its owner add 
 
 - **Priority / release:** Must / MVP
 - **Rationale:** Support quick balance updates from the account itself without requiring every transaction.
-- **Acceptance criteria:** The page lists only that account's opening, balance updates and movements, newest first; a balance and the movement saved with it are one entry. Adding or withdrawing saves both once, atomically. A withdrawal above the balance fails. An account whose balance is unknown or whose cash is not in the reporting currency accepts neither. Another owner's account is not found.
+- **Acceptance criteria:** The page lists only that account's opening, balance updates and movements, newest first; a balance and the movement saved with it are one entry. Adding or withdrawing saves both once, atomically. A withdrawal above the balance fails. An account whose balance is unknown accepts neither. Each account adds and withdraws in its own unit ([DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup)). Another owner's account is not found.
 - **Dependencies:** FR-037, FR-038, FR-049; no deferred ledger or reservation dependency.
 - **Trace:** TASK-041; US-033; UC-030; TC-075.
 - **Source:** DEC-040; BR-016, BR-017, BR-023, BR-025.
@@ -631,7 +631,7 @@ The old M1A-01–M1A-08 checks belonged to DEC-015's SQLite/Streamlit ledger pro
 | BR-014 | Deferred | Original approved-field Telegram notification rule is deferred. Email privacy follows BR-022. |
 | BR-015 | Deferred | Original Telegram retry/catch-up policy is retained historically. Revised report/email policy is BR-022 pending OQ-005. |
 | BR-016 | Current; revision details OQ-002 | User supplies dated balance/quantity observations; initial observations establish a baseline, not new savings. Keep effective and recorded times and original revisions. Removing a holding is a zero observation, not physical deletion of history. |
-| BR-017 | Current | Movement amount is positive reporting-currency minor units with contribution/withdrawal/internal kind and effective date. Net external contributions = contributions - withdrawals; internal movements across tracked accounts =0. An annotation explains an observation and never adds to its balance. In-kind additions require a user-supplied amount or make attribution unknown. |
+| BR-017 | Current; unit amended by DEC-048 | Movement amount is positive, in the account's unit (DEC-048), counting towards net contributions only in reporting-currency minor units, with contribution/withdrawal/internal kind and effective date. Net external contributions = contributions - withdrawals; internal movements across tracked accounts =0. An annotation explains an observation and never adds to its balance. In-kind additions require a user-supplied amount or make attribution unknown. |
 | BR-018 | Current | Recorded wealth change requires comparable endpoint coverage. Supported residual = end - start - net external contributions only with explicit interval-completeness assertion and adequate dated valuations. Missing classification, stale/incomplete endpoints, changed coverage or revised inputs invalidate attribution. Residual includes other effects and is not investment profit, TWR/IRR or a return percentage. |
 | BR-019 | Current | Snapshots/reports freeze source versions, as-of/period, generation time, exact values, currency, coverage, warnings and calculation version. Corrections can produce a new revision; never silently overwrite a saved snapshot or backfill a past date with a newer observation. |
 | BR-020 | Current | A whole owned account links to at most one active goal. Progress value=sum(linked account values), remaining=max(target-progress,0), bar caps at 100% with excess shown separately. No reserved balance or withdrawal block; incomplete value qualifies progress. Closure ends links without changing wealth. |
@@ -639,7 +639,7 @@ The old M1A-01–M1A-08 checks belonged to DEC-015's SQLite/Streamlit ledger pro
 | BR-022 | Proposed operations under OQ-005 | Previous local calendar month is the report period. Report generation is independent of input freshness and email. Proposed monthly day 1-28/time, reminder lead 3 days, latest due occurrence after downtime, first repeated DST instant/next valid nonexistent instant. Unique occurrence claims prevent duplicate reports; definite email failure may retry up to 3 times, ambiguous send requires review. No financial content or bearer report link in email. |
 | BR-023 | Current; replay mechanism OQ-007 | Save related observations, movements and submission guard in one database transaction. Same owner/key/payload returns the original result; changed payload rejects. Version checks prevent lost updates. No network call under write locks; snapshot reads are coherent. |
 | BR-024 | Current | Owner identity is server-derived. Admin has no financial access, impersonation or account-takeover path; Users cannot choose another owner. Operator backups are outside Admin UI. Release gating applies before real users/sensitive data. CI and deployment plans never grant operational authorization. |
-| BR-025 | Current (DEC-040) | Adding or withdrawing money on an account saves one batch holding a new cash observation, equal to the account's current balance plus or minus the amount, and the BR-017 movement explaining it, both effective on the owner's current local date, except that a BR-026 posting uses its due date. The current balance is the latest eligible active observation, by effective date and then recorded order. The write carries the version it was read at and fails under BR-023 when that changed, so concurrent additions cannot overwrite each other. The movement itself never adds to the balance. The result must be nonnegative and within range. The operation is rejected when the balance is unknown, the account's cash is not in the reporting currency, or an observation is dated after today. |
+| BR-025 | Current (DEC-040) | Adding or withdrawing money on an account saves one batch holding a new cash observation, equal to the account's current balance plus or minus the amount, and the BR-017 movement explaining it, both effective on the owner's current local date, except that a BR-026 posting uses its due date. The current balance is the latest eligible active observation, by effective date and then recorded order. The write carries the version it was read at and fails under BR-023 when that changed, so concurrent additions cannot overwrite each other. The movement itself never adds to the balance. The result must be nonnegative and within range. The operation is rejected when the balance is unknown or an observation is dated after today. Under DEC-048 an account outside the reporting currency adds or withdraws its own unit as a holding observation; its movement does not count towards reporting-currency net contributions until prices exist. |
 | BR-026 | Current (DEC-041) | **Schedule.** A recurring flow has a direction, a positive amount, a start date and a weekly weekday or a monthly day 1–28 in the owner's timezone. Its due dates are the matches on or after the start date and later than the local date of its creation or last change. A stopped flow or archived account has no further due dates. **Posting.** Before any balance is read or changed, including for snapshots and reports, every due occurrence is resolved in due-date order, inflows first on the same date, then by flow. Each is posted at most once, as a BR-025 batch effective on its due date, with a BR-023 submission key derived from the flow and due date; a concurrent loser reads the stored result. An occurrence is recorded as failed, changes nothing and is not retried when BR-025 rejects it or when the owner recorded a balance dated on or after the due date, because that balance may already include the money. A failure never blocks the read. **Meaning.** The flow is the owner's standing BR-016 input. Its observations are marked automatic and do not refresh BR-013 dates. **Undo.** Undoing a posted occurrence marks its movement withdrawn, so later calculations exclude it, and saves a new observation of the current balance without the amount, effective today. If the owner has recorded a balance since the posting, that balance stands unchanged; automatic and BR-025 balances do not count as such. Undo is a version-checked BR-025 write that happens at most once, and it is rejected if the result would be negative. Saved snapshots and reports stay as they were under BR-019; every interval containing the movement loses its BR-018 confirmation, so its attribution is unknown until confirmed again. |
 
 ## Acceptance and open gates
