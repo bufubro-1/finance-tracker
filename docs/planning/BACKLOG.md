@@ -182,7 +182,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-028 — Classified savings updates
 
-- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.14.0`). See the [TASK-028 review](../testing/TASK-028_REVIEW.md) and [DEC-047](../DECISION_LOG.md#dec-047-movement-annotations-money-flow-correction-and-owner-timezone).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.14.0`); integration evidence follows the merge. See the [TASK-028 review](../testing/TASK-028_REVIEW.md) and [DEC-047](../DECISION_LOG.md#dec-047-movement-annotations-money-flow-correction-and-owner-timezone).
 - **WBS / estimate:** 2.5 / 6 h, focused tests and notes included.
 - **Dependencies:** TASK-004A2, TASK-002.
 - **Related requirements:** FR-038, FR-039, NFR-005, NFR-008; applicable tests in RTM.

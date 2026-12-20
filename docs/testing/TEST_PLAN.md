@@ -510,7 +510,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-038.
 - **Setup and steps:** Save balance 11200 with reported contribution 1000 after baseline 10000; also withdraw, transfer between tracked accounts and leave classification absent.
 - **Expected result:** Balance is 11200, not 12200; external net flows are signed once; internal net is zero; absent classification remains incomplete.
-- **Status:** Executed for [TASK-028](TASK-028_REVIEW.md) — Passed, pending owner acceptance. `tests/django/test_movements.py` covers the 10000/11200/1000 example, withdrawal, internal transfer between tracked accounts (net zero) and absent classification (attribution unknown).
+- **Status:** Executed for [TASK-028](TASK-028_REVIEW.md) — Passed; owner accepted 2026-12-20. `tests/django/test_movements.py` covers the 10000/11200/1000 example, withdrawal, internal transfer between tracked accounts (net zero) and absent classification (attribution unknown).
 
 ### TC-061 — Known and unknown attribution
 

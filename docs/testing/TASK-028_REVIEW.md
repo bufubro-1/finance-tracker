@@ -1,6 +1,6 @@
 # TASK-028 — Classified savings updates review
 
-Status: **Reworked after the owner change round under DEC-048 (2026-12-20); independent review Ready in round 5. Awaiting owner review at the Human Review Gate.**
+Status: **Accepted by the owner on 2026-12-20 after the DEC-048 rework; independent review Ready in round 5. Feature commit `4b8f0b5`.**
 
 ## Authorization and baseline
 
