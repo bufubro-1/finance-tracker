@@ -54,7 +54,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-003.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Names are unique within an owner; history survives archive; archival changes comparison coverage and cannot manufacture savings.
-- **Status:** Planned — Not Executed.
+- **Status:** Planned — Not Executed as a whole case. Scoped subset exercised by [TASK-004B](TASK-004B_REVIEW.md): rename with per-owner uniqueness, reversible archive that keeps history and leaves the current total, ownership and replay. Comparison coverage waits for snapshots (TASK-010).
 
 ### TC-004 — Asset definitions
 
@@ -62,7 +62,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-004.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Referenced units cannot be silently changed; instruments with history retain their identity; foreign holdings use manual reporting-currency prices.
-- **Status:** Planned — Not Executed as a whole case. Scoped subset exercised by [TASK-004A2](TASK-004A2_REVIEW.md): asset combinations, ownership and the referenced-unit lock (PostgreSQL); foreign prices are not implemented.
+- **Status:** Planned — Not Executed as a whole case. Scoped subset exercised by [TASK-004A2](TASK-004A2_REVIEW.md): asset combinations, ownership and the referenced-unit lock (PostgreSQL); foreign prices are not implemented. [TASK-004B](TASK-004B_REVIEW.md) keeps assets without rename or archive by owner decision, so the lock is the identity rule.
 
 ### TC-005 — Dated manual prices
 
@@ -502,7 +502,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-037, FR-049.
 - **Setup and steps:** Save opening cash/holdings, revise a balance with reason, remove a holding through zero observation and reopen history.
 - **Expected result:** No transaction ledger is required; opening adds no contribution, original is retained, account total is not added twice.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`; [TASK-004A2](TASK-004A2_REVIEW.md) added cash and holding revisions with reason and zero closing.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`; [TASK-004A2](TASK-004A2_REVIEW.md) added cash and holding revisions with reason and zero closing; [TASK-004B](TASK-004B_REVIEW.md) shows the revision history with superseded rows and reasons.
 
 ### TC-060 — Savings classification and internal movements
 

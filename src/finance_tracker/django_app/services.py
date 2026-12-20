@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
+from decimal import Decimal, localcontext
 import hashlib
 import json
 import unicodedata
@@ -33,6 +34,10 @@ class CreationError(ValueError):
 class CreationResult:
     account: Account
     created: bool
+
+
+DUPLICATE_ACCOUNT_NAME = "Bu adla bir hesabınız zaten var. Farklı bir ad seçin."
+STALE_ACCOUNT_MESSAGE = "Hesap başka bir güncellemeyle değişti. Formu aşağıdaki bağlantıyla yeniden açıp tekrar deneyin."
 
 
 def require_owner(owner):
@@ -104,7 +109,7 @@ def create_savings_account(owner, *, name, currency, opening_balance, submission
         if existing:
             return _creation_replay(existing, fingerprint)
         if Account.objects.filter(owner=owner, normalized_name=normalized_name).exists():
-            raise CreationError("Bu adla bir hesabınız zaten var. Farklı bir ad seçin.", "name") from None
+            raise CreationError(DUPLICATE_ACCOUNT_NAME, "name") from None
         raise
     except OperationalError as error:
         if "locked" not in str(error).lower():
@@ -113,16 +118,20 @@ def create_savings_account(owner, *, name, currency, opening_balance, submission
 
 
 class UpdateError(ValueError):
-    """code: invalid | not_found | stale | key_conflict | reason_required | busy."""
+    """code: invalid | not_found | stale | archived | duplicate | key_conflict | reason_required | busy."""
     def __init__(self, message, code="invalid"):
         super().__init__(message)
         self.code = code
+
+
+HOLDING_MODES = ("set", "add")
 
 
 @dataclass(frozen=True)
 class HoldingChange:
     asset_id: int
     quantity: object  # str, Decimal or int; parsed exactly, never float. 0 closes the position
+    mode: str = "set"  # "set" (new total) | "add" (delta added to latest <= effective_date)
 
 
 @dataclass(frozen=True)
@@ -148,7 +157,8 @@ def _clean_change(change, currency):
             or type(change.expected_version) is not int or change.expected_version < 1
             or type(change.effective_date) is not date or not isinstance(change.reason, str)
             or type(change.holdings) is not tuple
-            or any(not isinstance(h, HoldingChange) or type(h.asset_id) is not int for h in change.holdings)):
+            or any(not isinstance(h, HoldingChange) or type(h.asset_id) is not int or h.mode not in HOLDING_MODES
+                   for h in change.holdings)):
         raise UpdateError("Güncelleme bilgileri geçersiz.")
     reason = change.reason.strip()
     if len(reason) > 200 or any(unicodedata.category(c).startswith("C") for c in reason):
@@ -158,10 +168,10 @@ def _clean_change(change, currency):
     except ValueError:
         raise UpdateError("Geçerli, sıfır veya pozitif bir tutar girin.") from None
     try:
-        holdings = sorted((h.asset_id, parse_quantity(h.quantity)) for h in change.holdings)
+        holdings = sorted((h.asset_id, parse_quantity(h.quantity), h.mode) for h in change.holdings)
     except ValueError:
         raise UpdateError("Geçerli, sıfır veya pozitif bir miktar girin (en fazla 8 ondalık basamak).") from None
-    if len({asset_id for asset_id, _ in holdings}) != len(holdings):
+    if len({asset_id for asset_id, *_ in holdings}) != len(holdings):
         raise UpdateError("Her varlığı bir güncellemede yalnızca bir kez girin.")
     if minor is None and not holdings:
         raise UpdateError("Nakit bakiyesi veya en az bir varlık miktarı girin.")
@@ -207,10 +217,11 @@ def record_balance_update(owner, *, changes, submission_key, clock=utc_now):
                 raise UpdateError("Güncellenecek hesap bulunamadı.", "not_found")
             cleaned = sorted((_clean_change(c, preferences.reporting_currency) for c in changes),
                              key=lambda item: item[0].account_id)
-            # Cash-only items keep the TASK-003 shape so stored fingerprints still replay.
+            # Cash-only and set-mode items keep the existing shape so stored fingerprints still replay.
             fingerprint = _fingerprint({"kind": "balance_update", "items": [
                 [c.account_id, c.expected_version, minor, c.effective_date.isoformat(), reason]
-                + ([[[asset_id, quantity_text(q)] for asset_id, q in holdings]] if holdings else [])
+                + ([[[asset_id, ("+" if mode == "add" else "") + quantity_text(q)]
+                     for asset_id, q, mode in holdings]] if holdings else [])
                 for c, minor, reason, holdings in cleaned]})
             # Deterministic pk order avoids deadlocks; foreign ids simply do not match.
             accounts = {a.pk: a for a in Account.objects.select_for_update().filter(
@@ -219,17 +230,19 @@ def record_balance_update(owner, *, changes, submission_key, clock=utc_now):
             existing = UpdateBatch.objects.filter(owner=owner, submission_key=key).first()
             if existing:
                 return _update_replay(existing, fingerprint)
-            asset_ids = {asset_id for *_, holdings in cleaned for asset_id, _ in holdings}
-            assets = list(Asset.objects.filter(owner=owner, pk__in=asset_ids))
+            asset_ids = {asset_id for *_, holdings in cleaned for asset_id, *_ in holdings}
+            assets = {a.pk: a for a in Asset.objects.filter(owner=owner, pk__in=asset_ids)}
             if len(accounts) != len(cleaned) or len(assets) != len(asset_ids):
                 raise UpdateError("Güncellenecek hesap bulunamadı.", "not_found")
-            if any(a.currency == preferences.reporting_currency for a in assets):
+            if any(a.currency == preferences.reporting_currency for a in assets.values()):
                 raise UpdateError("Raporlama para birimindeki tutarı nakit bakiyesi olarak girin.")
             for c, *_ in cleaned:
+                if accounts[c.account_id].archived_at is not None:
+                    raise UpdateError("Arşivlenmiş hesap güncellenemez.", "archived")
                 if c.effective_date > today:
                     raise UpdateError("Geçerlilik tarihi gelecekte olamaz.")
                 if accounts[c.account_id].version != c.expected_version:
-                    raise UpdateError("Hesap başka bir güncellemeyle değişti. Formu aşağıdaki bağlantıyla yeniden açıp tekrar deneyin.", "stale")
+                    raise UpdateError(STALE_ACCOUNT_MESSAGE, "stale")
             batch = UpdateBatch.objects.create(
                 owner=owner, submission_key=key, fingerprint=fingerprint, recorded_at=instant,
             )
@@ -241,11 +254,39 @@ def record_balance_update(owner, *, changes, submission_key, clock=utc_now):
                 if minor is not None:
                     tip = _supersede(BalanceObservation, reason, account=account, effective_date=c.effective_date)
                     written.append(BalanceObservation.objects.create(cash_minor=minor, supersedes=tip, **row))
-                for asset_id, quantity in holdings:
-                    tip = _supersede(HoldingObservation, reason, account=account, asset_id=asset_id,
-                                     effective_date=c.effective_date)
-                    held.append(HoldingObservation.objects.create(
-                        asset_id=asset_id, quantity=quantity, supersedes=tip, **row))
+                for asset_id, quantity, mode in holdings:
+                    if mode == "add":
+                        if HoldingObservation.objects.filter(
+                            account=account, asset_id=asset_id, successor__isnull=True,
+                            effective_date__gt=c.effective_date,
+                        ).exists():
+                            raise UpdateError(
+                                "Bu varlık için daha sonraki bir tarihte kayıt var; geçmiş tarihe ekleme yerine 'Yeni toplam' kullanın."
+                            )
+                        latest = HoldingObservation.objects.filter(
+                            account=account, asset_id=asset_id, successor__isnull=True,
+                            effective_date__lte=c.effective_date,
+                        ).order_by("-effective_date", "-recorded_at", "-pk").first()
+                        with localcontext() as context:
+                            context.prec = 80
+                            total_quantity = (latest.quantity if latest else Decimal(0)) + quantity
+                        try:
+                            total_quantity = parse_quantity(total_quantity)
+                        except ValueError:
+                            raise UpdateError("Toplam miktar desteklenen sınırı aşıyor.") from None
+                        tip = latest if latest and latest.effective_date == c.effective_date else None
+                        holding_reason = reason
+                        if tip and not holding_reason:
+                            holding_reason = f"Ekleme (+{quantity_text(quantity)} {assets[asset_id].label})"[:200]
+                        held.append(HoldingObservation.objects.create(
+                            asset_id=asset_id, quantity=total_quantity, supersedes=tip,
+                            **{**row, "reason": holding_reason},
+                        ))
+                    else:
+                        tip = _supersede(HoldingObservation, reason, account=account, asset_id=asset_id,
+                                         effective_date=c.effective_date)
+                        held.append(HoldingObservation.objects.create(
+                            asset_id=asset_id, quantity=quantity, supersedes=tip, **row))
                 account.version += 1
                 account.save(update_fields=["version"])
             return UpdateResult(batch, written, True, held)
@@ -283,14 +324,17 @@ def get_or_create_asset(owner, *, kind, currency="", unit="", karat=0):
 
 def record_account_update(owner, *, account_id, expected_version, effective_date, submission_key,
                           amount=None, reason="", holdings=(), clock=utc_now):
-    """One account, with holdings given as (asset fields, quantity); new assets roll back with a failure."""
+    """One account, with holdings given as (asset, quantity[, mode]); new assets roll back with a failure."""
     require_owner(owner)
     try:
         with transaction.atomic():
             # One creation order for every submission, so two of them cannot deadlock on the unique key.
             ordered = sorted(holdings, key=lambda item: _asset_identity(**item[0]))
-            resolved = tuple(HoldingChange(get_or_create_asset(owner, **asset).pk, quantity)
-                             for asset, quantity in ordered)
+            resolved = tuple(
+                HoldingChange(get_or_create_asset(owner, **item[0]).pk, item[1],
+                              item[2] if len(item) > 2 else "set")
+                for item in ordered
+            )
             return record_balance_update(owner, changes=[BalanceChange(
                 account_id, expected_version, amount, effective_date, reason, resolved,
             )], submission_key=submission_key, clock=clock)
@@ -323,6 +367,120 @@ def set_reporting_currency(owner, currency):
         return preferences
 
 
+def rename_account(owner, *, account_id, expected_version, name):
+    """Rename one owned active account atomically; matching-state version mismatch replays."""
+    require_owner(owner)
+    if type(account_id) is not int or type(expected_version) is not int or expected_version < 1:
+        raise UpdateError("Güncelleme bilgileri geçersiz.")
+    try:
+        name = clean_account_name(name)
+    except ValueError as error:
+        raise UpdateError(str(error), "invalid") from None
+    normalized_name = account_name_key(name)
+    try:
+        with transaction.atomic():
+            account = Account.objects.filter(owner=owner, pk=account_id).select_for_update().first()
+            if account is None:
+                raise UpdateError("Hesap bulunamadı.", "not_found")
+            if account.archived_at is not None:
+                raise UpdateError("Arşivlenmiş hesap yeniden adlandırılamaz.", "archived")
+            if account.version != expected_version:
+                if account.name == name:
+                    return account
+                raise UpdateError(STALE_ACCOUNT_MESSAGE, "stale")
+            if account.name == name:
+                return account
+            if Account.objects.filter(owner=owner, normalized_name=normalized_name).exclude(pk=account.pk).exists():
+                raise UpdateError(DUPLICATE_ACCOUNT_NAME, "duplicate")
+            account.name = name
+            account.normalized_name = normalized_name
+            account.version += 1
+            account.save(update_fields=["name", "normalized_name", "version"])
+            return account
+    except IntegrityError:
+        if Account.objects.filter(owner=owner, normalized_name=normalized_name).exclude(pk=account_id).exists():
+            raise UpdateError(DUPLICATE_ACCOUNT_NAME, "duplicate") from None
+        raise
+    except OperationalError as error:
+        _busy_or_raise(error)
+
+
+def set_account_archived(owner, *, account_id, expected_version, archived, clock=utc_now):
+    """Archive or unarchive one owned account atomically; matching-state version mismatch replays."""
+    require_owner(owner)
+    if type(account_id) is not int or type(expected_version) is not int or expected_version < 1 or type(archived) is not bool:
+        raise UpdateError("Güncelleme bilgileri geçersiz.")
+    try:
+        with transaction.atomic():
+            instant = _aware_utc(clock)
+            account = Account.objects.filter(owner=owner, pk=account_id).select_for_update().first()
+            if account is None:
+                raise UpdateError("Hesap bulunamadı.", "not_found")
+            is_archived = account.archived_at is not None
+            if account.version != expected_version:
+                if is_archived == archived:
+                    return account
+                raise UpdateError(STALE_ACCOUNT_MESSAGE, "stale")
+            if is_archived == archived:
+                return account
+            account.archived_at = instant if archived else None
+            account.version += 1
+            account.save(update_fields=["archived_at", "version"])
+            return account
+    except OperationalError as error:
+        _busy_or_raise(error)
+
+
+def account_history(owner, account_id):
+    """Owner-scoped chronological history of all balance and holding observations for one account."""
+    require_owner(owner)
+    if type(account_id) is not int:
+        raise UpdateError("Hesap bulunamadı.", "not_found")
+    with transaction.atomic():
+        account = Account.objects.filter(owner=owner, pk=account_id).first()
+        if account is None:
+            raise UpdateError("Hesap bulunamadı.", "not_found")
+        preferences = UserSettings.objects.filter(owner=owner).first()
+        currency = preferences.reporting_currency if preferences else ""
+        balances = list(BalanceObservation.objects.filter(owner=owner, account=account))
+        holdings = list(HoldingObservation.objects.filter(owner=owner, account=account).select_related("asset"))
+    superseded_balances = {row.supersedes_id for row in balances if row.supersedes_id is not None}
+    superseded_holdings = {row.supersedes_id for row in holdings if row.supersedes_id is not None}
+    rows = []
+    for row in balances:
+        superseded = row.pk in superseded_balances
+        rows.append((
+            (row.effective_date, row.recorded_at, 1, row.pk),
+            {
+                "kind_label": "Nakit",
+                "value": format_minor(row.cash_minor),
+                "currency": currency,
+                "effective_date": row.effective_date,
+                "recorded_at": row.recorded_at,
+                "reason": row.reason,
+                "superseded": superseded,
+                "status": "Düzeltildi" if superseded else "Etkin",
+            },
+        ))
+    for row in holdings:
+        superseded = row.pk in superseded_holdings
+        rows.append((
+            (row.effective_date, row.recorded_at, 0, row.pk),
+            {
+                "kind_label": "Varlık",
+                "value": f"{quantity_text(row.quantity)} {row.asset.label}",
+                "currency": None,
+                "effective_date": row.effective_date,
+                "recorded_at": row.recorded_at,
+                "reason": row.reason,
+                "superseded": superseded,
+                "status": "Düzeltildi" if superseded else "Etkin",
+            },
+        ))
+    rows.sort(key=lambda item: item[0], reverse=True)
+    return [item[1] for item in rows]
+
+
 def recorded_accounts(owner, *, clock=utc_now):
     """One owner-scoped query set supplies both cards and the exact subtotal."""
     require_owner(owner)
@@ -332,53 +490,79 @@ def recorded_accounts(owner, *, clock=utc_now):
         today = _aware_utc(clock).date()
         eligible = {"effective_date__lte": today, "successor__isnull": True}
         newest_first = ("-effective_date", "-recorded_at", "-pk")
-        accounts = list(Account.objects.filter(owner=owner).prefetch_related(
+        accounts = list(Account.objects.filter(owner=owner, archived_at__isnull=True).prefetch_related(
             Prefetch("observations", to_attr="opening_records",
                      queryset=BalanceObservation.objects.filter(**eligible).order_by(*newest_first)),
             Prefetch("holdings", to_attr="holding_records",
                      queryset=HoldingObservation.objects.filter(**eligible).select_related("asset").order_by(*newest_first)),
         ))
+        archived = [
+            {"id": account.pk, "name": account.name, "kind_label": ACCOUNT_KINDS[account.kind], "version": account.version}
+            for account in Account.objects.filter(owner=owner, archived_at__isnull=False)
+        ]
     currency_ok = preferences is not None and (
         preferences.reporting_currency, preferences.minor_unit_scale
     ) == ("USD", 2)
     total = 0
     unknown = 0
+    unknown_cash = 0
     cards = []
     slices = []
-    for account in accounts:
-        known = currency_ok and bool(account.opening_records)
-        observation = account.opening_records[0] if known else None
-        latest = {}
-        for row in account.holding_records:
-            latest.setdefault(row.asset_id, row)
-        # BR-002: an open position has no price yet, so the account's value is unknown, never zero.
-        held = sorted((row for row in latest.values() if row.quantity != 0),
-                      key=lambda r: (r.asset.kind, r.asset.currency, r.asset.unit, r.asset.karat))
-        if known:
-            total += observation.cash_minor
-        unknown += bool(held) or not known
-        card = {
-            "id": account.pk, "name": account.name,
-            "currency": "USD" if currency_ok else "Desteklenmeyen para birimi",
-            "balance": format_minor(observation.cash_minor) if known else None,
-            "minor": observation.cash_minor if known else None,
-            "effective_date": observation.effective_date if known else None,
-            "swatch": None,
-            "kind_label": ACCOUNT_KINDS[account.kind],
-            "updated": account.version > 1,
-            "holdings": [f"{quantity_text(row.quantity)} {row.asset.label}" for row in held],
-        }
-        if known:
-            # Swatches cycle through six chart colours; the table and tooltip tell accounts apart.
-            card["swatch"] = len(slices) % 6 + 1
-            slices.append({"name": account.name, "minor": card["minor"], "text": f"USD {card['balance']}"})
-        cards.append(card)
+    holding_totals = {}
+    with localcontext() as context:
+        context.prec = 80
+        for account in accounts:
+            known = currency_ok and bool(account.opening_records)
+            observation = account.opening_records[0] if known else None
+            latest = {}
+            for row in account.holding_records:
+                latest.setdefault(row.asset_id, row)
+            # BR-002: an open position has no price yet, so the account's value is unknown, never zero.
+            held = sorted((row for row in latest.values() if row.quantity != 0),
+                          key=lambda r: (r.asset.kind, r.asset.currency, r.asset.unit, r.asset.karat))
+            if known:
+                total += observation.cash_minor
+            else:
+                unknown_cash += 1
+            unknown += bool(held) or not known
+            for row in held:
+                key = (row.asset.kind, row.asset.currency, row.asset.unit, row.asset.karat)
+                asset, qty = holding_totals.get(key, (row.asset, Decimal(0)))
+                holding_totals[key] = (asset, qty + row.quantity)
+            card = {
+                "id": account.pk, "name": account.name,
+                "currency": "USD" if currency_ok else "Desteklenmeyen para birimi",
+                "balance": format_minor(observation.cash_minor) if known else None,
+                "minor": observation.cash_minor if known else None,
+                "effective_date": observation.effective_date if known else None,
+                "swatch": None,
+                "kind_label": ACCOUNT_KINDS[account.kind],
+                "updated": known and observation.recorded_at != account.created_at,
+                "holdings": [f"{quantity_text(row.quantity)} {row.asset.label}" for row in held],
+                "holding_map": {
+                    (f"currency:{row.asset.currency}" if row.asset.kind == "currency"
+                     else f"gold:{row.asset.unit}" + (f":{row.asset.karat}" if row.asset.karat else "")):
+                    f"{quantity_text(row.quantity)} {row.asset.label}"
+                    for row in held
+                },
+            }
+            if known:
+                # Swatches cycle through six chart colours; the table and tooltip tell accounts apart.
+                card["swatch"] = len(slices) % 6 + 1
+                slices.append({"name": account.name, "minor": card["minor"], "text": f"USD {card['balance']}"})
+            cards.append(card)
+    unpriced_holdings = [
+        f"{quantity_text(qty)} {asset.label}"
+        for _, (asset, qty) in sorted(holding_totals.items())
+    ]
     # Display strings come from the server; the browser only uses the integers for arc size (BR-011).
     summary = "; ".join(f"{item['name']} {item['text']}" for item in slices) or "Bilinen bakiye yok"
     if unknown:
         summary += f"; {unknown} hesap için değer bilinmiyor (dış kesikli yay, pay değil)"
     return {
         "accounts": cards, "account_count": len(cards), "total_balance": format_minor(total),
-        "total_complete": not unknown, "currency": "USD" if currency_ok else None,
+        "total_complete": not unknown, "cash_complete": not unknown_cash,
+        "unpriced_holdings": unpriced_holdings, "currency": "USD" if currency_ok else None,
         "chart": {"slices": slices, "unknown": unknown}, "chart_summary": f"Hesaba göre dağılım: {summary}",
+        "archived": archived,
     }

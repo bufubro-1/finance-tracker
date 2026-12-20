@@ -9,16 +9,17 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
-from django.views.decorators.http import require_http_methods, require_safe
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from .forms import AccountCreationForm, AccountUpdateForm
+from .forms import AccountArchiveForm, AccountCreationForm, AccountRenameForm, AccountUpdateForm
 from .identity import services as identity
 from .identity.forms import InvitationForm, NewPasswordForm, VerifiedPasswordResetForm
 from .mfa_views import start_pending
-from .models import Account, UserSettings
+from .models import ACCOUNT_KINDS, Account, UserSettings
 from .services import (
-    CreationError, UpdateError, create_savings_account, record_account_update, recorded_accounts,
-    require_owner, utc_now,
+    CreationError, UpdateError, account_history, create_savings_account,
+    record_account_update, recorded_accounts, rename_account as rename_account_service,
+    require_owner, set_account_archived, utc_now,
 )
 
 
@@ -108,8 +109,11 @@ def dashboard(request):
 def accounts(request):
     context = {"active_page": "accounts", **recorded_accounts(request.user)}
     # Only acknowledge a saved object owned by this session; never echo query-string names.
-    for flag in ("saved", "updated"):
-        context[flag] = any(str(card["id"]) == request.GET.get(flag) for card in context["accounts"])
+    active_ids = {str(card["id"]) for card in context["accounts"]}
+    archived_ids = {str(item["id"]) for item in context["archived"]}
+    for flag in ("saved", "updated", "renamed", "unarchived"):
+        context[flag] = request.GET.get(flag) in active_ids
+    context["archived_notice"] = request.GET.get("archived") in archived_ids
     return render(request, "prototype/accounts.html", context)
 
 
@@ -132,20 +136,54 @@ def create_account(request):
     return render(request, "prototype/account_form.html", {"active_page": "create", "form": form})
 
 
+def _render_update_page(request, account, *, update_form=None, rename_form=None, archive_form=None, reopen=False):
+    account.refresh_from_db()
+    is_archived = account.archived_at is not None
+    today = utc_now().date()
+    if is_archived:
+        card = {
+            "id": account.pk, "name": account.name,
+            "kind_label": ACCOUNT_KINDS[account.kind],
+            "balance": None, "currency": None, "holdings": [],
+        }
+    else:
+        card = next(c for c in recorded_accounts(request.user)["accounts"] if c["id"] == account.pk)
+        if update_form is None:
+            currency = UserSettings.objects.get(owner=request.user).reporting_currency
+            update_form = AccountUpdateForm(
+                currency=currency, today=today,
+                initial={"effective_date": today, "expected_version": account.version, "submission_key": uuid4()},
+            )
+        if rename_form is None:
+            rename_form = AccountRenameForm(initial={"name": account.name, "expected_version": account.version})
+    if archive_form is None:
+        archive_form = AccountArchiveForm(initial={
+            "archived": "0" if is_archived else "1",
+            "expected_version": account.version,
+        })
+    return render(request, "prototype/account_update.html", {
+        "active_page": "accounts", "account": card, "is_archived": is_archived,
+        "form": update_form, "rename_form": rename_form, "archive_form": archive_form,
+        "history": account_history(request.user, account.pk), "reopen": reopen,
+    })
+
+
 @never_cache
 @login_required
 @require_http_methods(["GET", "POST"])
 def update_account(request, pk):
     require_owner(request.user)
     account = get_object_or_404(Account, pk=pk, owner=request.user)
+    if request.method == "GET":
+        return _render_update_page(request, account)
     today = utc_now().date()
     form = AccountUpdateForm(
-        request.POST if request.method == "POST" else None,
+        request.POST,
         currency=UserSettings.objects.get(owner=request.user).reporting_currency, today=today,
         initial={"effective_date": today, "expected_version": account.version, "submission_key": uuid4()},
     )
     reopen = False  # a stale or reused form cannot succeed again; only a fresh GET gets a new version and key
-    if request.method == "POST" and form.is_valid():
+    if form.is_valid():
         data = form.cleaned_data
         try:
             record_account_update(
@@ -158,7 +196,53 @@ def update_account(request, pk):
             reopen = error.code in ("stale", "key_conflict")
         else:
             return redirect(f"{reverse('accounts')}?updated={account.pk}")
-    card = next(c for c in recorded_accounts(request.user)["accounts"] if c["id"] == account.pk)
-    return render(request, "prototype/account_update.html", {
-        "active_page": "accounts", "form": form, "account": card, "reopen": reopen,
-    })
+    return _render_update_page(request, account, update_form=form, reopen=reopen)
+
+
+@never_cache
+@login_required
+@require_POST
+def rename_account(request, pk):
+    require_owner(request.user)
+    account = get_object_or_404(Account, pk=pk, owner=request.user)
+    form = AccountRenameForm(request.POST)
+    reopen = False
+    if form.is_valid():
+        try:
+            rename_account_service(
+                request.user, account_id=account.pk,
+                expected_version=form.cleaned_data["expected_version"],
+                name=form.cleaned_data["name"],
+            )
+        except UpdateError as error:
+            field = "name" if error.code in ("duplicate", "invalid") else None
+            form.add_error(field, str(error))
+            reopen = error.code == "stale"
+        else:
+            return redirect(f"{reverse('accounts')}?renamed={account.pk}")
+    return _render_update_page(request, account, rename_form=form, reopen=reopen)
+
+
+@never_cache
+@login_required
+@require_POST
+def archive_account(request, pk):
+    require_owner(request.user)
+    account = get_object_or_404(Account, pk=pk, owner=request.user)
+    form = AccountArchiveForm(request.POST)
+    reopen = False
+    if form.is_valid():
+        archived = form.cleaned_data["archived"]
+        try:
+            set_account_archived(
+                request.user, account_id=account.pk,
+                expected_version=form.cleaned_data["expected_version"],
+                archived=archived,
+            )
+        except UpdateError as error:
+            form.add_error(None, str(error))
+            reopen = error.code == "stale"
+        else:
+            flag = "archived" if archived else "unarchived"
+            return redirect(f"{reverse('accounts')}?{flag}={account.pk}")
+    return _render_update_page(request, account, archive_form=form, reopen=reopen)

@@ -48,7 +48,7 @@ as_admin, as_member = signed_in(admin), signed_in(member)
 
 PUBLIC = {"login", "logout", "accept_invitation", "password_reset", "password_reset_done",
           "password_reset_confirm", "password_reset_complete", "mfa_verify", "mfa_enroll"}
-FINANCIAL = {"dashboard", "accounts", "create_account", "update_account"}
+FINANCIAL = {"dashboard", "accounts", "create_account", "update_account", "rename_account", "archive_account"}
 ADMIN = {"admin_members", "admin_suspend", "admin_reactivate", "admin_invitations",
          "admin_revoke", "admin_health", "admin_keys", "admin_step_up", "admin_remove_key"}
 def path_for(name):
@@ -78,7 +78,11 @@ for name in ADMIN:
         assert client.get(path_for(name)).status_code == 403, name
         assert client.post(path_for(name)).status_code == 403, name
 for name in FINANCIAL:
-    assert as_admin.get(path_for(name)).status_code == 403, name
+    if name in {"rename_account", "archive_account"}:
+        assert as_admin.get(path_for(name)).status_code == 405, name
+        assert as_admin.post(path_for(name), {}).status_code == 403, name
+    else:
+        assert as_admin.get(path_for(name)).status_code == 403, name
 assert as_admin.post(path_for("create_account"), {}).status_code == 403
 member.refresh_from_db()
 assert member.is_active and not Invitation.objects.exists() and not Account.objects.exists()

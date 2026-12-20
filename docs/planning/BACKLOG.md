@@ -171,7 +171,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-004B — Account lifecycle and observation revision
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Review. See the [TASK-004B review](../testing/TASK-004B_REVIEW.md).
 - **WBS / estimate:** 2.1.2 / 4 h, focused tests and notes included.
 - **Dependencies:** TASK-004A2.
 - **Related requirements:** FR-003, FR-004, FR-049; applicable tests in RTM.

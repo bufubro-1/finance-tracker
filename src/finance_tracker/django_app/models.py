@@ -54,6 +54,7 @@ class Account(models.Model):
     kind = models.CharField(max_length=10, default="savings", editable=False)  # ACCOUNT_KINDS
     version = models.PositiveIntegerField(default=1, editable=False)  # bumped by every committed write
     created_at = models.DateTimeField(editable=False)
+    archived_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
         constraints = [

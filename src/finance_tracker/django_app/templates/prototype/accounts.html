@@ -7,18 +7,57 @@
 <p><a class="button" href="{% url 'create_account' %}">Hesap oluştur</a></p>
 {% if saved %}<div class="success-state" role="status">Deneme hesabınız kaydedildi. Açılış bakiyesini aşağıda ve Genel Bakış sayfasında görebilirsiniz.</div>{% endif %}
 {% if updated %}<div class="success-state" role="status">Güncelleme kaydedildi.</div>{% endif %}
+{% if renamed %}<div class="success-state" role="status">Hesap adı güncellendi.</div>{% endif %}
+{% if archived_notice %}<div class="success-state" role="status">Hesap arşivlendi.</div>{% endif %}
+{% if unarchived %}<div class="success-state" role="status">Hesap arşivden çıkarıldı.</div>{% endif %}
 {% if accounts %}
 <section aria-labelledby="saved-heading">
   <h2 id="saved-heading">Kaydedilen deneme hesapları</h2>
   <ul class="account-list">
     {% for account in accounts %}{% include 'prototype/account_card.html' with name=account.name currency=account.currency balance=account.balance effective_date=account.effective_date id=account.id kind_label=account.kind_label updated=account.updated holdings=account.holdings only %}{% endfor %}
   </ul>
-  {% if total_complete %}<p class="recorded-total">Toplam kayıtlı bakiye: <strong>{{ currency }} {{ total_balance }}</strong></p>{% else %}<p role="status">Kayıtlı bakiye eksik. Bir hesabın bilgileri eksik veya desteklenmiyor ya da fiyatı bilinmeyen varlık içeriyor.</p>{% endif %}
+  {% if total_complete %}
+  <p class="recorded-total">Toplam kayıtlı bakiye: <strong>{{ currency }} {{ total_balance }}</strong></p>
+  {% elif cash_complete %}
+  <p class="recorded-total">Toplam kayıtlı nakit: <strong>{{ currency }} {{ total_balance }}</strong></p>
+  {% else %}
+  <p role="status">Kayıtlı nakit bakiyesi eksik. Bir hesabın nakit bilgileri eksik veya desteklenmiyor.</p>
+  {% endif %}
+  {% if unpriced_holdings %}
+  <p role="status">Fiyatı girilmemiş varlıklar: {{ unpriced_holdings|join:", " }} — fiyat girilince toplama eklenecek.</p>
+  {% endif %}
 </section>
 {% else %}
 <section class="empty-state" aria-labelledby="empty-heading">
+  {% if archived %}
+  <h2 id="empty-heading">Etkin hesap yok</h2>
+  <p>Tüm hesaplarınız arşivde. Aşağıdan arşivden çıkarabilir veya yeni bir hesap oluşturabilirsiniz.</p>
+  {% else %}
   <h2 id="empty-heading">Henüz kaydedilmiş hesap yok</h2>
   <p>İlk deneme hesabınızı oluşturun. Kayıtlı bakiyeniz burada ve Genel Bakış sayfasında görünecek.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% if archived %}
+<section class="page-section" aria-labelledby="archived-heading">
+  <h2 id="archived-heading">Arşiv</h2>
+  <ul class="account-list">
+    {% for account in archived %}
+    <li class="account-row">
+      <div class="account-main">
+        <p class="eyebrow">Arşivlendi · Deneme hesabı{% if account.kind_label %} · {{ account.kind_label }}{% endif %}</p>
+        <h3>{{ account.name }}</h3>
+        <p><a class="row-action" href="{% url 'update_account' account.id %}">Geçmiş<span class="sr-only">: {{ account.name }}</span></a></p>
+      </div>
+      <form method="post" action="{% url 'archive_account' account.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="archived" value="0">
+        <input type="hidden" name="expected_version" value="{{ account.version }}">
+        <button type="submit" class="logout-button">Arşivden çıkar<span class="sr-only">: {{ account.name }}</span></button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
 </section>
 {% endif %}
 {% endblock %}

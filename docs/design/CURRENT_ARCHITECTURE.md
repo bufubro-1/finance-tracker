@@ -34,14 +34,14 @@ The [models](../../src/finance_tracker/django_app/models.py) are a disposable sy
 | Data model entity | Prototype implementation | Difference |
 |---|---|---|
 | USER_SETTINGS | `UserSettings` | Accepts the currency/scale pairs known to `finance_rules` by database check; the pair cannot change once the owner has an account (service plus PostgreSQL trigger). The UI stays USD-only. No timezone, freshness settings or financial revision. |
-| ACCOUNT | `Account` | `savings` or `investment` kind. No archive time. `version` (>= 1) is bumped by each committed write; unique (id, owner) is the composite-FK target. |
+| ACCOUNT | `Account` | `savings` or `investment` kind. Nullable `archived_at` (migration 0004): an archived account leaves the list and totals, refuses updates and renames, and can be restored. `version` (>= 1) is bumped by each committed write; unique (id, owner) is the composite-FK target. |
 | UPDATE_BATCH | `UpdateBatch` | Owner, submission key, immutable fingerprint and recorded time; unique (owner, key). Holds the account-creation and balance-update replay guards. |
 | BALANCE_OBSERVATION | `BalanceObservation` | Direct owner FK, batch FK, one-to-one `supersedes` and `reason`. One root per account and date; the chain tip is the active revision; a correction needs a reason. On PostgreSQL composite FKs enforce same owner for account and batch and same owner, account and date for the superseded row; rows are append-only. |
 | ASSET | `Asset` | Owned currency (TRY, USD, EUR) or gold unit and karat ([DEC-044](../DECISION_LOG.md#dec-044-holdings-scope-and-gold-karats)); unique per owner. On PostgreSQL a referenced asset cannot change kind, currency, unit or karat. No names, rename or archive. |
 | HOLDING_OBSERVATION | `HoldingObservation` | Like the balance observation, with one chain per account, asset and date and quantity `NUMERIC(38,8)` (exact text on SQLite). Same composite-FK and append-only rules on PostgreSQL. |
 | Other entities | None | Not implemented. |
 
-TASK-003 (migration 0002) adds the batch, version and revision shape above. The development application still runs on SQLite; PostgreSQL integrity is proven by the tests in `tests/postgres`. TASK-004A2 (migration 0003) adds assets, holding observations and the `/accounts/<id>/guncelle/` form; an open holding has no price, so the recorded total is shown as incomplete. Movements and prices remain unimplemented. Prototype records are disposable and are not a production migration source.
+TASK-003 (migration 0002) adds the batch, version and revision shape above. The development application still runs on SQLite; PostgreSQL integrity is proven by the tests in `tests/postgres`. TASK-004A2 (migration 0003) adds assets, holding observations and the `/accounts/<id>/guncelle/` form; an open holding has no price, so the recorded total is shown as incomplete. TASK-004B (migration 0004) adds rename, archive and unarchive at `/accounts/<id>/ad/` and `/accounts/<id>/arsiv/` and a read-only revision history on the update page. Movements and prices remain unimplemented. Prototype records are disposable and are not a production migration source.
 
 ## Streamlit configuration shell
 

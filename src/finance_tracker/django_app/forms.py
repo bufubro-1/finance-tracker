@@ -60,7 +60,7 @@ class AccountUpdateForm(forms.Form):
     )
     reason = forms.CharField(
         label="Neden", required=False, max_length=200,
-        help_text="Aynı tarihte kayıt varsa zorunludur (düzeltme).",
+        help_text="Aynı tarihte nakit veya 'Yeni toplam' kaydı varsa zorunludur; 'Üstüne ekle' için isteğe bağlıdır.",
         widget=forms.TextInput(attrs={"autocomplete": "off"}),
     )
     expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
@@ -78,19 +78,29 @@ class AccountUpdateForm(forms.Form):
         assets += [("gold:gram", "Gram altın"), ("gold:ceyrek", "Çeyrek altın"),
                    ("gold:yarim", "Yarım altın"), ("gold:tam", "Tam altın")]
         for n in range(1, HOLDING_ROWS + 1):
-            self.fields[f"asset_{n}"] = forms.ChoiceField(label="Varlık", required=False, choices=assets)
+            self.fields[f"asset_{n}"] = forms.ChoiceField(
+                label="Varlık", required=False, choices=assets,
+                widget=forms.Select(attrs={"data-holding-asset": ""}),
+            )
             self.fields[f"karat_{n}"] = forms.TypedChoiceField(
                 label="Ayar", required=False, coerce=int, empty_value=0, initial=22,
                 choices=[(k, f"{k} ayar") for k in COIN_KARATS],
+                widget=forms.Select(attrs={"data-holding-karat": ""}),
+            )
+            self.fields[f"mode_{n}"] = forms.ChoiceField(
+                label="İşlem", required=False, initial="add",
+                choices=[("add", "Üstüne ekle"), ("set", "Yeni toplam")],
             )
             self.fields[f"quantity_{n}"] = forms.CharField(
                 label="Miktar", required=False, max_length=64,
-                widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
+                widget=forms.TextInput(attrs={
+                    "inputmode": "decimal", "autocomplete": "off", "data-holding-quantity": "",
+                }),
             )
 
     @property
     def rows(self):
-        return [(n, self[f"asset_{n}"], self[f"karat_{n}"], self[f"quantity_{n}"])
+        return [(n, self[f"asset_{n}"], self[f"karat_{n}"], self[f"mode_{n}"], self[f"quantity_{n}"])
                 for n in range(1, HOLDING_ROWS + 1)]
 
     def clean_cash(self):
@@ -109,7 +119,12 @@ class AccountUpdateForm(forms.Form):
         holdings, seen = [], []
         for n in range(1, HOLDING_ROWS + 1):
             choice, quantity = data.get(f"asset_{n}"), data.get(f"quantity_{n}")
+            if choice not in ("gold:ceyrek", "gold:yarim", "gold:tam"):
+                self._errors.pop(f"karat_{n}", None)
+                data.pop(f"karat_{n}", None)
             if not choice and not quantity:
+                self._errors.pop(f"mode_{n}", None)
+                data.pop(f"mode_{n}", None)
                 continue
             if not choice:
                 if f"asset_{n}" not in self.errors:
@@ -117,7 +132,9 @@ class AccountUpdateForm(forms.Form):
                 continue
             if not quantity:
                 if f"quantity_{n}" not in self.errors:
-                    self.add_error(f"quantity_{n}", "Miktar girin (varlık kalmadıysa 0).")
+                    self.add_error(f"quantity_{n}", "Miktar girin (varlık kalmadıysa Yeni toplam seçip 0).")
+                continue
+            if f"mode_{n}" in self.errors:
                 continue
             try:
                 parse_quantity(quantity)
@@ -137,8 +154,31 @@ class AccountUpdateForm(forms.Form):
                 self.add_error(f"asset_{n}", "Bu varlığı yalnızca bir satırda girin.")
                 continue
             seen.append(asset)
-            holdings.append((asset, quantity))
+            holdings.append((asset, quantity, data.get(f"mode_{n}") or "add"))
         if not self.errors and data.get("cash") is None and not holdings:
             raise forms.ValidationError("Nakit bakiyesi veya en az bir varlık miktarı girin.")
         data["holdings"] = holdings
         return data
+
+
+class AccountRenameForm(forms.Form):
+    name = forms.CharField(
+        label="Hesap adı", max_length=100,
+        help_text="Hesabınız için benzersiz bir ad seçin (en fazla 100 karakter).",
+        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+    )
+    expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+
+    def clean_name(self):
+        try:
+            return clean_account_name(self.cleaned_data["name"])
+        except ValueError as error:
+            raise forms.ValidationError(str(error)) from None
+
+
+class AccountArchiveForm(forms.Form):
+    archived = forms.ChoiceField(choices=[("1", "1"), ("0", "0")], widget=forms.HiddenInput)
+    expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+
+    def clean_archived(self):
+        return self.cleaned_data["archived"] == "1"
