@@ -1,6 +1,6 @@
 # TASK-028 — Classified savings updates review
 
-Status: **Accepted by the owner on 2026-12-20 after the DEC-048 rework; independent review Ready in round 5. Feature commit `4b8f0b5`.**
+Status: **Accepted by the owner on 2026-12-20 after the DEC-048 rework; independent review Ready in round 5. Feature commit `4b8f0b5`, merged to `main` as `4f881da`; CI and ARM64 container workflows passed; tagged `v0.14.0`.**
 
 ## Authorization and baseline
 
