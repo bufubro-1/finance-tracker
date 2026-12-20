@@ -242,6 +242,22 @@ The owner approved the re-estimate on 2026-12-13. The baseline grows from 298 h 
 
 OQ-002: a referenced asset's kind, currency, unit and karat cannot change, so later edits cannot reinterpret recorded quantities (a PostgreSQL trigger refuses the change; on SQLite no code path edits assets, because the fields are `editable=False` and no service changes them). OQ-007: the DEC-042 rule also covers holdings. One submission saves its cash and holding observations in one batch, the fingerprint includes the holdings, and a correction needs a reason; one reason in a submission covers every correction it makes (per account, asset and date). Assets are resolved or created before the account row locks, inside the same transaction; this is safe because creation is idempotent and runs in sorted order. Movement annotations in TASK-028 still need their own review.
 
+## DEC-045 Account archive, lifecycle replay and holding add mode
+
+- **Status**: Accepted owner decision, 2026-12-20. Implemented under TASK-004B and accepted in `v0.13.0`.
+- **Approval and scope**: During planning the owner chose a reversible archive, history on the update page, and no asset rename or archive. During review the owner chose a per-row "Üstüne ekle" / "Yeni toplam" choice. The owner approved this record after acceptance.
+- **Related records**: FR-003, FR-004, FR-049, BR-002, BR-016, [DEC-042](#dec-042-postgresql-driver-update-replay-rule-and-test-setup), [DEC-044](#dec-044-holdings-scope-and-gold-karats), [Backlog](planning/BACKLOG.md), [TASK-004B review](testing/TASK-004B_REVIEW.md).
+
+**Archive.** Archive can be undone. An archived account leaves the current list, the total and the chart. It refuses observation updates and renames, keeps its history, and keeps its name reserved under the per-owner unique key. It stays listed under Arşiv with "Arşivden çıkar".
+
+**Rename and archive.** Both are version-checked writes with no submission key. A stale request succeeds without a second write if the state it asks for already holds: the same cleaned name, or the same archived flag. Any other stale request fails. Assets get no name, rename or archive; the DEC-044 identity lock is the FR-004 rule.
+
+**Holding mode.** Each holding row is either "Üstüne ekle" (add, the default) or "Yeni toplam" (set).
+- **Add.** The stored total is the active chain tip on or before the effective date plus the entered amount. The server reads the tip after the account row lock and adds in exact Decimal, and the result must pass the quantity limits.
+- **A later observation exists.** Add is refused and nothing is written.
+- **The date already has an observation.** Add supersedes it with the automatic reason "Ekleme (+amount label)", unless the user gives a reason.
+- **Replay.** The DEC-042 fingerprint records the intent: a "+" marker on add amounts. An identical resubmission replays without adding twice. Fingerprints for cash-only and set submissions keep their shape.
+
 ## Governance approval evidence
 
 **Phase 3 agent harness, 2026-11-28.** In the dated “Phase 3 — Advanced AI Agent Harness Engineering” owner authorization and review, the owner authorized implementation and later accepted the reviewed eight-file diff. The scope was `AGENTS.md`, `docs/README.md`, and the `AGENT_WORKFLOW.md`, `AI_REVIEW.md`, `CONTEXT_MANAGEMENT.md`, `DELEGATION.md`, `TOOL_POLICY.md`, and `VERIFICATION.md` guides under `docs/agents/`. The owner requested integration and push and separately authorized staging and committing. The original private owner messages support the historical authorization and were checked locally. They were unavailable in the independent review evidence. Git revision `34487113a8c1ef52a538152d1cd17999e309a025` corroborates the file scope and integration.

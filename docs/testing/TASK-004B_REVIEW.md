@@ -115,16 +115,16 @@ Process note: the first Neon implementer run had read access to the orchestrator
 
 ## Remaining approvals
 
-- Proposed **DEC-045 Account archive and lifecycle replay** for the Decision Log (protected; not written by this task):
+- **DEC-045** was approved by the owner on 2026-12-20 and recorded as [DEC-045](../DECISION_LOG.md#dec-045-account-archive-lifecycle-replay-and-holding-add-mode). Its content:
   - Archive is reversible. An archived account leaves the current list, total and chart, refuses observation updates and renames, keeps its history, and keeps its name reserved under the per-owner unique key.
   - Rename and archive are version-checked writes with no submission key. A stale request whose requested state already holds (identical cleaned name, same archived flag) succeeds without a second write; any other stale request fails.
   - Assets have no name, rename or archive; the DEC-044 identity lock is the FR-004 rule.
   - A holding row is either "Üstüne ekle" (add, the default) or "Yeni toplam" (set). Add stores the active chain tip on or before the effective date plus the entered amount as the new total. It is refused when a later observation for that asset exists. On a date that already has an observation, add supersedes it with the automatic reason "Ekleme (+amount label)" unless the user gives a reason. The fingerprint records the intent.
-- Merge, push, the `v0.13.0` tag and the Project card each need owner authorization.
+- Merged into `main` as `5a3adee` and tagged `v0.13.0`, after hosted CI and ARM64 passed. The owner moves the Project card by hand.
 
 ## Owner acceptance
 
-The owner accepted TASK-004B on 2026-12-20 after checking it on the loopback prototype, and authorized the commit to the task branch. The reviewed diff was committed as `305b56e`. DEC-045 remains a proposal until the owner approves it for the Decision Log.
+The owner accepted TASK-004B on 2026-12-20 after checking it on the loopback prototype, and authorized the commit to the task branch. The reviewed diff was committed as `305b56e`. The owner then approved DEC-045 for the Decision Log.
 - Hosted CI and ARM64 run after the push.
 
 ## Known gaps
