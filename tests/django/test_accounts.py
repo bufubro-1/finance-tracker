@@ -68,7 +68,7 @@ def csrf(client, path="/accounts/create/"):
     assert response.status_code == 200
     return re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', response.content.decode())[1]
 def payload(client=client, **overrides):
-    data = {"name": "Example Saved Savings", "currency": "USD", "opening_balance": "1000.00",
+    data = {"name": "Example Saved Savings", "unit": "USD", "opening_balance": "1000.00",
             "submission_key": str(uuid4()), "csrfmiddlewaretoken": csrf(client)}
     data.update(overrides)
     return data
@@ -85,7 +85,7 @@ response = client.post("/login/", {"username": owner.email, "password": password
 assert response.status_code == 302
 page = client.get("/accounts/create/")
 form = page.context["form"]
-assert form["currency"].value() is None
+assert form["unit"].value() is None
 key = str(form["submission_key"].value())
 assert create(name="  Holiday Savings  ", opening_balance="1234.56", submission_key=key).status_code == 302
 account = Account.objects.get()
@@ -118,8 +118,8 @@ assert not any("transaction" in table for table in connection.introspection.tabl
 @pytest.mark.parametrize("changes, error_field", [
     ({"name": ""}, "name"), ({"name": " "}, "name"), ({"name": "a" * 101}, "name"),
     ({"name": "bad\x00name"}, "name"), ({"name": "bad\u200bname"}, "name"),
-    ({"currency": ""}, "currency"), ({"currency": "EUR"}, "currency"),
-    ({"currency": "usd"}, "currency"), ({"opening_balance": ""}, "opening_balance"),
+    ({"unit": ""}, "unit"), ({"unit": "GBP"}, "unit"),
+    ({"unit": "usd"}, "unit"), ({"opening_balance": ""}, "opening_balance"),
     ({"opening_balance": "-0.01"}, "opening_balance"), ({"opening_balance": "NaN"}, "opening_balance"),
     ({"opening_balance": "1.234"}, "opening_balance"),
     ({"opening_balance": "92233720368547758.08"}, "opening_balance"),
@@ -252,13 +252,13 @@ def fail_after_observation(**kwargs):
     raise RuntimeError("synthetic injected failure")
 with patch.object(BalanceObservation.objects, "create", side_effect=fail_after_observation):
     try:
-        create_savings_account(owner, name="Atomic", currency="USD", opening_balance="1", submission_key=key)
+        create_savings_account(owner, name="Atomic", unit="USD", opening_balance="1", submission_key=key)
     except RuntimeError:
         pass
     else:
         raise AssertionError("Injected failure not raised")
 assert not Account.objects.exists() and not BalanceObservation.objects.exists() and not UserSettings.objects.exists()
-result = create_savings_account(owner, name="Atomic", currency="USD", opening_balance="1", submission_key=key)
+result = create_savings_account(owner, name="Atomic", unit="USD", opening_balance="1", submission_key=key)
 assert result.created and Account.objects.count() == BalanceObservation.objects.count() == 1
 ''')
 
@@ -278,7 +278,7 @@ def test_exact_maximum_totals_and_synthetic_utc_clock(run_django, migrated_proto
     run_django(SETUP + r'''
 instant = datetime(2026, 11, 5, 1, 0, tzinfo=timezone(timedelta(hours=3)))
 for name in ("Maximum one", "Maximum two"):
-    create_savings_account(owner, name=name, currency="USD", opening_balance="92233720368547758.07",
+    create_savings_account(owner, name=name, unit="USD", opening_balance="92233720368547758.07",
         submission_key=uuid4(), clock=lambda: instant)
 assert client.get("/").context["total_balance"] == "184,467,440,737,095,516.14"
 for observation in BalanceObservation.objects.all():
@@ -286,7 +286,7 @@ for observation in BalanceObservation.objects.all():
     assert str(observation.effective_date) == "2026-11-04"
     assert observation.recorded_at == instant.astimezone(timezone.utc)
 try:
-    create_savings_account(owner, name="Invalid clock", currency="USD", opening_balance="1",
+    create_savings_account(owner, name="Invalid clock", unit="USD", opening_balance="1",
         submission_key=uuid4(), clock=lambda: datetime(2026, 11, 5))
 except ValueError:
     pass
@@ -295,7 +295,7 @@ else:
 assert Account.objects.count() == 2
 for value in (0.1, float("nan")):
     try:
-        create_savings_account(owner, name="Float", currency="USD", opening_balance=value, submission_key=uuid4())
+        create_savings_account(owner, name="Float", unit="USD", opening_balance=value, submission_key=uuid4())
     except ValueError:
         pass
     else:
@@ -348,7 +348,7 @@ except IntegrityError:
 else:
     raise AssertionError("Unsupported currency persisted")
 Account.objects.create(owner=owner, name="Missing observation", normalized_name="missing observation",
-    created_at=datetime.now(timezone.utc))
+    unit="USD", created_at=datetime.now(timezone.utc))
 response = client.get("/")
 assert not response.context["total_complete"] and response.context["total_balance"] == "1.23"
 assert "Eksik" in response.content.decode()
@@ -366,7 +366,7 @@ assert "Henüz kaydedilmiş hesap yok" in html and 'href="/accounts/create/"' in
 assert "hiçbir toplama dahil edilmez" not in html and "kaydedilmez" not in html  # sample preview removed
 response = create(opening_balance="1.234")
 html = response.content.decode()
-for name in ("name", "currency", "opening_balance"):
+for name in ("name", "unit", "opening_balance"):
     assert f'<label for="id_{name}">' in html
     assert f'id="id_{name}_helptext"' in html
 assert 'aria-invalid="true"' in html and 'id_opening_balance_error' in html
@@ -382,7 +382,7 @@ def test_opening_and_replay_survive_process_restart(run_django, migrated_prototy
     legacy.write_bytes(b"isolated synthetic legacy sentinel")
     legacy.chmod(0o600)
     run_django(SETUP + r'''
-result = create_savings_account(owner, name="Restart savings", currency="USD", opening_balance="0.29",
+result = create_savings_account(owner, name="Restart savings", unit="USD", opening_balance="0.29",
     submission_key=UUID("6b8ce368-335d-48b5-adb8-60bd12e26591"))
 assert result.created
 ''')
@@ -394,7 +394,7 @@ from django.contrib.auth import get_user_model
 from finance_tracker.django_app.models import Account, BalanceObservation
 from finance_tracker.django_app.services import create_savings_account, recorded_accounts
 owner = get_user_model().objects.get(email="owner@example.invalid")
-result = create_savings_account(owner, name="Restart savings", currency="USD", opening_balance="0.29",
+result = create_savings_account(owner, name="Restart savings", unit="USD", opening_balance="0.29",
     submission_key=UUID("6b8ce368-335d-48b5-adb8-60bd12e26591"))
 assert not result.created
 assert Account.objects.count() == BalanceObservation.objects.count() == 1
@@ -473,7 +473,7 @@ Path("synthetic-session").write_text(client.cookies["sessionid"].value)
 def test_concurrent_same_submission_replays_or_conflicts_after_integrity_error(run_django, migrated_prototype):
     run_django(SETUP + r'''
 key = uuid4()
-args = dict(name="Raced", currency="USD", submission_key=key)
+args = dict(name="Raced", unit="USD", submission_key=key)
 committed = create_savings_account(owner, opening_balance="5.00", **args)  # The "other request" already committed.
 assert committed.created
 real_filter, calls = UpdateBatch.objects.filter, []
@@ -507,7 +507,7 @@ def nothing_written():
     assert not Account.objects.exists() and not BalanceObservation.objects.exists() and not UserSettings.objects.exists()
 for clock in (lambda: datetime(2026, 11, 5), lambda: "2026-11-05T00:00:00+00:00"):
     try:
-        create_savings_account(owner, name="Clock", currency="USD", opening_balance="1", submission_key=uuid4(), clock=clock)
+        create_savings_account(owner, name="Clock", unit="USD", opening_balance="1", submission_key=uuid4(), clock=clock)
     except ValueError as error:
         assert "aware datetime" in str(error)
     else:
@@ -515,7 +515,7 @@ for clock in (lambda: datetime(2026, 11, 5), lambda: "2026-11-05T00:00:00+00:00"
     nothing_written()
 with patch.object(Account.objects, "create", side_effect=OperationalError("disk I/O error")):
     try:
-        create_savings_account(owner, name="Disk", currency="USD", opening_balance="1", submission_key=uuid4())
+        create_savings_account(owner, name="Disk", unit="USD", opening_balance="1", submission_key=uuid4())
     except OperationalError as error:
         assert not isinstance(error, CreationError) and "disk I/O error" in str(error)
     else:
@@ -546,6 +546,7 @@ observation = BalanceObservation.objects.get()
 assert (observation.owner_id, observation.cash_minor, observation.supersedes_id, observation.reason) == (owner.pk, 12345, None, "")
 assert observation.batch.submission_key == key and observation.batch.fingerprint == "a" * 64
 assert Account.objects.get().version == 1
+assert Account.objects.get().unit == "USD"
 ''')
 
 

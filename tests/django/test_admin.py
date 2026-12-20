@@ -48,7 +48,7 @@ as_admin, as_member = signed_in(admin), signed_in(member)
 
 PUBLIC = {"login", "logout", "accept_invitation", "password_reset", "password_reset_done",
           "password_reset_confirm", "password_reset_complete", "mfa_verify", "mfa_enroll"}
-FINANCIAL = {"dashboard", "accounts", "create_account", "update_account", "rename_account", "archive_account"}
+FINANCIAL = {"dashboard", "onboarding", "accounts", "create_account", "update_account", "rename_account", "archive_account"}
 ADMIN = {"admin_members", "admin_suspend", "admin_reactivate", "admin_invitations",
          "admin_revoke", "admin_health", "admin_keys", "admin_step_up", "admin_remove_key"}
 def path_for(name):
@@ -102,7 +102,7 @@ assert as_admin.get("/admin/").status_code == 404
 
 def test_admin_administers_membership_with_sanitized_pages(run_django, migrated_prototype):
     run_django(ADMIN_SETUP + r'''
-create_savings_account(member, name="Sentinel Kumbara", currency="USD",
+create_savings_account(member, name="Sentinel Kumbara", unit="USD",
                        opening_balance="987654.32", submission_key="00000000-0000-4000-8000-000000000001")
 pages = []
 def page(response, status=200):
@@ -176,7 +176,7 @@ assert "Erişilemiyor" in html and "PRIVATE-SENTINEL" not in html
 def test_forged_owner_and_role_fields_on_financial_form_are_ignored(run_django, migrated_prototype):
     run_django(ADMIN_SETUP + r'''
 response = as_member.post("/accounts/create/", {
-    "name": "Sentetik", "currency": "USD", "opening_balance": "1.00",
+    "name": "Sentetik", "unit": "USD", "opening_balance": "1.00",
     "submission_key": "00000000-0000-4000-8000-000000000002",
     "owner": admin.pk, "is_staff": "1", "is_superuser": "1", "email": "x@example.invalid"})
 assert response.status_code == 302
@@ -222,7 +222,7 @@ assert as_second.get("/yonetim/").status_code == 302
 def test_login_sends_each_role_to_its_own_surface(run_django, migrated_prototype):
     run_django(ADMIN_SETUP + r'''
 AdminCredential.objects.create(user=admin, credential_id="keylogin", public_key=b"x", created_at=utc_now())
-for user, target in ((admin, "/login/anahtar/"), (member, "/")):
+for user, target in ((admin, "/login/anahtar/"), (member, "/baslangic/")):
     response = Client(HTTP_HOST="127.0.0.1").post("/login/", {"username": user.email, "password": password})
     assert response.status_code == 302 and response.url == target, (user.email, response.url)
 ''')

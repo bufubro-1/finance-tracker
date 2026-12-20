@@ -1,11 +1,11 @@
 <li class="account-row">
   <div class="account-main">
-    <p class="eyebrow">Kaydedildi · Deneme hesabı{% if kind_label %} · {{ kind_label }}{% endif %}</p>
+    <p class="eyebrow">Kaydedildi · Deneme hesabı{% if kind_label %} · {{ kind_label }}{% endif %}{% if unit_label %} · {{ unit_label }}{% endif %}</p>
     <h3>{{ name }}</h3>
-    <p class="muted">{% if updated %}Nakit bakiyesi{% else %}Açılış bakiyesi{% endif %}{% if balance != None %} · {{ effective_date|date:'Y-m-d' }} (deneme için UTC){% endif %}</p>
-    {% if holdings %}<ul class="holding-list" aria-label="{{ name }} varlıkları">{% for holding in holdings %}<li>{{ holding }}</li>{% endfor %}</ul>
-    <p class="muted">Varlıkların değeri henüz bilinmiyor.</p>{% endif %}
-    {% if id %}<p><a class="row-action" href="{% url 'update_account' id %}">Güncelle<span class="sr-only">: {{ name }}</span></a></p>{% endif %}
+    <p class="muted">{% if updated %}{% if balance != None %}Nakit bakiyesi{% else %}Güncel bakiye{% endif %}{% else %}Açılış bakiyesi{% endif %}{% if effective_date %} · {{ effective_date|date:'Y-m-d' }} (deneme için UTC){% endif %}</p>
+    {% if balance != None and holdings %}<ul class="holding-list" aria-label="{{ name }} varlıkları">{% for holding in holdings %}<li>{{ holding }}</li>{% endfor %}</ul>
+    <p class="muted">Varlıkların değeri henüz bilinmiyor.</p>{% elif holdings %}<p class="muted">Değeri henüz bilinmiyor.</p>{% endif %}
+    {% if id %}<p><a class="row-action" href="{% url 'update_account' id %}">Hesap ayrıntıları<span class="sr-only">: {{ name }}</span></a></p>{% endif %}
   </div>
-  {% if balance != None %}<p class="balance"><span class="currency">{{ currency }}</span> {{ balance }}</p>{% else %}<p class="muted">Açılış bakiyesi mevcut değil</p>{% endif %}
+  {% if balance != None %}<p class="balance"><span class="currency">{{ currency }}</span> {{ balance }}</p>{% elif unit_balance != None %}<p class="balance">{{ unit_balance }}</p>{% else %}<p class="muted">Açılış bakiyesi mevcut değil</p>{% endif %}
 </li>

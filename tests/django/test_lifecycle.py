@@ -24,8 +24,8 @@ TODAY = NOW.date()
 YESTERDAY = TODAY - timedelta(days=1)
 GRAM = {"kind": "gold", "unit": "gram"}
 clock = lambda: NOW
-def account(who=owner, name="A", amount="10.00", **extra):
-    return create_savings_account(who, name=name, currency="USD", opening_balance=amount,
+def account(who=owner, name="A", amount="10.00", unit="USD", **extra):
+    return create_savings_account(who, name=name, unit=unit, opening_balance=amount,
                                   submission_key=uuid4(), clock=clock, **extra).account
 def fresh(acc):
     return Account.objects.get(pk=acc.pk)
@@ -68,7 +68,7 @@ def csrf_from(path):
 def test_rename_success_keeps_history_and_bumps_version(run_django, migrated_prototype):
     run_django(SETUP + r'''
 acc = account(name="Initial")
-update(acc, [(GRAM, "2")], amount="25.00", day=YESTERDAY)
+update(acc, amount="25.00", day=YESTERDAY)
 before_counts = counts()
 before_history = account_history(owner, acc.pk)
 renamed = rename_account(owner, account_id=acc.pk, expected_version=2, name="  Ｓｅｃｏｎｄ  ")
@@ -126,7 +126,8 @@ assert fresh(acc).version == 2
 def test_archive_unarchive_round_trip_and_reserved_name(run_django, migrated_prototype):
     run_django(SETUP + r'''
 acc = account(name="ReserveMe", amount="50.00")
-update(acc, [(GRAM, "1.5")], amount="60.00", day=YESTERDAY)
+update(acc, amount="60.00", day=YESTERDAY)
+gold = account(name="GoldReserve", amount="1.5", unit="gold")
 theirs = account(other, name="OtherAcc")
 before_counts = counts()
 rejects(lambda: set_account_archived(owner, account_id=theirs.pk, expected_version=1, archived=True, clock=clock),
@@ -142,17 +143,20 @@ assert replayed.version == 3 and replayed.archived_at == NOW
 rejects(lambda: set_account_archived(owner, account_id=acc.pk, expected_version=2, archived=False, clock=clock),
         code="stale", text="değişti")
 # Archived account's name stays reserved for the owner.
-rejects(lambda: create_savings_account(owner, name="reserveme", currency="USD", opening_balance="1",
+rejects(lambda: create_savings_account(owner, name="reserveme", unit="USD", opening_balance="1",
                                        submission_key=uuid4(), clock=clock), CreationError, text="zaten var")
 # Unarchive restores the account cleanly and preserves history.
 unarchived = set_account_archived(owner, account_id=acc.pk, expected_version=3, archived=False, clock=clock)
 assert unarchived.archived_at is None and unarchived.version == 4
+set_account_archived(owner, account_id=gold.pk, expected_version=1, archived=True, clock=clock)
+set_account_archived(owner, account_id=gold.pk, expected_version=2, archived=False, clock=clock)
 assert counts() == before_counts
 replayed_unarchive = set_account_archived(owner, account_id=acc.pk, expected_version=3, archived=False, clock=clock)
 assert replayed_unarchive.version == 4 and replayed_unarchive.archived_at is None
 view = recorded_accounts(owner, clock=clock)
-assert view["account_count"] == 1 and view["total_balance"] == "50.00"
-assert view["accounts"][0]["holdings"] == ["1.5 gr altın"]
+assert view["account_count"] == 2 and view["total_balance"] == "50.00"
+gold_card = next(c for c in view["accounts"] if c["id"] == gold.pk)
+assert gold_card["holdings"] == ["1.5 Gram altın"] and gold_card["unit_balance"] == "1.5 Gram altın"
 assert view["archived"] == []
 ''')
 
@@ -160,9 +164,8 @@ assert view["archived"] == []
 def test_archived_account_excluded_from_totals_and_listed_in_archived(run_django, migrated_prototype):
     run_django(SETUP + r'''
 active = account(name="Active", amount="100.00")
-archived = account(name="Archived", amount="250.00", kind="investment")
-update(archived, [(GRAM, "3")], day=YESTERDAY)
-set_account_archived(owner, account_id=archived.pk, expected_version=2, archived=True, clock=clock)
+archived = account(name="Archived", amount="3", unit="gold", kind="investment")
+set_account_archived(owner, account_id=archived.pk, expected_version=1, archived=True, clock=clock)
 view = recorded_accounts(owner, clock=clock)
 assert view["account_count"] == 1
 assert [c["name"] for c in view["accounts"]] == ["Active"]
@@ -170,21 +173,23 @@ assert view["total_balance"] == "100.00" and view["total_complete"] and view["ca
 assert view["unpriced_holdings"] == []
 assert [s["minor"] for s in view["chart"]["slices"]] == [10000]
 assert view["chart"]["unknown"] == 0
-assert view["archived"] == [{"id": archived.pk, "name": "Archived", "kind_label": "Yatırım", "version": 3}]
-# Active holdings appear in unpriced_holdings while archived holdings stay excluded.
-update(active, [(GRAM, "1.5")], day=YESTERDAY)
+assert view["archived"] == [{"id": archived.pk, "name": "Archived", "kind_label": "Yatırım", "unit_label": "Gram altın", "version": 2}]
+# Active non-reporting account appears in unpriced_holdings while archived holdings stay excluded.
+active_gold = account(name="ActiveGold", amount="1.5", unit="gold")
 with_holding = recorded_accounts(owner, clock=clock)
 assert with_holding["cash_complete"] and not with_holding["total_complete"]
-assert with_holding["unpriced_holdings"] == ["1.5 gr altın"]
+assert with_holding["unpriced_holdings"] == ["1.5 Gram altın"]
 # When all accounts are archived, totals are zero and archived still lists them.
-set_account_archived(owner, account_id=active.pk, expected_version=2, archived=True, clock=clock)
+set_account_archived(owner, account_id=active.pk, expected_version=1, archived=True, clock=clock)
+set_account_archived(owner, account_id=active_gold.pk, expected_version=1, archived=True, clock=clock)
 all_archived = recorded_accounts(owner, clock=clock)
 assert all_archived["account_count"] == 0 and all_archived["accounts"] == []
 assert all_archived["total_balance"] == "0.00" and all_archived["total_complete"] and all_archived["cash_complete"]
 assert all_archived["unpriced_holdings"] == []
 assert all_archived["archived"] == [
-    {"id": active.pk, "name": "Active", "kind_label": "Birikim", "version": 3},
-    {"id": archived.pk, "name": "Archived", "kind_label": "Yatırım", "version": 3},
+    {"id": active.pk, "name": "Active", "kind_label": "Birikim", "unit_label": "USD", "version": 2},
+    {"id": active_gold.pk, "name": "ActiveGold", "kind_label": "Birikim", "unit_label": "Gram altın", "version": 2},
+    {"id": archived.pk, "name": "Archived", "kind_label": "Yatırım", "unit_label": "Gram altın", "version": 2},
 ]
 ''')
 
@@ -192,16 +197,18 @@ assert all_archived["archived"] == [
 def test_updates_to_archived_account_are_refused_and_write_nothing(run_django, migrated_prototype):
     run_django(SETUP + r'''
 acc = account(name="Closed", amount="10.00")
+gold = account(name="ClosedGold", amount="2", unit="gold")
 pre_key = uuid4()
 pre = record_balance_update(owner, changes=[BalanceChange(acc.pk, 1, "20.00", YESTERDAY)],
                             submission_key=pre_key, clock=clock)
 set_account_archived(owner, account_id=acc.pk, expected_version=2, archived=True, clock=clock)
+set_account_archived(owner, account_id=gold.pk, expected_version=1, archived=True, clock=clock)
 before = counts()
 rejects(lambda: record_balance_update(owner, changes=[BalanceChange(acc.pk, 3, "30.00", YESTERDAY, "late")],
                                       submission_key=uuid4(), clock=clock), code="archived")
-rejects(lambda: record_account_update(owner, account_id=acc.pk, expected_version=3, effective_date=TODAY,
+rejects(lambda: record_account_update(owner, account_id=gold.pk, expected_version=2, effective_date=TODAY,
                                       submission_key=uuid4(), holdings=[(GRAM, "1")], clock=clock), code="archived")
-assert counts() == before and fresh(acc).version == 3
+assert counts() == before and fresh(acc).version == 3 and fresh(gold).version == 2
 # An already-committed submission key from before archiving still replays without writing.
 replay = record_balance_update(owner, changes=[BalanceChange(acc.pk, 1, "20.00", YESTERDAY)],
                                submission_key=pre_key, clock=clock)
@@ -220,20 +227,21 @@ record_account_update(owner, account_id=acc.pk, expected_version=2, effective_da
 record_account_update(owner, account_id=acc.pk, expected_version=3, effective_date=YESTERDAY,
                       submission_key=uuid4(), amount="25.00", reason="düzeltme",
                       clock=lambda: NOW - timedelta(hours=1))
-record_account_update(owner, account_id=acc.pk, expected_version=4, effective_date=TODAY,
-                      submission_key=uuid4(), holdings=[(GRAM, "2")],
-                      clock=lambda: NOW + timedelta(minutes=10))
-record_account_update(owner, account_id=acc.pk, expected_version=5, effective_date=TODAY,
-                      submission_key=uuid4(), holdings=[(GRAM, "3.50")], reason="tartım hatası",
-                      clock=lambda: NOW + timedelta(minutes=20))
 rows = account_history(owner, acc.pk)
 assert [(r["effective_date"], r["value"], r["reason"], r["status"], r["superseded"]) for r in rows] == [
-    (TODAY, "3.5 gr altın", "tartım hatası", "Etkin", False),
-    (TODAY, "2 gr altın", "", "Düzeltildi", True),
     (TODAY, "10.00", "", "Etkin", False),
     (YESTERDAY, "25.00", "düzeltme", "Etkin", False),
     (YESTERDAY, "20.00", "", "Düzeltildi", True),
     (earlier_day, "15.00", "", "Etkin", False),
+]
+gold = account(name="GoldHist", amount="2", unit="gold")
+record_account_update(owner, account_id=gold.pk, expected_version=1, effective_date=TODAY,
+                      submission_key=uuid4(), holdings=[(GRAM, "3.50")], reason="tartım hatası",
+                      clock=lambda: NOW + timedelta(minutes=20))
+gold_rows = account_history(owner, gold.pk)
+assert [(r["effective_date"], r["value"], r["reason"], r["status"], r["superseded"]) for r in gold_rows] == [
+    (TODAY, "3.5 Gram altın", "tartım hatası", "Etkin", False),
+    (TODAY, "2 Gram altın", "", "Düzeltildi", True),
 ]
 e1 = rejects(lambda: account_history(other, acc.pk), code="not_found")
 e2 = rejects(lambda: account_history(owner, 10**9), code="not_found")
@@ -255,13 +263,15 @@ assert "Hesap adı güncellendi" in plain_html and "PlainRenamed" in plain_html
 assert "Açılış bakiyesi" in plain_html and "Nakit bakiyesi" not in plain_html
 
 acc = account(name="WebAcc", amount="40.00")
-update(acc, [(GRAM, "1")], amount="45.00", day=TODAY, reason="ilk düzeltme")
+update(acc, amount="45.00", day=TODAY, reason="ilk düzeltme")
+gold_acc = account(name="GoldWeb", amount="1", unit="gold")
 
 token, html = csrf_from(update_path(acc))
+assert "Hesap ayrıntıları" in html and "Yeni bakiye" not in html and 'name="balance"' not in html
 assert f'action="{rename_path(acc)}"' in html
 assert f'action="{archive_path(acc)}"' in html
 assert "table-responsive" in html
-assert "45.00" in html and "40.00" in html and "1 gr altın" in html
+assert "45.00" in html and "40.00" in html
 assert "ilk düzeltme" in html and "Düzeltildi" in html and "Etkin" in html
 
 # Rename errors preserve input and write nothing.
@@ -289,14 +299,17 @@ assert "<b>x</b>" not in escaped_update and "&lt;b&gt;x&lt;/b&gt; hesap geçmiş
 token, _ = csrf_from(update_path(acc))
 res = client.post(archive_path(acc), {"csrfmiddlewaretoken": token, "archived": "1", "expected_version": "4"})
 assert res.status_code == 302 and res.url == f"/accounts/?archived={acc.pk}"
+assert client.post(archive_path(gold_acc), {"csrfmiddlewaretoken": token, "archived": "1", "expected_version": "1"}).status_code == 302
 accounts_html = client.get(res.url).content.decode()
 assert "Hesap arşivlendi" in accounts_html and "Arşiv" in accounts_html and "Arşivden çıkar" in accounts_html
+assert "Arşivlendi · Deneme hesabı · Birikim · USD" in accounts_html
+assert "Arşivlendi · Deneme hesabı · Birikim · Gram altın" in accounts_html
 assert "<b>x</b>" not in accounts_html and "&lt;b&gt;x&lt;/b&gt;" in accounts_html
-assert "45.00" not in accounts_html and "1 gr altın" not in accounts_html
+assert "45.00" not in accounts_html and "1 Gram altın" not in accounts_html
 assert "Fiyatı girilmemiş varlıklar" not in accounts_html
 dash_html = client.get("/").content.decode()
 assert "<b>x</b>" not in dash_html and "&lt;b&gt;x&lt;/b&gt;" not in dash_html and "45.00" not in dash_html
-assert "1 gr altın" not in dash_html and "Fiyatı girilmemiş varlıklar" not in dash_html
+assert "1 Gram altın" not in dash_html and "Fiyatı girilmemiş varlıklar" not in dash_html
 
 # Archiving the remaining active account shows the archived-only empty state.
 assert client.post(archive_path(other_acc), {"csrfmiddlewaretoken": token, "archived": "1", "expected_version": "2"}).status_code == 302
@@ -310,19 +323,20 @@ archived_page = client.get(update_path(acc))
 assert archived_page.status_code == 200 and "no-store" in archived_page["Cache-Control"]
 archived_html = archived_page.content.decode()
 assert "Arşivden çıkar" in archived_html and "45.00" in archived_html and "Düzeltildi" in archived_html
-assert 'name="cash"' not in archived_html and rename_path(acc) not in archived_html
+assert 'name="balance"' not in archived_html and rename_path(acc) not in archived_html
 assert "holdings.js" not in archived_html
 
-# Direct POST to update or rename an archived account is refused and renders the error.
+# Direct POST to rename an archived account is refused with an error; POST to the detail page returns 405 and writes nothing.
 token = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', archived_html)[1]
 refused_rename = client.post(rename_path(acc), {"csrfmiddlewaretoken": token, "name": "Nope", "expected_version": "5"})
 assert refused_rename.status_code == 200 and "arşiv" in refused_rename.content.decode().lower()
+before_post = counts()
 refused_update = client.post(update_path(acc), {
-    "csrfmiddlewaretoken": token, "effective_date": TODAY.isoformat(), "cash": "99",
+    "csrfmiddlewaretoken": token, "effective_date": TODAY.isoformat(), "balance": "99",
     "reason": "late", "expected_version": "5", "submission_key": str(uuid4()),
 })
-assert refused_update.status_code == 200 and "arşiv" in refused_update.content.decode().lower()
-assert fresh(acc).version == 5
+assert refused_update.status_code == 405
+assert counts() == before_post and fresh(acc).version == 5
 
 # Unarchive from Arşiv restores to main list.
 token, accounts_html = csrf_from("/accounts/")

@@ -11,12 +11,12 @@ from django.db import models
 
 from finance_tracker.finance_rules import CURRENCY_SCALES, MovementKind
 
-from .account_rules import MAX_MINOR
+from .account_rules import ACCOUNT_UNITS, MAX_MINOR, SUPPORTED_CURRENCIES
 from .fields import ExactDecimalField
 
 ACCOUNT_KINDS = {"savings": "Birikim", "investment": "Yatırım"}
-ASSET_CURRENCIES = ("TRY", "USD", "EUR")
-GOLD_UNITS = {"gram": "gr altın", "ceyrek": "çeyrek altın", "yarim": "yarım altın", "tam": "tam altın"}
+ASSET_CURRENCIES = SUPPORTED_CURRENCIES
+GOLD_UNITS = {"gram": "Gram altın", "ceyrek": "çeyrek altın", "yarim": "yarım altın", "tam": "tam altın"}
 COIN_KARATS = (14, 18, 22, 24)  # DEC-044; gram gold has no karat (0)
 MOVEMENT_KINDS = {
     "contribution": "Katkı",
@@ -65,6 +65,7 @@ class Account(models.Model):
     name = models.CharField(max_length=100)
     normalized_name = models.CharField(max_length=300)
     kind = models.CharField(max_length=10, default="savings", editable=False)  # ACCOUNT_KINDS
+    unit = models.CharField(max_length=4, editable=False)  # ACCOUNT_UNITS
     version = models.PositiveIntegerField(default=1, editable=False)  # bumped by every committed write
     created_at = models.DateTimeField(editable=False)
     archived_at = models.DateTimeField(null=True, blank=True, editable=False)
@@ -74,6 +75,7 @@ class Account(models.Model):
             models.UniqueConstraint(fields=["owner", "normalized_name"], name="prototype_owner_account_name"),
             models.UniqueConstraint(fields=["id", "owner"], name="account_id_owner"),  # composite-FK target
             models.CheckConstraint(condition=models.Q(kind__in=list(ACCOUNT_KINDS)), name="account_known_kind"),
+            models.CheckConstraint(condition=models.Q(unit__in=list(ACCOUNT_UNITS)), name="account_known_unit"),
             models.CheckConstraint(condition=models.Q(version__gte=1), name="account_version_positive"),
         ]
         ordering = ["name", "pk"]

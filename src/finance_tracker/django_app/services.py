@@ -1,4 +1,4 @@
-"""Owner-scoped synthetic openings, updates, movement annotations and reads; no external integration writes."""
+"""Owner-scoped synthetic openings, updates, movement annotations, onboarding and reads; no external integration writes."""
 
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
@@ -6,22 +6,24 @@ from decimal import Decimal, localcontext
 import hashlib
 import json
 import unicodedata
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import Prefetch
 
 from .account_rules import (
-    account_name_key, clean_account_name, format_minor, parse_opening_balance,
-    parse_quantity, quantity_text, validate_currency,
+    ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, MAX_MINOR, PROTOTYPE_SCALE,
+    SUPPORTED_CURRENCIES, account_name_key, clean_account_name, format_minor,
+    parse_opening_balance, parse_quantity, quantity_text, validate_currency,
+    validate_unit,
 )
 from finance_tracker.finance_rules import (
     attribute_change, currency_scale, net_external_contributions, parse_money_minor,
 )
 
 from .models import (
-    ACCOUNT_KINDS, ASSET_CURRENCIES, COIN_KARATS, GOLD_UNITS,
+    ACCOUNT_KINDS, ASSET_CURRENCIES,
     INTERNAL_MOVEMENT_KINDS, MOVEMENT_KINDS, MOVEMENT_RULE_KINDS,
     Account, Asset, BalanceObservation, HoldingObservation, SavingsMovement,
     UpdateBatch, UserSettings,
@@ -42,6 +44,12 @@ class CreationResult:
 
 DUPLICATE_ACCOUNT_NAME = "Bu adla bir hesabınız zaten var. Farklı bir ad seçin."
 STALE_ACCOUNT_MESSAGE = "Hesap başka bir güncellemeyle değişti. Formu aşağıdaki bağlantıyla yeniden açıp tekrar deneyin."
+ONBOARDING_ACCOUNTS = (
+    ("TRY", "TL hesabı"),
+    ("USD", "Dolar hesabı"),
+    ("EUR", "Euro hesabı"),
+    ("gold", "Altın hesabı"),
+)
 
 
 def require_owner(owner):
@@ -55,10 +63,27 @@ def utc_now():
     return datetime.now(timezone.utc)
 
 
+def account_asset_spec(unit):
+    if unit == "gold":
+        return {"kind": "gold", "currency": "", "unit": "gram", "karat": 0}
+    if unit in ASSET_CURRENCIES:
+        return {"kind": "currency", "currency": unit, "unit": "", "karat": 0}
+    raise UpdateError("Geçerli bir birim seçin.")
+
+
+def _asset_matches_unit(asset, unit):
+    if unit == "gold":
+        return (asset.kind, asset.currency, asset.unit, asset.karat) == ("gold", "", "gram", 0)
+    if unit in ASSET_CURRENCIES:
+        return (asset.kind, asset.currency, asset.unit, asset.karat) == ("currency", unit, "", 0)
+    return False
+
+
 def _creation_replay(batch, fingerprint):
     if batch.fingerprint != fingerprint:
         raise CreationError("Bu gönderim daha önce farklı bilgilerle kullanıldı. Yeni bir hesap oluşturma formu açın.")
-    return CreationResult(batch.observations.select_related("account").get().account, False)
+    obs = batch.observations.select_related("account").first() or batch.holdings.select_related("account").first()
+    return CreationResult(obs.account, False)
 
 
 def _aware_utc(clock):
@@ -72,45 +97,83 @@ def _fingerprint(canonical):
     return hashlib.sha256(json.dumps(canonical, ensure_ascii=True, separators=(",", ":")).encode("ascii")).hexdigest()
 
 
-def create_savings_account(owner, *, name, currency, opening_balance, submission_key, kind="savings", clock=utc_now):
+def create_savings_account(owner, *, name, unit, opening_balance, submission_key, kind="savings", clock=utc_now):
     require_owner(owner)
     if kind not in ACCOUNT_KINDS:
         raise CreationError("Geçerli bir hesap türü seçin.", "kind")
-    name = clean_account_name(name)
+    try:
+        name = clean_account_name(name)
+    except ValueError as error:
+        raise CreationError(str(error), "name") from None
     normalized_name = account_name_key(name)
-    currency = validate_currency(currency)
-    minor = parse_opening_balance(opening_balance)
+    try:
+        unit = validate_unit(unit)
+    except ValueError as error:
+        raise CreationError(str(error), "unit") from None
+    if unit in SUPPORTED_CURRENCIES:
+        try:
+            minor = parse_opening_balance(opening_balance)
+        except ValueError as error:
+            raise CreationError(str(error), "opening_balance") from None
+        with localcontext() as context:
+            context.prec = 80
+            quantity = Decimal(minor).scaleb(-PROTOTYPE_SCALE)
+    else:
+        minor = None
+        try:
+            quantity = parse_quantity(opening_balance)
+        except ValueError:
+            raise CreationError(
+                "Sıfır veya pozitif bir gram miktarı girin (en fazla 8 ondalık basamak, nokta kullanın).",
+                "opening_balance",
+            ) from None
     key = UUID(str(submission_key))
-    # "savings" keeps the pre-kind shape so stored fingerprints still replay.
-    fingerprint = _fingerprint([name, currency, 2, minor] + ([] if kind == "savings" else [kind]))
+    fingerprint = None
     try:
         with transaction.atomic():
-            existing = UpdateBatch.objects.filter(owner=owner, submission_key=key).first()
-            if existing:
-                return _creation_replay(existing, fingerprint)
             instant = _aware_utc(clock)
             UserSettings.objects.get_or_create(
-                owner=owner, defaults={"reporting_currency": currency, "minor_unit_scale": 2},
+                owner=owner,
+                defaults={"reporting_currency": DEFAULT_REPORTING_CURRENCY, "minor_unit_scale": PROTOTYPE_SCALE},
             )
             # Row lock: a concurrent currency change waits for this account to commit.
             preferences = UserSettings.objects.select_for_update().get(owner=owner)
-            if (preferences.reporting_currency, preferences.minor_unit_scale) != (currency, 2):
-                raise CreationError("Mevcut para birimi ayarları desteklenmiyor. Hesap kaydedilmedi.", "currency")
+            if (preferences.reporting_currency not in SUPPORTED_CURRENCIES
+                    or preferences.minor_unit_scale != PROTOTYPE_SCALE):
+                raise CreationError("Mevcut para birimi ayarları desteklenmiyor. Hesap kaydedilmedi.", "unit")
+            is_reporting = unit == preferences.reporting_currency
+            # "savings" reporting-currency keeps the pre-kind shape so stored fingerprints still replay.
+            if is_reporting:
+                fingerprint = _fingerprint([name, unit, 2, minor] + ([] if kind == "savings" else [kind]))
+            else:
+                fingerprint = _fingerprint(
+                    [name, unit, "q", quantity_text(quantity)] + ([] if kind == "savings" else [kind])
+                )
+            existing = UpdateBatch.objects.filter(owner=owner, submission_key=key).first()
+            if existing:
+                return _creation_replay(existing, fingerprint)
             batch = UpdateBatch.objects.create(
                 owner=owner, submission_key=key, fingerprint=fingerprint, recorded_at=instant,
             )
             account = Account.objects.create(
-                owner=owner, name=name, normalized_name=normalized_name, kind=kind, created_at=instant,
+                owner=owner, name=name, normalized_name=normalized_name, kind=kind, unit=unit, created_at=instant,
             )
-            BalanceObservation.objects.create(
-                owner=owner, account=account, batch=batch, cash_minor=minor,
-                effective_date=instant.date(), recorded_at=instant,
-            )
+            if is_reporting:
+                BalanceObservation.objects.create(
+                    owner=owner, account=account, batch=batch, cash_minor=minor,
+                    effective_date=instant.date(), recorded_at=instant,
+                )
+            else:
+                asset = Asset.objects.get_or_create(owner=owner, **account_asset_spec(unit))[0]
+                HoldingObservation.objects.create(
+                    owner=owner, account=account, asset=asset, batch=batch, quantity=quantity,
+                    effective_date=instant.date(), recorded_at=instant,
+                )
             return CreationResult(account, True)
     except IntegrityError:
         # Another request may have committed the same intent. Query only after rollback.
         existing = UpdateBatch.objects.filter(owner=owner, submission_key=key).first()
-        if existing:
+        if existing and fingerprint:
             return _creation_replay(existing, fingerprint)
         if Account.objects.filter(owner=owner, normalized_name=normalized_name).exists():
             raise CreationError(DUPLICATE_ACCOUNT_NAME, "name") from None
@@ -119,6 +182,57 @@ def create_savings_account(owner, *, name, currency, opening_balance, submission
         if "locked" not in str(error).lower():
             raise
         raise CreationError("Yerel veritabanı meşgul. Formu tekrar gönderin; açılış bakiyesi yalnızca bir kez kaydedilir.") from None
+
+
+def complete_onboarding(owner, *, reporting_currency, amounts, submission_key, clock=utc_now):
+    """Set reporting currency and open all supplied starting accounts in one atomic transaction."""
+    require_owner(owner)
+    key = UUID(str(submission_key))
+    try:
+        reporting_currency = validate_currency(reporting_currency)
+    except ValueError as error:
+        raise CreationError(str(error), "reporting_currency") from None
+    if not isinstance(amounts, dict) or any(unit not in ACCOUNT_UNITS for unit in amounts):
+        raise CreationError("Geçersiz başlangıç tutarı bilgisi.")
+    entries = []
+    for unit, account_name in ONBOARDING_ACCOUNTS:
+        raw = amounts.get(unit, "")
+        if raw is None or (isinstance(raw, str) and not raw.strip()):
+            continue
+        if unit == "gold":
+            try:
+                parse_quantity(raw)
+            except ValueError:
+                raise CreationError(
+                    "Sıfır veya pozitif bir gram miktarı girin (en fazla 8 ondalık basamak, nokta kullanın).",
+                    f"amount_{unit}",
+                ) from None
+        else:
+            try:
+                parse_opening_balance(raw)
+            except ValueError as error:
+                raise CreationError(str(error), f"amount_{unit}") from None
+        entries.append((unit, account_name, raw))
+    with transaction.atomic():
+        try:
+            preferences = set_reporting_currency(owner, reporting_currency)
+        except CurrencyLockedError as error:
+            raise CreationError(str(error), "reporting_currency") from None
+        results = []
+        for unit, account_name, raw in entries:
+            try:
+                results.append(create_savings_account(
+                    owner,
+                    name=account_name,
+                    unit=unit,
+                    opening_balance=raw,
+                    submission_key=uuid5(key, unit),
+                    clock=clock,
+                ))
+            except CreationError as error:
+                field = f"amount_{unit}" if error.field in ("name", "unit", "opening_balance") else None
+                raise CreationError(str(error), field) from None
+        return preferences, results
 
 
 class UpdateError(ValueError):
@@ -141,7 +255,7 @@ class HoldingChange:
 @dataclass(frozen=True)
 class MovementChange:
     kind: str
-    amount: object  # str, Decimal or int major units; parsed exactly, never float; must be > 0
+    amount: object  # str, Decimal or int in the account's unit; parsed exactly, never float; must be > 0
     counter_account_id: int | None = None
 
 
@@ -192,18 +306,12 @@ def _clean_change(change, currency):
         m = change.movement
         if type(m.kind) is not str or m.kind not in MOVEMENT_KINDS:
             raise UpdateError("Geçerli bir değişiklik türü seçin.")
-        # TASK-044/041 extend movement validation to each account's own unit.
         try:
-            movement_minor = parse_money_minor(m.amount, currency)
+            movement_amount = parse_quantity(m.amount)
         except ValueError:
             raise UpdateError("Geçerli, pozitif bir değişiklik tutarı girin.") from None
-        if movement_minor < 1:
+        if movement_amount <= 0:
             raise UpdateError("Değişiklik tutarı sıfırdan büyük olmalıdır.")
-        with localcontext() as context:
-            context.prec = 80
-            movement_amount = Decimal(movement_minor).scaleb(-currency_scale(currency))
-        if minor is None:
-            raise UpdateError("Değişikliğin kaynağı yalnızca nakit bakiyesi girildiğinde kaydedilebilir.")
         if m.kind in INTERNAL_MOVEMENT_KINDS:
             if type(m.counter_account_id) is not int:
                 raise UpdateError("Transfer için karşı hesap seçin.")
@@ -278,16 +386,45 @@ def record_balance_update(owner, *, changes, submission_key, clock=utc_now):
             if (len(accounts) != len(cleaned) or len(assets) != len(asset_ids)
                     or len(counter_accounts) != len(counter_ids)):
                 raise UpdateError("Güncellenecek hesap bulunamadı.", "not_found")
-            if any(a.currency == preferences.reporting_currency for a in assets.values()):
-                raise UpdateError("Raporlama para birimindeki tutarı nakit bakiyesi olarak girin.")
-            for c, *_, movement in cleaned:
-                if accounts[c.account_id].archived_at is not None:
+            for c, minor, reason, holdings, movement in cleaned:
+                account = accounts[c.account_id]
+                is_reporting = account.unit == preferences.reporting_currency
+                if minor is not None and not is_reporting:
+                    raise UpdateError("Raporlama para birimi dışındaki hesaplarda nakit bakiyesi kaydedilemez.")
+                if holdings and is_reporting:
+                    raise UpdateError("Raporlama para birimindeki hesapta yalnızca nakit bakiyesi kaydedilebilir.")
+                for asset_id, quantity, _ in holdings:
+                    if not _asset_matches_unit(assets[asset_id], account.unit):
+                        raise UpdateError("Bu hesaba yalnızca kendi birimine ait varlık kaydedilebilir.")
+                    if account.unit != "gold":
+                        try:
+                            parse_money_minor(quantity, account.unit)
+                        except ValueError:
+                            raise UpdateError(
+                                "Geçerli, sıfır veya pozitif bir tutar girin (en fazla 2 ondalık basamak)."
+                            ) from None
+                if movement is not None:
+                    _, m_amount, counter_id = movement
+                    if is_reporting and minor is None:
+                        raise UpdateError("Değişikliğin kaynağı yalnızca nakit bakiyesi girildiğinde kaydedilebilir.")
+                    if not is_reporting and not holdings:
+                        raise UpdateError("Değişikliğin kaynağı yalnızca hesabın kendi bakiye güncellemesiyle kaydedilebilir.")
+                    if account.unit != "gold":
+                        try:
+                            parse_money_minor(m_amount, account.unit)
+                        except ValueError:
+                            raise UpdateError(
+                                "Geçerli, pozitif bir değişiklik tutarı girin (en fazla 2 ondalık basamak)."
+                            ) from None
+                    if counter_id is not None and counter_accounts[counter_id].unit != account.unit:
+                        raise UpdateError("Transfer yalnızca aynı birimdeki hesaplar arasında yapılabilir.")
+                if account.archived_at is not None:
                     raise UpdateError("Arşivlenmiş hesap güncellenemez.", "archived")
                 if movement and movement[2] is not None and counter_accounts[movement[2]].archived_at is not None:
                     raise UpdateError("Arşivlenmiş hesap karşı hesap olarak seçilemez.", "archived")
                 if c.effective_date > today:
                     raise UpdateError("Geçerlilik tarihi gelecekte olamaz.")
-                if accounts[c.account_id].version != c.expected_version:
+                if account.version != c.expected_version:
                     raise UpdateError(STALE_ACCOUNT_MESSAGE, "stale")
             batch = UpdateBatch.objects.create(
                 owner=owner, submission_key=key, fingerprint=fingerprint, recorded_at=instant,
@@ -308,13 +445,6 @@ def record_balance_update(owner, *, changes, submission_key, clock=utc_now):
                             owner=owner, account=account, effective_date=c.effective_date,
                             withdrawn_at__isnull=True, batch_id__in=superseded_batches,
                         ).update(withdrawn_at=instant)
-                    if movement is not None:
-                        m_kind, m_amount, counter_id = movement
-                        movements.append(SavingsMovement.objects.create(
-                            owner=owner, account=account, batch=batch, kind=m_kind,
-                            amount=m_amount, effective_date=c.effective_date,
-                            counter_account_id=counter_id, recorded_at=instant,
-                        ))
                 for asset_id, quantity, mode in holdings:
                     if mode == "add":
                         if HoldingObservation.objects.filter(
@@ -333,6 +463,8 @@ def record_balance_update(owner, *, changes, submission_key, clock=utc_now):
                             total_quantity = (latest.quantity if latest else Decimal(0)) + quantity
                         try:
                             total_quantity = parse_quantity(total_quantity)
+                            if account.unit != "gold" and _amount_to_minor(total_quantity, PROTOTYPE_SCALE) > MAX_MINOR:
+                                raise ValueError("overflow")
                         except ValueError:
                             raise UpdateError("Toplam miktar desteklenen sınırı aşıyor.") from None
                         tip = latest if latest and latest.effective_date == c.effective_date else None
@@ -348,6 +480,21 @@ def record_balance_update(owner, *, changes, submission_key, clock=utc_now):
                                          effective_date=c.effective_date)
                         held.append(HoldingObservation.objects.create(
                             asset_id=asset_id, quantity=quantity, supersedes=tip, **row))
+                        if tip is not None:
+                            superseded_batches = HoldingObservation.objects.filter(
+                                owner=owner, account=account, effective_date=c.effective_date, successor__isnull=False,
+                            ).values("batch_id")
+                            SavingsMovement.objects.filter(
+                                owner=owner, account=account, effective_date=c.effective_date,
+                                withdrawn_at__isnull=True, batch_id__in=superseded_batches,
+                            ).update(withdrawn_at=instant)
+                if movement is not None:
+                    m_kind, m_amount, counter_id = movement
+                    movements.append(SavingsMovement.objects.create(
+                        owner=owner, account=account, batch=batch, kind=m_kind,
+                        amount=m_amount, effective_date=c.effective_date,
+                        counter_account_id=counter_id, recorded_at=instant,
+                    ))
                 account.version += 1
                 account.save(update_fields=["version"])
             return UpdateResult(batch, written, True, held, movements)
@@ -361,13 +508,12 @@ def record_balance_update(owner, *, changes, submission_key, clock=utc_now):
 
 
 def _asset_identity(kind, currency="", unit="", karat=0):
-    valid = type(karat) is int and (
-        (kind == "currency" and currency in ASSET_CURRENCIES and unit == "" and karat == 0)
-        or (kind == "gold" and currency == "" and unit in GOLD_UNITS
-            and (karat == 0 if unit == "gram" else karat in COIN_KARATS))
+    valid = type(karat) is int and karat == 0 and (
+        (kind == "currency" and currency in ASSET_CURRENCIES and unit == "")
+        or (kind == "gold" and currency == "" and unit == "gram")
     )
     if not valid:
-        raise UpdateError("Geçerli bir varlık ve ayar seçin.")
+        raise UpdateError("Geçerli bir varlık seçin.")
     return kind, currency, unit, karat
 
 
@@ -424,15 +570,17 @@ def net_contributions(owner, *, start, end):
     rows = list(SavingsMovement.objects.filter(
         owner=owner, withdrawn_at__isnull=True,
         effective_date__gt=start, effective_date__lte=end,
-    ).values_list("kind", "amount"))
+    ).values_list("kind", "amount", "account__unit"))
     if not rows:
         return 0
     preferences = UserSettings.objects.filter(owner=owner).first()
     if preferences is None:
         raise ValueError("Reporting currency settings are missing.")
+    if any(unit != preferences.reporting_currency for _, _, unit in rows):
+        return None
     scale = currency_scale(preferences.reporting_currency)
     return net_external_contributions(
-        (MOVEMENT_RULE_KINDS[kind], _amount_to_minor(amount, scale)) for kind, amount in rows
+        (MOVEMENT_RULE_KINDS[kind], _amount_to_minor(amount, scale)) for kind, amount, _ in rows
     )
 
 
@@ -440,7 +588,7 @@ def change_attribution(owner, *, start_minor, end_minor, start, end):
     """Period change attribution; stays UNKNOWN until TASK-010 adds interval confirmation."""
     net_minor = net_contributions(owner, start=start, end=end)
     return attribute_change(
-        start_minor, end_minor, net_minor,
+        start_minor, end_minor, 0 if net_minor is None else net_minor,
         interval_complete=False, comparable_coverage=False,
     )
 
@@ -452,6 +600,7 @@ class CurrencyLockedError(ValueError):
 def set_reporting_currency(owner, currency):
     """FR-002: allowed only before the owner has an account (PostgreSQL trigger enforces it too)."""
     require_owner(owner)
+    currency = validate_currency(currency)
     scale = currency_scale(currency)
     locked = CurrencyLockedError("Hesap oluşturulduktan sonra para birimi değiştirilemez.")
     with transaction.atomic():
@@ -555,7 +704,7 @@ def account_history(owner, account_id):
         existing = movement_by_batch.get(m.batch_id)
         if existing is None or (existing.withdrawn_at is not None and m.withdrawn_at is None):
             movement_by_batch[m.batch_id] = m
-    scale = currency_scale(currency) if currency else 2
+    scale = currency_scale(currency) if currency else PROTOTYPE_SCALE
     rows = []
     for row in balances:
         superseded = row.pk in superseded_balances
@@ -583,6 +732,14 @@ def account_history(owner, account_id):
         ))
     for row in holdings:
         superseded = row.pk in superseded_holdings
+        m = movement_by_batch.get(row.batch_id)
+        movement_data = None if m is None else {
+            "kind": m.kind,
+            "kind_label": MOVEMENT_KINDS[m.kind],
+            "amount": f"{quantity_text(m.amount)} {row.asset.label}",
+            "counter_account": m.counter_account.name if m.counter_account_id else None,
+            "withdrawn": m.withdrawn_at is not None,
+        }
         rows.append((
             (row.effective_date, row.recorded_at, 0, row.pk),
             {
@@ -594,6 +751,7 @@ def account_history(owner, account_id):
                 "reason": row.reason,
                 "superseded": superseded,
                 "status": "Düzeltildi" if superseded else "Etkin",
+                "movement": movement_data,
             },
         ))
     rows.sort(key=lambda item: item[0], reverse=True)
@@ -616,12 +774,19 @@ def recorded_accounts(owner, *, clock=utc_now):
                      queryset=HoldingObservation.objects.filter(**eligible).select_related("asset").order_by(*newest_first)),
         ))
         archived = [
-            {"id": account.pk, "name": account.name, "kind_label": ACCOUNT_KINDS[account.kind], "version": account.version}
+            {
+                "id": account.pk, "name": account.name,
+                "kind_label": ACCOUNT_KINDS[account.kind],
+                "unit_label": ACCOUNT_UNITS[account.unit],
+                "version": account.version,
+            }
             for account in Account.objects.filter(owner=owner, archived_at__isnull=False)
         ]
     currency_ok = preferences is not None and (
-        preferences.reporting_currency, preferences.minor_unit_scale
-    ) == ("USD", 2)
+        preferences.reporting_currency in SUPPORTED_CURRENCIES
+        and preferences.minor_unit_scale == PROTOTYPE_SCALE
+    )
+    reporting_currency = preferences.reporting_currency if currency_ok else None
     total = 0
     unknown = 0
     unknown_cash = 0
@@ -631,44 +796,69 @@ def recorded_accounts(owner, *, clock=utc_now):
     with localcontext() as context:
         context.prec = 80
         for account in accounts:
-            known = currency_ok and bool(account.opening_records)
-            observation = account.opening_records[0] if known else None
+            is_reporting = currency_ok and account.unit == reporting_currency
             latest = {}
             for row in account.holding_records:
                 latest.setdefault(row.asset_id, row)
             # BR-002: an open position has no price yet, so the account's value is unknown, never zero.
             held = sorted((row for row in latest.values() if row.quantity != 0),
                           key=lambda r: (r.asset.kind, r.asset.currency, r.asset.unit, r.asset.karat))
-            if known:
-                total += observation.cash_minor
+            if is_reporting:
+                known = bool(account.opening_records)
+                observation = account.opening_records[0] if known else None
+                unit_balance = None
+                effective_date = observation.effective_date if known else None
+                updated = known and observation.recorded_at != account.created_at
+                if known:
+                    total += observation.cash_minor
+                else:
+                    unknown_cash += 1
+                unknown += bool(held) or not known
             else:
-                unknown_cash += 1
-            unknown += bool(held) or not known
+                known = False
+                observation = None
+                if not currency_ok:
+                    unknown_cash += 1
+                    unknown += 1
+                    unit_balance = None
+                    effective_date = None
+                    updated = False
+                else:
+                    primary = next(
+                        (row for row in latest.values() if _asset_matches_unit(row.asset, account.unit)),
+                        None,
+                    )
+                    if primary is not None:
+                        unit_balance = f"{quantity_text(primary.quantity)} {primary.asset.label}"
+                        effective_date = primary.effective_date
+                        updated = primary.recorded_at != account.created_at
+                    else:
+                        unit_balance = None
+                        effective_date = None
+                        updated = False
+                    unknown += bool(held) or primary is None
             for row in held:
                 key = (row.asset.kind, row.asset.currency, row.asset.unit, row.asset.karat)
                 asset, qty = holding_totals.get(key, (row.asset, Decimal(0)))
                 holding_totals[key] = (asset, qty + row.quantity)
             card = {
                 "id": account.pk, "name": account.name,
-                "currency": "USD" if currency_ok else "Desteklenmeyen para birimi",
+                "unit": account.unit, "unit_label": ACCOUNT_UNITS[account.unit],
+                "is_reporting": is_reporting,
+                "currency": reporting_currency if currency_ok else "Desteklenmeyen para birimi",
                 "balance": format_minor(observation.cash_minor) if known else None,
+                "unit_balance": unit_balance,
                 "minor": observation.cash_minor if known else None,
-                "effective_date": observation.effective_date if known else None,
+                "effective_date": effective_date,
                 "swatch": None,
                 "kind_label": ACCOUNT_KINDS[account.kind],
-                "updated": known and observation.recorded_at != account.created_at,
+                "updated": updated,
                 "holdings": [f"{quantity_text(row.quantity)} {row.asset.label}" for row in held],
-                "holding_map": {
-                    (f"currency:{row.asset.currency}" if row.asset.kind == "currency"
-                     else f"gold:{row.asset.unit}" + (f":{row.asset.karat}" if row.asset.karat else "")):
-                    f"{quantity_text(row.quantity)} {row.asset.label}"
-                    for row in held
-                },
             }
             if known:
                 # Swatches cycle through six chart colours; the table and tooltip tell accounts apart.
                 card["swatch"] = len(slices) % 6 + 1
-                slices.append({"name": account.name, "minor": card["minor"], "text": f"USD {card['balance']}"})
+                slices.append({"name": account.name, "minor": card["minor"], "text": f"{reporting_currency} {card['balance']}"})
             cards.append(card)
     unpriced_holdings = [
         f"{quantity_text(qty)} {asset.label}"
@@ -681,7 +871,7 @@ def recorded_accounts(owner, *, clock=utc_now):
     return {
         "accounts": cards, "account_count": len(cards), "total_balance": format_minor(total),
         "total_complete": not unknown, "cash_complete": not unknown_cash,
-        "unpriced_holdings": unpriced_holdings, "currency": "USD" if currency_ok else None,
+        "unpriced_holdings": unpriced_holdings, "currency": reporting_currency,
         "chart": {"slices": slices, "unknown": unknown}, "chart_summary": f"Hesaba göre dağılım: {summary}",
         "archived": archived,
     }

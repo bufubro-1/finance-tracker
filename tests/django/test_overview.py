@@ -5,8 +5,8 @@ from test_accounts import SETUP
 HELPERS = r'''
 import json
 import re
-def make(user, name, amount):
-    return create_savings_account(user, name=name, currency="USD", opening_balance=amount, submission_key=uuid4()).account
+def make(user, name, amount, unit="USD"):
+    return create_savings_account(user, name=name, unit=unit, opening_balance=amount, submission_key=uuid4()).account
 def dashboard(who=owner):
     c = Client(HTTP_HOST="127.0.0.1"); c.force_login(who)
     html = c.get("/").content.decode()
@@ -109,20 +109,16 @@ assert len(data["slices"]) == 8
 
 def test_overview_lists_unpriced_holdings_from_active_accounts_only(run_django, migrated_prototype):
     run_django(SETUP + HELPERS + r'''
-from finance_tracker.django_app.services import record_account_update, set_account_archived
-today = datetime.now(timezone.utc).date()
-a = make(owner, "Bir", "70.00")
-b = make(owner, "İki", "50.00")
-c_acc = make(owner, "Arşivlik", "30.00")
-record_account_update(owner, account_id=a.pk, expected_version=1, effective_date=today, submission_key=uuid4(),
-                      holdings=[({"kind": "currency", "currency": "TRY"}, "100"), ({"kind": "gold", "unit": "gram"}, "1.25")])
-record_account_update(owner, account_id=b.pk, expected_version=1, effective_date=today, submission_key=uuid4(),
-                      holdings=[({"kind": "gold", "unit": "gram"}, "0.75")])
-record_account_update(owner, account_id=c_acc.pk, expected_version=1, effective_date=today, submission_key=uuid4(),
-                      holdings=[({"kind": "gold", "unit": "gram"}, "9")])
-set_account_archived(owner, account_id=c_acc.pk, expected_version=2, archived=True)
+from finance_tracker.django_app.services import set_account_archived
+make(owner, "Bir", "70.00", unit="USD")
+make(owner, "İki", "50.00", unit="USD")
+make(owner, "TL Hesabı", "100", unit="TRY")
+make(owner, "Altın 1", "1.25", unit="gold")
+make(owner, "Altın 2", "0.75", unit="gold")
+c_acc = make(owner, "Arşivlik", "9", unit="gold")
+set_account_archived(owner, account_id=c_acc.pk, expected_version=1, archived=True)
 html, data = dashboard()
 assert "120.00" in html
-assert "Fiyatı girilmemiş varlıklar: 100 TRY, 2 gr altın — fiyat girilince toplama eklenecek." in html
-assert "Arşivlik" not in html and "30.00" not in html and "9 gr altın" not in html
+assert "Fiyatı girilmemiş varlıklar: 100 TRY, 2 Gram altın — fiyat girilince toplama eklenecek." in html
+assert "Arşivlik" not in html and "9 Gram altın" not in html
 ''')

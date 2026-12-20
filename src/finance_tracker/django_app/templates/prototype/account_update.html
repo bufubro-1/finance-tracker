@@ -1,12 +1,10 @@
 {% extends 'prototype/base.html' %}
-{% load static %}
-{% block title %}{% if is_archived %}Hesap geçmişi{% else %}Hesabı güncelle{% endif %}{% endblock %}
+{% block title %}{% if is_archived %}Hesap geçmişi{% else %}Hesap ayrıntıları{% endif %}{% endblock %}
 {% block content %}
-<p class="eyebrow">{{ account.kind_label }} hesabı{% if is_archived %} · Arşivlendi{% endif %}</p>
+<p class="eyebrow">{{ account.kind_label }} hesabı · Birim: {{ account.unit_label }}{% if is_archived %} · Arşivlendi{% endif %}</p>
 {% if is_archived %}
 <h1>{{ account.name }}</h1>
-<p class="intro">Bu hesap arşivlenmiştir. Yeni bakiye veya varlık güncellemesi yapılamaz; geçmiş kayıtları aşağıda görebilirsiniz.</p>
-{% if form and form.non_field_errors %}<div class="form-errors" role="alert" tabindex="-1">{{ form.non_field_errors }}</div>{% endif %}
+<p class="intro">Bu hesap arşivlenmiştir. Geçmiş kayıtları aşağıda görebilir veya hesabı arşivden çıkarabilirsiniz.</p>
 {% if rename_form and rename_form.non_field_errors %}<div class="form-errors" role="alert" tabindex="-1">{{ rename_form.non_field_errors }}</div>{% endif %}
 <section class="creation-panel" aria-labelledby="unarchive-heading">
   <h2 id="unarchive-heading">Arşivden çıkar</h2>
@@ -18,38 +16,9 @@
   </form>
 </section>
 {% else %}
-<h1>{{ account.name }} · Güncelle</h1>
-<p class="intro">Seçtiğiniz tarihteki nakit bakiyesini ve varlık miktarlarını girin. Girmediğiniz kalemler değişmez.</p>
-<p>Kayıtlı nakit: {% if account.balance != None %}{{ account.currency }} {{ account.balance }}{% else %}bilinmiyor{% endif %}{% if account.holdings %} · Varlıklar: {{ account.holdings|join:", " }}{% endif %}</p>
-<section class="creation-panel" aria-label="Güncelleme bilgileri">
-  <form method="post" action="{% url 'update_account' account.id %}" class="account-form">
-    {% csrf_token %}
-    {% if form.errors %}<div class="form-errors" role="alert" tabindex="-1"><p>Lütfen aşağıdaki hataları düzeltin. Girdiğiniz bilgiler korundu.</p>{{ form.non_field_errors }}{% for hidden in form.hidden_fields %}{{ hidden.errors }}{% endfor %}{% if reopen %}<p><a class="row-action" href="{% url 'update_account' account.id %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
-    {% include 'prototype/form_field.html' with field=form.effective_date only %}
-    {% include 'prototype/form_field.html' with field=form.cash only %}
-    <p class="field-help">Varlık kalmadıysa "Yeni toplam" seçip miktara 0 yazın.</p>
-    <noscript><p class="field-help">Ayar yalnızca çeyrek, yarım ve tam altın için kullanılır.</p></noscript>
-    {% for number, asset, karat, mode, quantity in form.rows %}
-    <fieldset class="holding-row" data-holding-row{% if asset.errors or karat.errors or mode.errors or quantity.errors %} data-has-error="true"{% endif %}>
-      <legend>Varlık{% if number > 1 %} {{ number }}{% endif %}</legend>
-      <div>
-        {% include 'prototype/form_field.html' with field=asset only %}
-        <p class="field-help holding-current" data-holding-current aria-live="polite" hidden></p>
-      </div>
-      <div data-karat-field>{% include 'prototype/form_field.html' with field=karat only %}</div>
-      {% include 'prototype/form_field.html' with field=mode only %}
-      {% include 'prototype/form_field.html' with field=quantity only %}
-    </fieldset>
-    {% endfor %}
-    <div class="holding-controls">
-      <button class="logout-button" id="add-holding" type="button" aria-describedby="holding-limit" hidden>Varlık ekle</button>
-      <p class="field-help" id="holding-limit">En fazla 5 varlık</p>
-    </div>
-    {% include 'prototype/form_field.html' with field=form.reason only %}
-    {{ form.expected_version }}{{ form.submission_key }}
-    <div class="form-actions"><button class="button" type="submit">Güncellemeyi kaydet</button><a href="{% url 'accounts' %}">Vazgeç</a></div>
-  </form>
-</section>
+<h1>{{ account.name }} · Hesap ayrıntıları</h1>
+<p>Kayıtlı bakiye: {% if account.balance != None %}{{ account.currency }} {{ account.balance }}{% elif account.unit_balance != None %}{{ account.unit_balance }}{% else %}bilinmiyor{% endif %}</p>
+<p><a href="{% url 'accounts' %}">Hesaplara dön</a></p>
 <section class="creation-panel" aria-labelledby="rename-heading">
   <h2 id="rename-heading">Hesap adını değiştir</h2>
   <form method="post" action="{% url 'rename_account' account.id %}" class="account-form">
@@ -109,7 +78,3 @@
   {% endif %}
 </section>
 {% endblock %}
-{% block scripts %}{% if not is_archived %}
-{{ account.holding_map|json_script:"current-holdings" }}
-<script src="{% static 'prototype/holdings.js' %}" defer></script>
-{% endif %}{% endblock %}

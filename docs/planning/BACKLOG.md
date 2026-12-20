@@ -191,11 +191,11 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-044 — Single-unit accounts and first-run setup
 
-- **Type / priority / status:** Executable leaf / Must / Not Started (planned `v0.15.0`).
+- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.15.0`). See the [TASK-044 review](../testing/TASK-044_REVIEW.md).
 - **WBS / estimate:** 2.7 / 8 h, focused tests and notes included; added to the baseline by [DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup).
 - **Dependencies:** TASK-028, TASK-004B.
 - **Related requirements:** FR-003, FR-004, FR-037, NFR-004, NFR-012; [DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup).
-- **Acceptance criteria:** An account is opened with one immutable unit, TRY, USD, EUR or gram gold, and its starting amount in that unit. A reporting-currency account records cash; any other account records only its single asset, enforced by the service and by the database on PostgreSQL. The update page no longer offers holding rows, coins or karats. On first sign-in a skippable step offers the reporting currency (USD by default, locked after the first financial record) and starting accounts, and is shown once. Labels no longer repeat the currency in every field. Accounts outside the reporting currency show their own amount and stay unknown in the total until TASK-008A.
+- **Acceptance criteria:** An account is opened with one immutable unit, TRY, USD, EUR or gram gold, and its starting amount in that unit. A reporting-currency account records cash; any other account records only its single asset, enforced by the service and by the database on PostgreSQL. The balance-update form is removed (owner change at review, DEC-048): the page keeps only rename, archive and history until TASK-041, and a balance is entered only when an account is opened, with a required starting amount. On first sign-in a skippable step offers the reporting currency (USD by default, locked after the first financial record) and starting accounts, and is shown once. Labels no longer repeat the currency in every field. Accounts outside the reporting currency show their own amount and stay unknown in the total until TASK-008A.
 - **Decision gates:** None.
 
 ### TASK-041 — Account page and money flow

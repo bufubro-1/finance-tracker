@@ -40,7 +40,7 @@ session["synthetic_marker"] = True
 session.save()
 old_key = session.session_key
 response = login(client, username="  SAMPLE@Example.INVALID  ")
-assert response.status_code == 302 and response.url == "/"
+assert response.status_code == 302 and response.url == "/baslangic/"
 cookie = client.cookies[settings.SESSION_COOKIE_NAME]
 assert cookie.value != old_key and not Session.objects.filter(session_key=old_key).exists()
 assert cookie["httponly"] and cookie["samesite"] == "Lax"
@@ -113,15 +113,15 @@ assert "_auth_user_id" not in client.session
 
 
 @pytest.mark.parametrize("destination, expected", [
-    (None, "/"),
+    (None, "/baslangic/"),
     ("/accounts/?view=cards", "/accounts/?view=cards"),
     ("http://127.0.0.1/accounts/", "http://127.0.0.1/accounts/"),
-    ("https://outside.example.invalid/", "/"),
-    ("//outside.example.invalid/", "/"),
-    ("///outside.example.invalid/", "/"),
-    (r"/\outside.example.invalid/", "/"),
-    ("javascript:alert(1)", "/"),
-    ("http://127.0.0.1.outside.example.invalid/", "/"),
+    ("https://outside.example.invalid/", "/baslangic/"),
+    ("//outside.example.invalid/", "/baslangic/"),
+    ("///outside.example.invalid/", "/baslangic/"),
+    (r"/\outside.example.invalid/", "/baslangic/"),
+    ("javascript:alert(1)", "/baslangic/"),
+    ("http://127.0.0.1.outside.example.invalid/", "/baslangic/"),
 ])
 def test_login_safe_redirects(run_django, migrated_prototype, destination, expected):
     run_django(AUTH_SETUP + "\ndestination = " + repr(destination) +

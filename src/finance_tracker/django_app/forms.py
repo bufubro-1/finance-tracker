@@ -1,11 +1,18 @@
-"""Labeled inputs for synthetic USD openings and account updates."""
+"""Labeled inputs for synthetic single-unit openings, renames, archiving and first-run setup."""
 
 from django import forms
 
-from finance_tracker.finance_rules import currency_scale, parse_money_minor
+from .account_rules import (
+    ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, SUPPORTED_CURRENCIES,
+    clean_account_name, parse_opening_balance, parse_quantity,
+)
+from .models import ACCOUNT_KINDS
 
-from .account_rules import clean_account_name, parse_opening_balance, parse_quantity
-from .models import ACCOUNT_KINDS, ASSET_CURRENCIES, COIN_KARATS
+REPORTING_CURRENCY_CHOICES = (
+    ("TRY", "TL (TRY)"),
+    ("USD", "USD"),
+    ("EUR", "EUR"),
+)
 
 
 class AccountCreationForm(forms.Form):
@@ -17,13 +24,14 @@ class AccountCreationForm(forms.Form):
     kind = forms.ChoiceField(
         label="Hesap türü", required=False, choices=list(ACCOUNT_KINDS.items()), initial="savings",
     )
-    currency = forms.ChoiceField(
-        label="Para birimi", choices=[("", "Para birimi seçin"), ("USD", "USD — ABD doları (2 ondalık basamak)")],
-        help_text="Bu prototip için USD seçin. İlk finansal kayıttan sonra para birimi değiştirilemez.",
+    unit = forms.ChoiceField(
+        label="Birim",
+        choices=[("", "Birim seçin"), *ACCOUNT_UNITS.items()],
+        help_text="Hesabın birimi oluşturulduktan sonra değiştirilemez.",
     )
     opening_balance = forms.CharField(
-        label="Açılış bakiyesi (USD)", max_length=64,
-        help_text="Deneme amaçlı başlangıç tutarıdır; yeni birikim sayılmaz. Ondalık ayırıcı olarak nokta kullanın (örnek: 1000.00). Sıfır veya pozitif tutar, en fazla 2 ondalık basamak; virgül kullanmayın.",
+        label="Başlangıç tutarı", max_length=64,
+        help_text="Seçilen birimdeki başlangıç tutarıdır (altın için gram). Yeni birikim sayılmaz. Ondalık ayırıcı olarak nokta kullanın; virgül kullanmayın.",
         widget=forms.TextInput(attrs={"inputmode": "decimal", "placeholder": "1000.00", "autocomplete": "off"}),
     )
     submission_key = forms.UUIDField(widget=forms.HiddenInput)
@@ -37,127 +45,78 @@ class AccountCreationForm(forms.Form):
     def clean_kind(self):
         return self.cleaned_data["kind"] or "savings"
 
-    def clean_opening_balance(self):
-        value = self.cleaned_data["opening_balance"]
-        try:
-            parse_opening_balance(value)
-        except ValueError as error:
-            raise forms.ValidationError(str(error)) from None
-        return value
+    def clean(self):
+        data = super().clean()
+        unit = data.get("unit")
+        value = data.get("opening_balance")
+        if not unit or not value:
+            return data
+        if unit == "gold":
+            try:
+                parse_quantity(value)
+            except ValueError:
+                self.add_error(
+                    "opening_balance",
+                    "Sıfır veya pozitif bir gram miktarı girin; ondalık için nokta kullanın, en fazla 8 ondalık basamak.",
+                )
+        elif unit in SUPPORTED_CURRENCIES:
+            try:
+                parse_opening_balance(value)
+            except ValueError as error:
+                self.add_error("opening_balance", str(error))
+        return data
 
 
-HOLDING_ROWS = 5  # shortcut: fixed rows, five assets per submission; add a formset when that is too few
-
-
-class AccountUpdateForm(forms.Form):
-    effective_date = forms.DateField(
-        label="Geçerlilik tarihi", help_text="Gelecek bir tarih girilemez (UTC).",
-        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+class OnboardingForm(forms.Form):
+    reporting_currency = forms.ChoiceField(
+        label="Raporlama para birimi",
+        choices=REPORTING_CURRENCY_CHOICES,
+        initial=DEFAULT_REPORTING_CURRENCY,
+        help_text="Toplamlarınız bu para biriminde gösterilir. İlk hesabı oluşturduktan sonra değiştirilemez.",
     )
-    cash = forms.CharField(
-        required=False, max_length=64,
+    amount_TRY = forms.CharField(
+        label="TL başlangıç tutarı", required=False, max_length=64,
+        help_text="İsteğe bağlı. En fazla 2 ondalık basamak, nokta kullanın (örnek: 1000.00).",
         widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
     )
-    reason = forms.CharField(
-        label="Neden", required=False, max_length=200,
-        help_text="Aynı tarihte nakit veya 'Yeni toplam' kaydı varsa zorunludur; 'Üstüne ekle' için isteğe bağlıdır.",
-        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+    amount_USD = forms.CharField(
+        label="USD başlangıç tutarı", required=False, max_length=64,
+        help_text="İsteğe bağlı. En fazla 2 ondalık basamak, nokta kullanın (örnek: 500.00).",
+        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
     )
-    expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+    amount_EUR = forms.CharField(
+        label="EUR başlangıç tutarı", required=False, max_length=64,
+        help_text="İsteğe bağlı. En fazla 2 ondalık basamak, nokta kullanın (örnek: 250.00).",
+        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
+    )
+    amount_gold = forms.CharField(
+        label="Gram altın başlangıç tutarı", required=False, max_length=64,
+        help_text="İsteğe bağlı. Gram cinsinden, en fazla 8 ondalık basamak, nokta kullanın (örnek: 2.5).",
+        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
+    )
     submission_key = forms.UUIDField(widget=forms.HiddenInput)
-
-    def __init__(self, *args, currency, today, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.currency = currency
-        self.fields["effective_date"].widget.attrs["max"] = today.isoformat()
-        self.fields["cash"].label = f"Nakit bakiyesi ({currency})"
-        self.fields["cash"].help_text = (
-            f"Boş bırakılırsa nakit değişmez. Ondalık için nokta, en fazla {currency_scale(currency)} basamak.")
-        assets = [("", "Seçilmedi")]
-        assets += [(f"currency:{code}", f"{code} döviz") for code in ASSET_CURRENCIES if code != currency]
-        assets += [("gold:gram", "Gram altın"), ("gold:ceyrek", "Çeyrek altın"),
-                   ("gold:yarim", "Yarım altın"), ("gold:tam", "Tam altın")]
-        for n in range(1, HOLDING_ROWS + 1):
-            self.fields[f"asset_{n}"] = forms.ChoiceField(
-                label="Varlık", required=False, choices=assets,
-                widget=forms.Select(attrs={"data-holding-asset": ""}),
-            )
-            self.fields[f"karat_{n}"] = forms.TypedChoiceField(
-                label="Ayar", required=False, coerce=int, empty_value=0, initial=22,
-                choices=[(k, f"{k} ayar") for k in COIN_KARATS],
-                widget=forms.Select(attrs={"data-holding-karat": ""}),
-            )
-            self.fields[f"mode_{n}"] = forms.ChoiceField(
-                label="İşlem", required=False, initial="add",
-                choices=[("add", "Üstüne ekle"), ("set", "Yeni toplam")],
-            )
-            self.fields[f"quantity_{n}"] = forms.CharField(
-                label="Miktar", required=False, max_length=64,
-                widget=forms.TextInput(attrs={
-                    "inputmode": "decimal", "autocomplete": "off", "data-holding-quantity": "",
-                }),
-            )
-
-    @property
-    def rows(self):
-        return [(n, self[f"asset_{n}"], self[f"karat_{n}"], self[f"mode_{n}"], self[f"quantity_{n}"])
-                for n in range(1, HOLDING_ROWS + 1)]
-
-    def clean_cash(self):
-        value = self.cleaned_data["cash"]
-        if not value:
-            return None
-        try:
-            parse_money_minor(value, self.currency)
-        except ValueError:
-            raise forms.ValidationError(
-                "Sıfır veya pozitif bir tutar girin; ondalık için nokta kullanın, virgül kullanmayın.") from None
-        return value
 
     def clean(self):
         data = super().clean()
-        holdings, seen = [], []
-        for n in range(1, HOLDING_ROWS + 1):
-            choice, quantity = data.get(f"asset_{n}"), data.get(f"quantity_{n}")
-            if choice not in ("gold:ceyrek", "gold:yarim", "gold:tam"):
-                self._errors.pop(f"karat_{n}", None)
-                data.pop(f"karat_{n}", None)
-            if not choice and not quantity:
-                self._errors.pop(f"mode_{n}", None)
-                data.pop(f"mode_{n}", None)
+        for unit in ACCOUNT_UNITS:
+            field_name = f"amount_{unit}"
+            value = data.get(field_name, "")
+            if not value or not value.strip():
+                data[field_name] = ""
                 continue
-            if not choice:
-                if f"asset_{n}" not in self.errors:
-                    self.add_error(f"asset_{n}", "Miktarın hangi varlığa ait olduğunu seçin.")
-                continue
-            if not quantity:
-                if f"quantity_{n}" not in self.errors:
-                    self.add_error(f"quantity_{n}", "Miktar girin (varlık kalmadıysa Yeni toplam seçip 0).")
-                continue
-            if f"mode_{n}" in self.errors:
-                continue
-            try:
-                parse_quantity(quantity)
-            except ValueError:
-                self.add_error(f"quantity_{n}",
-                               "Sıfır veya pozitif bir miktar girin; nokta kullanın, en fazla 8 ondalık basamak.")
-                continue
-            kind, code = choice.split(":")
-            if kind == "currency":
-                asset = {"kind": kind, "currency": code}
+            if unit == "gold":
+                try:
+                    parse_quantity(value)
+                except ValueError:
+                    self.add_error(
+                        field_name,
+                        "Sıfır veya pozitif bir gram miktarı girin; ondalık için nokta kullanın, en fazla 8 ondalık basamak.",
+                    )
             else:
-                asset = {"kind": kind, "unit": code, "karat": 0 if code == "gram" else data.get(f"karat_{n}", 0)}
-                if code != "gram" and not asset["karat"]:
-                    self.add_error(f"karat_{n}", "Ayar seçin.")
-                    continue
-            if asset in seen:
-                self.add_error(f"asset_{n}", "Bu varlığı yalnızca bir satırda girin.")
-                continue
-            seen.append(asset)
-            holdings.append((asset, quantity, data.get(f"mode_{n}") or "add"))
-        if not self.errors and data.get("cash") is None and not holdings:
-            raise forms.ValidationError("Nakit bakiyesi veya en az bir varlık miktarı girin.")
-        data["holdings"] = holdings
+                try:
+                    parse_opening_balance(value)
+                except ValueError as error:
+                    self.add_error(field_name, str(error))
         return data
 
 

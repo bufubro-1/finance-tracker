@@ -31,8 +31,8 @@ YESTERDAY = TODAY - timedelta(days=1)
 TWO_DAYS_AGO = TODAY - timedelta(days=2)
 GRAM = {"kind": "gold", "unit": "gram"}
 clock = lambda: NOW
-def account(who=owner, name="A", amount="10000.00", **extra):
-    return create_savings_account(who, name=name, currency="USD", opening_balance=amount,
+def account(who=owner, name="A", amount="10000.00", unit="USD", **extra):
+    return create_savings_account(who, name=name, unit=unit, opening_balance=amount,
                                   submission_key=uuid4(), clock=clock, **extra).account
 def fresh(acc):
     return Account.objects.get(pk=acc.pk)
@@ -59,26 +59,23 @@ client = Client(HTTP_HOST="127.0.0.1", enforce_csrf_checks=True)
 client.force_login(owner)
 def path(acc):
     return f"/accounts/{acc.pk}/guncelle/"
-def form_data(acc, **overrides):
+def page_tokens(acc):
     response = client.get(path(acc))
     assert response.status_code == 200
     html = response.content.decode()
-    data = {name: re.search(rf'name="{name}" value="([^"]+)"', html)[1]
-            for name in ("csrfmiddlewaretoken", "submission_key", "expected_version", "effective_date")}
-    data.update({f"karat_{n}": "22" for n in range(1, 6)})
-    data.update(overrides)
-    return data
+    return {name: re.search(rf'name="{name}" value="([^"]+)"', html)[1]
+            for name in ("csrfmiddlewaretoken", "expected_version")}, html
 '''
 
 
 def test_tc060_contribution_withdrawal_internal_and_unknown_attribution(run_django, migrated_prototype):
     run_django(SETUP + r'''
 start_clock = lambda: NOW - timedelta(days=3)
-a = create_savings_account(owner, name="Ana", currency="USD", opening_balance="10000.00",
+a = create_savings_account(owner, name="Ana", unit="USD", opening_balance="10000.00",
                            submission_key=uuid4(), clock=start_clock).account
-b = create_savings_account(owner, name="Yedek", currency="USD", opening_balance="2000.00",
+b = create_savings_account(owner, name="Yedek", unit="USD", opening_balance="2000.00",
                            submission_key=uuid4(), clock=start_clock).account
-theirs = create_savings_account(other, name="Foreign", currency="USD", opening_balance="500.00",
+theirs = create_savings_account(other, name="Foreign", unit="USD", opening_balance="500.00",
                                 submission_key=uuid4(), clock=start_clock).account
 
 # TC-060: 10000.00 -> 11200.00 with contribution 1000.00 keeps balance at 11200.00 (not 12200.00).
@@ -257,6 +254,10 @@ def sha(payload):
     return hashlib.sha256(json.dumps(payload, ensure_ascii=True, separators=(",", ":")).encode("ascii")).hexdigest()
 
 acc = account(name="Compat", amount="100.00")
+gold_acc = create_savings_account(
+    owner, name="CompatGold", unit="gold", opening_balance="1.0",
+    submission_key=uuid4(), clock=lambda: NOW - timedelta(days=3),
+).account
 gram = get_or_create_asset(owner, **GRAM)
 
 # 1) Cash-only submission keeps baseline fingerprint shape.
@@ -267,19 +268,19 @@ expected_cash = sha({"kind": "balance_update", "items": [[acc.pk, 1, 15000, TWO_
 assert r_cash.batch.fingerprint == expected_cash
 assert not record_balance_update(owner, changes=c_cash, submission_key=k_cash, clock=clock).created
 
-# 2) Set-holding submission keeps baseline fingerprint shape.
+# 2) Set-holding submission on a gold account keeps baseline fingerprint shape.
 k_set = uuid4()
-c_set = [BalanceChange(acc.pk, 2, None, TWO_DAYS_AGO, "", (HoldingChange(gram.pk, "2.50", "set"),))]
+c_set = [BalanceChange(gold_acc.pk, 1, None, TWO_DAYS_AGO, "", (HoldingChange(gram.pk, "2.50", "set"),))]
 r_set = record_balance_update(owner, changes=c_set, submission_key=k_set, clock=clock)
-expected_set = sha({"kind": "balance_update", "items": [[acc.pk, 2, None, TWO_DAYS_AGO.isoformat(), "", [[gram.pk, "2.5"]]]]})
+expected_set = sha({"kind": "balance_update", "items": [[gold_acc.pk, 1, None, TWO_DAYS_AGO.isoformat(), "", [[gram.pk, "2.5"]]]]})
 assert r_set.batch.fingerprint == expected_set
 assert not record_balance_update(owner, changes=c_set, submission_key=k_set, clock=clock).created
 
-# 3) Add-holding submission keeps baseline fingerprint shape.
+# 3) Add-holding submission on a gold account keeps baseline fingerprint shape.
 k_add = uuid4()
-c_add = [BalanceChange(acc.pk, 3, None, YESTERDAY, "", (HoldingChange(gram.pk, "1.25", "add"),))]
+c_add = [BalanceChange(gold_acc.pk, 2, None, YESTERDAY, "", (HoldingChange(gram.pk, "1.25", "add"),))]
 r_add = record_balance_update(owner, changes=c_add, submission_key=k_add, clock=clock)
-expected_add = sha({"kind": "balance_update", "items": [[acc.pk, 3, None, YESTERDAY.isoformat(), "", [[gram.pk, "+1.25"]]]]})
+expected_add = sha({"kind": "balance_update", "items": [[gold_acc.pk, 2, None, YESTERDAY.isoformat(), "", [[gram.pk, "+1.25"]]]]})
 assert r_add.batch.fingerprint == expected_add
 assert not record_balance_update(owner, changes=c_add, submission_key=k_add, clock=clock).created
 ''')
@@ -429,18 +430,18 @@ m1 = first.movements[0]
 assert m1.withdrawn_at is None
 assert net_contributions(owner, start=TWO_DAYS_AGO, end=TODAY) == 50000
 
-# Holding-only update on YESTERDAY does not withdraw the cash movement.
-record_account_update(
+# Refused holding update on a reporting-currency account does not withdraw the cash movement.
+rejects(lambda: record_account_update(
     owner, account_id=a.pk, expected_version=2, effective_date=YESTERDAY,
     submission_key=uuid4(), holdings=[(GRAM, "1")], clock=lambda: t1 + timedelta(minutes=5),
-)
+))
 m1.refresh_from_db()
 assert m1.withdrawn_at is None
 
 # Same-date cash correction with a new movement withdraws m1 and replaces it.
 second = record_balance_update(
     owner,
-    changes=[BalanceChange(a.pk, 3, "1300.00", YESTERDAY, reason="tutar düzeltme",
+    changes=[BalanceChange(a.pk, 2, "1300.00", YESTERDAY, reason="tutar düzeltme",
                            movement=MovementChange("contribution", "300.00"))],
     submission_key=uuid4(), clock=lambda: t2,
 )
@@ -467,7 +468,7 @@ assert by_value["1,500.00"]["movement"] == {
 # Same-date cash correction without a movement withdraws m2 and keeps m1's original withdrawn_at.
 record_balance_update(
     owner,
-    changes=[BalanceChange(a.pk, 4, "1250.00", YESTERDAY, reason="sınıflandırma kaldırıldı")],
+    changes=[BalanceChange(a.pk, 3, "1250.00", YESTERDAY, reason="sınıflandırma kaldırıldı")],
     submission_key=uuid4(), clock=lambda: t3,
 )
 m1.refresh_from_db()
@@ -478,7 +479,7 @@ assert net_contributions(owner, start=TWO_DAYS_AGO, end=TODAY) == 0
 # Internal transfer row carries counter-account name in history.
 record_balance_update(
     owner,
-    changes=[BalanceChange(a.pk, 5, "1150.00", TWO_DAYS_AGO,
+    changes=[BalanceChange(a.pk, 4, "1150.00", TWO_DAYS_AGO,
                            movement=MovementChange("internal_out", "100.00", counter_account_id=b.pk))],
     submission_key=uuid4(), clock=clock,
 )
@@ -490,34 +491,34 @@ assert transfer_row["movement"] == {
 ''')
 
 
-def test_web_update_form_ignores_movement_fields_and_renders_service_history(run_django, migrated_prototype):
+def test_web_account_detail_rejects_balance_and_movement_post_and_renders_service_history(run_django, migrated_prototype):
     run_django(WEB + r'''
 a = account(name="Ana", amount="10000.00")
 b = account(name="<b>Yedek</b>", amount="2000.00")
 
-# GET has no movement input fields or fieldset.
-get_res = client.get(path(a))
-assert get_res.status_code == 200
-html = get_res.content.decode()
-assert "Değişikliğin kaynağı" not in html
-for field_name in ("movement_kind", "movement_amount", "movement_counter_account"):
+# GET has no balance form or movement input fields.
+tokens, html = page_tokens(a)
+assert "Yeni bakiye" not in html and "Değişikliğin kaynağı" not in html
+for field_name in ("balance", "effective_date", "reason", "movement_kind", "movement_amount", "movement_counter_account"):
     assert f'name="{field_name}"' not in html
 
-# POST carrying movement_kind / movement_amount / movement_counter_account ignores them and saves no movement.
-post_data = form_data(
-    a, effective_date=YESTERDAY.isoformat(), cash="11200.00",
-    movement_kind="contribution", movement_amount="1000.00", movement_counter_account=str(b.pk),
-)
-res = client.post(path(a), post_data)
-assert res.status_code == 302 and res.url == f"/accounts/?updated={a.pk}"
+# POST carrying balance and movement fields returns 405 and writes nothing.
+before = counts()
+res = client.post(path(a), {
+    **tokens, "effective_date": YESTERDAY.isoformat(), "balance": "11200.00",
+    "reason": "", "submission_key": str(uuid4()),
+    "movement_kind": "contribution", "movement_amount": "1000.00", "movement_counter_account": str(b.pk),
+})
+assert res.status_code == 405
+assert counts() == before and fresh(a).version == 1
 assert SavingsMovement.objects.count() == 0
 a_card = next(c for c in recorded_accounts(owner, clock=lambda: NOW)["accounts"] if c["id"] == a.pk)
-assert a_card["balance"] == "11,200.00"
+assert a_card["balance"] == "10,000.00"
 
 # Movements recorded through the service still render under their balance row in history.
 record_balance_update(
     owner,
-    changes=[BalanceChange(a.pk, 2, "10700.00", TWO_DAYS_AGO,
+    changes=[BalanceChange(a.pk, 1, "10700.00", TWO_DAYS_AGO,
                            movement=MovementChange("internal_out", "500.00", counter_account_id=b.pk))],
     submission_key=uuid4(), clock=lambda: NOW,
 )
@@ -525,5 +526,138 @@ history_html = client.get(path(a)).content.decode()
 assert "Transfer (giden)" in history_html and "USD 500.00" in history_html
 assert "<b>Yedek</b>" not in history_html and "&lt;b&gt;Yedek&lt;/b&gt;" in history_html
 tbody = re.search(r"<tbody>(.*?)</tbody>", history_html, re.S)[1]
-assert tbody.count("<tr") == 3  # opening + cash update + transfer update; no separate movement row
+assert tbody.count("<tr") == 2  # opening + transfer update; no separate movement row
+''')
+
+
+def test_holding_same_date_set_correction_withdraws_movement(run_django, migrated_prototype):
+    run_django(SETUP + r'''
+open_clock = lambda: NOW - timedelta(days=2)
+gold = create_savings_account(
+    owner, name="Altın", unit="gold", opening_balance="1.0",
+    submission_key=uuid4(), clock=open_clock,
+).account
+gram = get_or_create_asset(owner, **GRAM)
+t1 = NOW - timedelta(hours=3)
+t2 = NOW - timedelta(hours=2)
+t3 = NOW - timedelta(hours=1)
+
+# Initial holding update on YESTERDAY with a contribution movement.
+first = record_balance_update(
+    owner,
+    changes=[BalanceChange(
+        gold.pk, 1, None, YESTERDAY, "", (HoldingChange(gram.pk, "2.0", "set"),),
+        movement=MovementChange("contribution", "1.0"),
+    )],
+    submission_key=uuid4(), clock=lambda: t1,
+)
+m1 = first.movements[0]
+assert m1.withdrawn_at is None
+assert net_contributions(owner, start=TWO_DAYS_AGO, end=TODAY) is None
+
+# Same-date set-mode correction with a reason and replacement movement withdraws m1.
+second = record_balance_update(
+    owner,
+    changes=[BalanceChange(
+        gold.pk, 2, None, YESTERDAY, "gram düzeltme", (HoldingChange(gram.pk, "2.5", "set"),),
+        movement=MovementChange("contribution", "1.5"),
+    )],
+    submission_key=uuid4(), clock=lambda: t2,
+)
+m1.refresh_from_db()
+m2 = second.movements[0]
+assert m1.withdrawn_at == t2 and m2.withdrawn_at is None
+
+rows = account_history(owner, gold.pk)
+holding_rows = [r for r in rows if r["kind_label"] == "Varlık"]
+assert len(holding_rows) == 3  # opening + initial YESTERDAY + corrected YESTERDAY
+by_value = {r["value"]: r for r in holding_rows}
+assert by_value["1 Gram altın"]["movement"] is None
+assert by_value["2 Gram altın"]["superseded"] is True
+assert by_value["2 Gram altın"]["movement"] == {
+    "kind": "contribution", "kind_label": "Katkı", "amount": "1 Gram altın",
+    "counter_account": None, "withdrawn": True,
+}
+assert by_value["2.5 Gram altın"]["superseded"] is False
+assert by_value["2.5 Gram altın"]["movement"] == {
+    "kind": "contribution", "kind_label": "Katkı", "amount": "1.5 Gram altın",
+    "counter_account": None, "withdrawn": False,
+}
+
+# Same-date set-mode correction without a movement withdraws m2 and keeps m1's withdrawn_at.
+record_balance_update(
+    owner,
+    changes=[BalanceChange(
+        gold.pk, 3, None, YESTERDAY, "hareket kaldırıldı", (HoldingChange(gram.pk, "2.25", "set"),),
+    )],
+    submission_key=uuid4(), clock=lambda: t3,
+)
+m1.refresh_from_db()
+m2.refresh_from_db()
+assert m1.withdrawn_at == t2 and m2.withdrawn_at == t3
+assert net_contributions(owner, start=TWO_DAYS_AGO, end=TODAY) == 0
+''')
+
+
+def test_holding_same_date_add_mode_keeps_earlier_movements_active(run_django, migrated_prototype):
+    run_django(SETUP + r'''
+open_clock = lambda: NOW - timedelta(days=2)
+eur = create_savings_account(
+    owner, name="Euro", unit="EUR", opening_balance="100.00",
+    submission_key=uuid4(), clock=open_clock,
+).account
+eur_asset = get_or_create_asset(owner, kind="currency", currency="EUR")
+t1 = NOW - timedelta(hours=3)
+t2 = NOW - timedelta(hours=2)
+t3 = NOW - timedelta(hours=1)
+
+# First same-day add-mode holding change with a contribution movement.
+first = record_balance_update(
+    owner,
+    changes=[BalanceChange(
+        eur.pk, 1, None, YESTERDAY, "", (HoldingChange(eur_asset.pk, "50.00", "add"),),
+        movement=MovementChange("contribution", "50.00"),
+    )],
+    submission_key=uuid4(), clock=lambda: t1,
+)
+# Second same-day add-mode holding change with another contribution movement must NOT withdraw m1.
+second = record_balance_update(
+    owner,
+    changes=[BalanceChange(
+        eur.pk, 2, None, YESTERDAY, "", (HoldingChange(eur_asset.pk, "25.00", "add"),),
+        movement=MovementChange("contribution", "25.00"),
+    )],
+    submission_key=uuid4(), clock=lambda: t2,
+)
+m1, m2 = first.movements[0], second.movements[0]
+m1.refresh_from_db()
+m2.refresh_from_db()
+assert m1.withdrawn_at is None and m2.withdrawn_at is None
+assert net_contributions(owner, start=TWO_DAYS_AGO, end=TODAY) is None
+
+rows = account_history(owner, eur.pk)
+by_value = {r["value"]: r for r in rows}
+assert by_value["150 EUR"]["superseded"] is True
+assert by_value["150 EUR"]["movement"] == {
+    "kind": "contribution", "kind_label": "Katkı", "amount": "50 EUR",
+    "counter_account": None, "withdrawn": False,
+}
+assert by_value["175 EUR"]["superseded"] is False
+assert by_value["175 EUR"]["movement"] == {
+    "kind": "contribution", "kind_label": "Katkı", "amount": "25 EUR",
+    "counter_account": None, "withdrawn": False,
+}
+
+# A third same-day add-mode change without a movement keeps both m1 and m2 active (net_contributions stays None).
+record_balance_update(
+    owner,
+    changes=[BalanceChange(
+        eur.pk, 3, None, YESTERDAY, "", (HoldingChange(eur_asset.pk, "10.00", "add"),),
+    )],
+    submission_key=uuid4(), clock=lambda: t3,
+)
+m1.refresh_from_db()
+m2.refresh_from_db()
+assert m1.withdrawn_at is None and m2.withdrawn_at is None
+assert net_contributions(owner, start=TWO_DAYS_AGO, end=TODAY) is None
 ''')
