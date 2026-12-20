@@ -25,7 +25,8 @@
   {% if chart.unknown %}<p class="unknown-note"><span class="swatch sw-unknown" aria-hidden="true"></span>Değer bilinmiyor — boyut temsilidir (kesikli dış yay; pay değil, toplama dahil değil)</p>{% endif %}
   <p>{{ account_count }} kayıtlı deneme hesabı.</p>
   <p class="muted">Yalnızca kayıtlı nakit bakiyelerini içerir; döviz ve altın varlıkları henüz değerlenmez. Bu tutar yeni birikim veya yatırım getirisi değildir. Borçlar dahil değildir.</p>
-  {% if not total_complete %}<p role="status">Bazı bilgiler eksik, desteklenmiyor veya fiyatı bilinmeyen varlık içeriyor. Bilinmeyen değerler sıfır kabul edilmez.</p>{% endif %}
+  {% if unpriced_holdings %}<p role="status">Fiyatı girilmemiş varlıklar: {{ unpriced_holdings|join:", " }} — fiyat girilince toplama eklenecek.</p>{% endif %}
+  {% if not cash_complete %}<p role="status">Bazı nakit bilgileri eksik veya desteklenmiyor. Bilinmeyen değerler sıfır kabul edilmez.</p>{% endif %}
   <p><a class="button" href="{% url 'create_account' %}">Hesap oluştur</a></p>
   <details class="overview-table">
     <summary>Hesapları tablo olarak göster</summary>

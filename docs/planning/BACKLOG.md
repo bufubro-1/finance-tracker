@@ -171,7 +171,8 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-004B — Account lifecycle and observation revision
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / Accepted (owner, 2026-12-20; branch `feat/TASK-004B-account-lifecycle`; merge and `v0.13.0` tag pending). See the [TASK-004B review](../testing/TASK-004B_REVIEW.md).
+- **Accepted evidence:** owner accepted on 2026-12-20; independent Neon High review "Ready" in round 3; full suite 446 passed with PostgreSQL 17; [review record](../testing/TASK-004B_REVIEW.md).
 - **WBS / estimate:** 2.1.2 / 4 h, focused tests and notes included.
 - **Dependencies:** TASK-004A2.
 - **Related requirements:** FR-003, FR-004, FR-049; applicable tests in RTM.

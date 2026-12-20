@@ -86,11 +86,13 @@ for name, amount in [("A", "10.00"), ("B", "30.00"), ("C", "60.00")]:
 html, data = dashboard()
 assert not re.search(r"\d\s*%|%\s*\d|Pay\b", html), re.findall(r".{20}%.{20}", html)
 assert "vendor/chartjs/chart.umd.min.js" in html and "prototype/overview.js" in html
+assert "holdings.js" not in html
 c = Client(HTTP_HOST="127.0.0.1"); c.force_login(owner)
 anon = Client(HTTP_HOST="127.0.0.1")
 for page in (c.get("/accounts/"), c.get("/accounts/create/"), anon.get("/login/"), anon.get("/missing/")):
     text = page.content.decode()
     assert "chart.umd" not in text and "overview.js" not in text and "overview-data" not in text
+    assert "holdings.js" not in text
 ''')
 
 
@@ -102,4 +104,25 @@ html, data = dashboard()
 table = re.search(r"<tbody>.*?</tbody>", html, re.S)[0]
 assert re.findall(r'swatch sw-(\d)', table) == ["1", "2", "3", "4", "5", "6", "1", "2"]
 assert len(data["slices"]) == 8
+''')
+
+
+def test_overview_lists_unpriced_holdings_from_active_accounts_only(run_django, migrated_prototype):
+    run_django(SETUP + HELPERS + r'''
+from finance_tracker.django_app.services import record_account_update, set_account_archived
+today = datetime.now(timezone.utc).date()
+a = make(owner, "Bir", "70.00")
+b = make(owner, "İki", "50.00")
+c_acc = make(owner, "Arşivlik", "30.00")
+record_account_update(owner, account_id=a.pk, expected_version=1, effective_date=today, submission_key=uuid4(),
+                      holdings=[({"kind": "currency", "currency": "TRY"}, "100"), ({"kind": "gold", "unit": "gram"}, "1.25")])
+record_account_update(owner, account_id=b.pk, expected_version=1, effective_date=today, submission_key=uuid4(),
+                      holdings=[({"kind": "gold", "unit": "gram"}, "0.75")])
+record_account_update(owner, account_id=c_acc.pk, expected_version=1, effective_date=today, submission_key=uuid4(),
+                      holdings=[({"kind": "gold", "unit": "gram"}, "9")])
+set_account_archived(owner, account_id=c_acc.pk, expected_version=2, archived=True)
+html, data = dashboard()
+assert "120.00" in html
+assert "Fiyatı girilmemiş varlıklar: 100 TRY, 2 gr altın — fiyat girilince toplama eklenecek." in html
+assert "Arşivlik" not in html and "30.00" not in html and "9 gr altın" not in html
 ''')

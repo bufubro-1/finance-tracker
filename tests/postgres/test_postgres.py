@@ -518,3 +518,74 @@ call_command("migrate", interactive=False, verbosity=0)
 raw_fails("account_known_kind", "INSERT INTO django_app_account (owner_id,name,normalized_name,kind,version,created_at) "
           "VALUES (%s,'n','n','loan',1,now())", (user("m").pk,))
 ''')
+
+
+def test_concurrent_renames_to_same_name(migrated, run_pg):
+    run_pg(migrated, RACE + r'''
+from finance_tracker.django_app.services import rename_account
+a = user("a")
+x, y = account(a, "First"), account(a, "Second")
+out = race([
+    lambda: rename_account(a, account_id=x.pk, expected_version=1, name="Shared"),
+    lambda: rename_account(a, account_id=y.pk, expected_version=1, name="SHARED"),
+])
+wins = [r for r in out if not isinstance(r, Exception)]
+fails = [r for r in out if isinstance(r, UpdateError)]
+assert len(wins) == len(fails) == 1 and fails[0].code == "duplicate", out
+assert Account.objects.filter(owner=a, normalized_name="shared").count() == 1
+''')
+
+
+def test_archive_races_balance_update(migrated, run_pg):
+    run_pg(migrated, RACE + r'''
+from finance_tracker.django_app.services import set_account_archived
+a = user("a")
+acc = account(a)
+yesterday = date(2026, 12, 9)
+out = race([
+    lambda: set_account_archived(a, account_id=acc.pk, expected_version=1, archived=True, clock=clock),
+    lambda: record_balance_update(
+        a, changes=[BalanceChange(acc.pk, 1, "20.00", yesterday)],
+        submission_key=uuid4(), clock=clock,
+    ),
+])
+wins = [r for r in out if not isinstance(r, Exception)]
+fails = [r for r in out if isinstance(r, UpdateError)]
+assert len(wins) == len(fails) == 1 and fails[0].code in ("stale", "archived"), out
+acc.refresh_from_db()
+assert acc.version == 2
+if acc.archived_at is not None:
+    assert BalanceObservation.objects.filter(account=acc).count() == 1
+''')
+
+
+def test_concurrent_same_date_adds_serialize_and_never_lose_an_update(migrated, run_pg):
+    run_pg(migrated, RACE + HOLDINGS[len(PRELUDE):] + r'''
+a = user("a")
+acc = account(a)
+TRY = {"kind": "currency", "currency": "TRY"}
+record_account_update(a, account_id=acc.pk, expected_version=1, effective_date=TODAY,
+                      submission_key=uuid4(), holdings=[(TRY, "212", "set")], clock=clock)
+# Two concurrent adds from version 2: one wins (base + winner), the loser gets "stale".
+out = race([
+    lambda: record_account_update(a, account_id=acc.pk, expected_version=2, effective_date=TODAY,
+                                  submission_key=uuid4(), holdings=[(TRY, "100", "add")], clock=clock),
+    lambda: record_account_update(a, account_id=acc.pk, expected_version=2, effective_date=TODAY,
+                                  submission_key=uuid4(), holdings=[(TRY, "50", "add")], clock=clock),
+])
+wins = [r for r in out if not isinstance(r, Exception)]
+fails = [r for r in out if isinstance(r, UpdateError)]
+assert len(wins) == len(fails) == 1 and fails[0].code == "stale", out
+acc.refresh_from_db()
+assert acc.version == 3
+first_total = wins[0].holdings[0].quantity
+assert first_total in (Decimal("312"), Decimal("262"))
+# Retrying the loser with the fresh version adds onto the winner's total: base + 100 + 50 = 362.
+remaining = "50" if first_total == Decimal("312") else "100"
+second = record_account_update(a, account_id=acc.pk, expected_version=3, effective_date=TODAY,
+                               submission_key=uuid4(), holdings=[(TRY, remaining, "add")], clock=clock)
+assert second.holdings[0].quantity == Decimal("362")
+assert second.holdings[0].supersedes_id == wins[0].holdings[0].pk
+assert recorded_accounts(a, clock=clock)["accounts"][0]["holdings"] == ["362 TRY"]
+assert HoldingObservation.objects.filter(account=acc).count() == 3
+''')
