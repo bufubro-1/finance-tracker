@@ -1,6 +1,6 @@
 # TASK-044 review — Single-unit accounts and first-run setup
 
-Status: **Implemented; independent review Ready in round 2 (2026-12-20). Awaiting owner review at the Human Review Gate.**
+Status: **Accepted by the owner on 2026-12-20; independent review Ready in round 2. Feature commit `c146f71`.**
 
 ## Scope
 
