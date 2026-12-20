@@ -119,8 +119,12 @@ Process note: the first Neon implementer run had read access to the orchestrator
   - Archive is reversible. An archived account leaves the current list, total and chart, refuses observation updates and renames, keeps its history, and keeps its name reserved under the per-owner unique key.
   - Rename and archive are version-checked writes with no submission key. A stale request whose requested state already holds (identical cleaned name, same archived flag) succeeds without a second write; any other stale request fails.
   - Assets have no name, rename or archive; the DEC-044 identity lock is the FR-004 rule.
-- Owner review of the diff and acceptance at the Human Review Gate.
-- Commit, merge, push, the `v0.13.0` tag and the Project card each need owner authorization.
+  - A holding row is either "Üstüne ekle" (add, the default) or "Yeni toplam" (set). Add stores the active chain tip on or before the effective date plus the entered amount as the new total. It is refused when a later observation for that asset exists. On a date that already has an observation, add supersedes it with the automatic reason "Ekleme (+amount label)" unless the user gives a reason. The fingerprint records the intent.
+- Merge, push, the `v0.13.0` tag and the Project card each need owner authorization.
+
+## Owner acceptance
+
+The owner accepted TASK-004B on 2026-12-20 after checking it on the loopback prototype, and authorized the commit to the task branch. The reviewed diff was committed as `305b56e`. DEC-045 remains a proposal until the owner approves it for the Decision Log.
 - Hosted CI and ARM64 run after the push.
 
 ## Known gaps
