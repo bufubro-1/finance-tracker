@@ -19,16 +19,16 @@ Make the user's financial position easy to understand at a glance with clear cha
 
 | Topic | Decision |
 |---|---|
-| Reporting currency | Chosen per user, TRY by default (TRY, USD, EUR, GBP, JPY, KWD). Locked once records exist (FR-002). |
+| Reporting currency | Chosen per user in the first-run step, USD by default ([DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup)) (TRY, USD, EUR, GBP, JPY, KWD). Locked once records exist (FR-002). |
 | MVP asset types | TL cash and deposits, USD, EUR, gold. |
-| Gold units | Grams by default. Optional çeyrek, yarım and tam units; choosing one asks for the karat (ayar). Each unit and karat has its own dated manual price. |
+| Gold units | Grams only, in a gold account that holds nothing else ([DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup)). Coins and karats are no longer offered. |
 | Later assets | Funds, stocks, other currencies and precious metals, offered as options after the MVP, with prices fetched from an API. Not in the MVP. |
 | Prices | Entered manually with a date. A price older than 7 days is flagged as stale (OQ-003, price freshness only). |
 | Precision and rounding | OQ-002 defaults: integer minor units; at most 8 fractional digits for quantities and prices; half-even rounding per holding; indicative monthly saving rounds up. |
 
 ## Recording and planning
 
-- **Balance updates**, not transactions. The user enters the current amount per account and may mark part of a change as new savings or a withdrawal (FR-037/038). Transaction-by-transaction entry stays deferred (DEC-020). **Para ekle** and **Para çek** are a shortcut for this update ([DEC-040](../DECISION_LOG.md#dec-040-account-money-flow-and-recurring-flows)).
+- **Balance updates**, not transactions. The opening amount sets an account's starting balance; after that the balance changes through **Para ekle**, **Para çek** and recurring flows in the account's own unit, each saving the new balance and its movement together (FR-037/038, [DEC-040](../DECISION_LOG.md#dec-040-account-money-flow-and-recurring-flows), [DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup)). No form asks for a new total or a manual classification. Transaction-by-transaction entry stays deferred (DEC-020).
 - **Goals are in the MVP:** linked to one or more accounts, with a target, a deadline, a progress bar and an indicative monthly saving. Funds are never locked.
 - **Optional profile:** estimated monthly income and expenses shown as a labeled estimate. An empty profile never blocks anything.
 
@@ -53,6 +53,6 @@ Add new dated sections below.
 ### 2026-12-10 — Account money flow (DEC-040)
 
 - **Account page:** opening an account from Hesaplar shows its balance and only its own money flow, starting with the opening balance.
-- **Para ekle / Para çek:** updates that account's balance and records the movement together, dated today. The first version covers cash in the reporting currency.
+- **Para ekle / Para çek:** updates that account's balance and records the movement together, dated today, in the account's own unit: a USD account adds USD and a gold account adds grams ([DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup)).
 - **Recurring flow:** a weekly flow, or a monthly flow on day 1–28, in or out. It is added by itself on its day, without asking, and marked **otomatik**. The user can undo an entry (**Geri al**) and edit or stop a flow (DEC-041).
 - **Notifications:** a list inside the app says when a recurring flow was added or could not be added. Stock and currency notifications come later (DEC-041).

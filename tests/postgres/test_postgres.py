@@ -589,3 +589,48 @@ assert second.holdings[0].supersedes_id == wins[0].holdings[0].pk
 assert recorded_accounts(a, clock=clock)["accounts"][0]["holdings"] == ["362 TRY"]
 assert HoldingObservation.objects.filter(account=acc).count() == 3
 ''')
+
+
+def test_savings_movements_same_owner_checks_and_append_only(migrated, run_pg):
+    run_pg(migrated, PRELUDE + r'''
+from finance_tracker.django_app.models import SavingsMovement
+with connection.cursor() as c:
+    c.execute("select conname from pg_constraint where conrelid='django_app_savingsmovement'::regclass and contype='f'")
+    names = {r[0] for r in c.fetchall()}
+    assert {"movement_account_same_owner", "movement_counter_account_same_owner", "movement_batch_same_owner"} <= names
+a, b = user("a"), user("b")
+acc_a, acc_a2, acc_b = account(a, "A1"), account(a, "A2"), account(b, "B1")
+batch_a = UpdateBatch.objects.filter(owner=a).first()
+batch_b = UpdateBatch.objects.filter(owner=b).first()
+M_INSERT = ("INSERT INTO django_app_savingsmovement "
+            "(owner_id, account_id, batch_id, kind, amount, effective_date, counter_account_id, withdrawn_at, recorded_at) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,NULL,now())")
+# Same-owner composite FKs
+raw_fails("movement_account_same_owner", M_INSERT, (a.pk, acc_b.pk, batch_a.pk, "contribution", Decimal("1.00"), "2026-12-09", None))
+raw_fails("movement_counter_account_same_owner", M_INSERT, (a.pk, acc_a.pk, batch_a.pk, "internal_out", Decimal("1.00"), "2026-12-09", acc_b.pk))
+raw_fails("movement_batch_same_owner", M_INSERT, (a.pk, acc_a.pk, batch_b.pk, "contribution", Decimal("1.00"), "2026-12-09", None))
+# Amount, kind, internal<->counter and distinct-account checks
+raw_fails("movement_amount_positive", M_INSERT, (a.pk, acc_a.pk, batch_a.pk, "contribution", 0, "2026-12-09", None))
+raw_fails("movement_amount_positive", M_INSERT, (a.pk, acc_a.pk, batch_a.pk, "contribution", Decimal("0.00"), "2026-12-09", None))
+raw_fails("movement_amount_positive", M_INSERT, (a.pk, acc_a.pk, batch_a.pk, "contribution", -1, "2026-12-09", None))
+raw_fails("overflow", M_INSERT, (a.pk, acc_a.pk, batch_a.pk, "contribution", Decimal("1e30"), "2026-12-09", None))
+raw_fails("movement_known_kind", M_INSERT, (a.pk, acc_a.pk, batch_a.pk, "bonus", Decimal("1.00"), "2026-12-09", None))
+raw_fails("movement_internal_counter_account", M_INSERT, (a.pk, acc_a.pk, batch_a.pk, "internal_in", Decimal("1.00"), "2026-12-09", None))
+raw_fails("movement_internal_counter_account", M_INSERT, (a.pk, acc_a.pk, batch_a.pk, "contribution", Decimal("1.00"), "2026-12-09", acc_a2.pk))
+raw_fails("movement_distinct_counter_account", M_INSERT, (a.pk, acc_a.pk, batch_a.pk, "internal_out", Decimal("1.00"), "2026-12-09", acc_a.pk))
+# Valid contribution and internal transfer succeed and round-trip as exact numeric
+with connection.cursor() as c:
+    c.execute(M_INSERT + " RETURNING id", (a.pk, acc_a.pk, batch_a.pk, "contribution", Decimal("5.25"), "2026-12-09", None))
+    m_id = c.fetchone()[0]
+    c.execute("SELECT amount, pg_typeof(amount)::text FROM django_app_savingsmovement WHERE id=%s", (m_id,))
+    assert c.fetchone() == (Decimal("5.25000000"), "numeric")
+    c.execute(M_INSERT, (a.pk, acc_a.pk, batch_a.pk, "internal_out", Decimal("2.00"), "2026-12-09", acc_a2.pk))
+# Append-only except setting withdrawn_at once
+raw_fails("append-only", "UPDATE django_app_savingsmovement SET amount = 999 WHERE id=%s", (m_id,))
+with connection.cursor() as c:
+    c.execute("UPDATE django_app_savingsmovement SET withdrawn_at = now() WHERE id=%s", (m_id,))
+raw_fails("append-only", "UPDATE django_app_savingsmovement SET withdrawn_at = NULL WHERE id=%s", (m_id,))
+raw_fails("append-only", "DELETE FROM django_app_savingsmovement WHERE id=%s", (m_id,))
+raw_fails("append-only", "TRUNCATE django_app_savingsmovement CASCADE")
+assert SavingsMovement.objects.count() == 2
+''')

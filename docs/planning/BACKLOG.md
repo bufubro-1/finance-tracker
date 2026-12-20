@@ -4,7 +4,7 @@ Status: Owner-approved DEC-025 planning baseline. TASK-001, TASK-022A, TASK-025A
 
 ## Baseline and prototype allocation
 
-Count remaining executable MVP leaves only: **304 hours**, including **16 hours** for M-009, **12 hours** for the design port added by [DEC-039](../DECISION_LOG.md#dec-039-design-port-tasks-in-the-baseline) and **22 hours** for account money flow and notifications under [DEC-040](../DECISION_LOG.md#dec-040-account-money-flow-and-recurring-flows) and [DEC-041](../DECISION_LOG.md#dec-041-automatic-recurring-flows-and-notifications), and the **6-hour** TASK-004A2 re-estimate under [DEC-044](../DECISION_LOG.md#dec-044-holdings-scope-and-gold-karats). TASK-001's historical four-hour estimate is excluded from remaining effort and is not an actual-time claim. Later Gemini TASK-014/015 total 24 hours outside the MVP. Deferred tasks/future candidates and all rollups contribute zero additional hours.
+Count remaining executable MVP leaves only: **312 hours**, including **16 hours** for M-009, **12 hours** for the design port added by [DEC-039](../DECISION_LOG.md#dec-039-design-port-tasks-in-the-baseline) and **22 hours** for account money flow and notifications under [DEC-040](../DECISION_LOG.md#dec-040-account-money-flow-and-recurring-flows) and [DEC-041](../DECISION_LOG.md#dec-041-automatic-recurring-flows-and-notifications), the **6-hour** TASK-004A2 re-estimate under [DEC-044](../DECISION_LOG.md#dec-044-holdings-scope-and-gold-karats) and the **8-hour** TASK-044 under [DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup). TASK-001's historical four-hour estimate is excluded from remaining effort and is not an actual-time claim. Later Gemini TASK-014/015 total 24 hours outside the MVP. Deferred tasks/future candidates and all rollups contribute zero additional hours.
 
 | Package | Early prototype | Remaining portion | Total |
 |---|---|---|---|
@@ -13,6 +13,7 @@ Count remaining executable MVP leaves only: **304 hours**, including **16 hours*
 | Design port under DEC-039 | — | TASK-039: 6 h; TASK-040: 6 h | 12 h |
 | Rules, accounts, movements, valuation and history | TASK-004A1: 4 h | TASK-004A2: 8 h; TASK-004B: 4 h; TASK-002: 6 h; TASK-028: 6 h; TASK-008A/B: 6/2 h; TASK-010: 6 h | 42 h |
 | Account money flow and notifications under DEC-040/041 | — | TASK-041: 8 h; TASK-042: 8 h; TASK-043: 6 h | 22 h |
+| Single-unit accounts and first-run setup under DEC-048 | — | TASK-044: 8 h | 8 h |
 
 The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full infrastructure, PostgreSQL hardening, CI, invitations and Admin MFA are not prerequisites to that local synthetic demonstration. Initial exact cash parsing belongs to that form; complete monetary policy remains TASK-002. Full real-user/sensitive-data admission still waits for M-007.
 
@@ -21,7 +22,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 ### TASK-001 — Runtime skeleton and local configuration
 
 - **Status:** Completed — Accepted and Integrated, limited historical scope.
-- **Priority / historical estimate:** Must / 4 h, not an actual-effort claim; excluded from the 304 h remaining.
+- **Priority / historical estimate:** Must / 4 h, not an actual-effort claim; excluded from the 312 h remaining.
 - **Dependencies:** None.
 - **Requirements (historical wording):** FR-001, FR-002, FR-032; NFR-001, NFR-002, NFR-006, NFR-009, scoped setup portions only.
 - **Acceptance/evidence:** Commit `5052b5b` integrates accepted source `475492a`; its record states 58 pytest passes and successful pip check on Linux x86_64/Python 3.14.8. Not rerun in this documentation change. Existing package/configuration/Streamlit shell remains unchanged; no Django/financial/Pi acceptance is inferred.
@@ -181,21 +182,30 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-028 — Classified savings updates
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.14.0`). See the [TASK-028 review](../testing/TASK-028_REVIEW.md) and [DEC-047](../DECISION_LOG.md#dec-047-movement-annotations-money-flow-correction-and-owner-timezone).
 - **WBS / estimate:** 2.5 / 6 h, focused tests and notes included.
 - **Dependencies:** TASK-004A2, TASK-002.
 - **Related requirements:** FR-038, FR-039, NFR-005, NFR-008; applicable tests in RTM.
-- **Acceptance criteria:** Optional dated contributions/withdrawals/internal movement annotations save with observations once. Starting wealth is excluded; no double addition. Incomplete intervals or changed coverage give unknown attribution; matching replay is idempotent and conflicting key reuse fails.
-- **Decision gates:** OQ-007.
+- **Acceptance criteria:** Optional dated contributions/withdrawals/internal movement annotations save with observations once. Starting wealth is excluded; no double addition. Incomplete intervals or changed coverage give unknown attribution; matching replay is idempotent and conflicting key reuse fails. Under [DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup) this is the back-end model and service only: the amount is in the account's unit and no screen enters movements; TASK-041 and TASK-042 create them.
+- **Decision gates:** OQ-007, settled for movements by [DEC-047](../DECISION_LOG.md#dec-047-movement-annotations-money-flow-correction-and-owner-timezone) and amended by [DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup).
+
+### TASK-044 — Single-unit accounts and first-run setup
+
+- **Type / priority / status:** Executable leaf / Must / Not Started (planned `v0.15.0`).
+- **WBS / estimate:** 2.7 / 8 h, focused tests and notes included; added to the baseline by [DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup).
+- **Dependencies:** TASK-028, TASK-004B.
+- **Related requirements:** FR-003, FR-004, FR-037, NFR-004, NFR-012; [DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup).
+- **Acceptance criteria:** An account is opened with one immutable unit, TRY, USD, EUR or gram gold, and its starting amount in that unit. A reporting-currency account records cash; any other account records only its single asset, enforced by the service and by the database on PostgreSQL. The update page no longer offers holding rows, coins or karats. On first sign-in a skippable step offers the reporting currency (USD by default, locked after the first financial record) and starting accounts, and is shown once. Labels no longer repeat the currency in every field. Accounts outside the reporting currency show their own amount and stay unknown in the total until TASK-008A.
+- **Decision gates:** None.
 
 ### TASK-041 — Account page and money flow
 
 - **Type / priority / status:** Executable leaf / Must / Not Started.
 - **WBS / estimate:** 2.6.1 / 8 h, focused tests and notes included; added to the baseline by [DEC-040](../DECISION_LOG.md#dec-040-account-money-flow-and-recurring-flows).
-- **Dependencies:** TASK-040, TASK-004B, TASK-028.
+- **Dependencies:** TASK-040, TASK-004B, TASK-028, TASK-044.
 - **Related requirements:** FR-052, BR-025, NFR-004, NFR-005, NFR-008; TC-075.
-- **Acceptance criteria:** Hesaplar rows open an owned account page showing its balance and only its own flow, newest first. **Para ekle** and **Para çek** save the new balance and its movement once, atomically, dated today in the owner's timezone, for cash in the reporting currency. Excess withdrawals, unknown balances, other currencies, stale versions and changed-payload replays fail without writing. Another owner's account is not found.
-- **Decision gates:** OQ-007. How a mistaken movement is corrected, using TASK-004B revisions, is settled at preparation.
+- **Acceptance criteria:** Hesaplar rows open an owned account page showing its balance and only its own flow, newest first. **Para ekle** and **Para çek** save the new balance and its movement once, atomically, dated today in the owner's timezone, in the account's own unit ([DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup)). Rename, archive and history move to the account page, and the balance-update page is removed. A mistaken entry is undone with **Geri al**. Excess withdrawals, unknown balances, stale versions and changed-payload replays fail without writing. Another owner's account is not found.
+- **Decision gates:** OQ-007. Correction by **Geri al** is settled by [DEC-047](../DECISION_LOG.md#dec-047-movement-annotations-money-flow-correction-and-owner-timezone); re-estimate at preparation if the moved scope exceeds 8 h.
 
 ### TASK-042 — Automatic recurring flows
 
@@ -427,7 +437,7 @@ Original task descriptions/estimates remain in baseline `5052b5b`. No original I
 | TASK-017 | Scheduled Telegram summaries | Deferred ledger/reservation/Telegram work. Observation replay uses TASK-003/004A2/028; goal links use TASK-029; reports/email use TASK-031/032/033; composition uses TASK-008B. |
 | TASK-018 | Telegram goal notifications | Deferred ledger/reservation/Telegram work. Observation replay uses TASK-003/004A2/028; goal links use TASK-029; reports/email use TASK-031/032/033; composition uses TASK-008B. |
 
-## Later Gemini release — outside 304 hours
+## Later Gemini release — outside 312 hours
 
 ### TASK-014 — Later Gemini adapter and consent
 

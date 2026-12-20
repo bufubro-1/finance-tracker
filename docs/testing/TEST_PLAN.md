@@ -510,7 +510,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-038.
 - **Setup and steps:** Save balance 11200 with reported contribution 1000 after baseline 10000; also withdraw, transfer between tracked accounts and leave classification absent.
 - **Expected result:** Balance is 11200, not 12200; external net flows are signed once; internal net is zero; absent classification remains incomplete.
-- **Status:** Planned — Not Executed.
+- **Status:** Executed for [TASK-028](TASK-028_REVIEW.md) — Passed, pending owner acceptance. `tests/django/test_movements.py` covers the 10000/11200/1000 example, withdrawal, internal transfer between tracked accounts (net zero) and absent classification (attribution unknown).
 
 ### TC-061 — Known and unknown attribution
 
@@ -566,7 +566,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-038, FR-049, NFR-005, NFR-008.
 - **Setup and steps:** Replay identical and changed payload keys, race updates from two connections and restart between retries.
 - **Expected result:** Same intent commits once; changed key reuse or stale version rejects atomically; deliberate equal-valued new updates are not deduplicated.
-- **Status:** Planned — Not Executed. Scoped subset exercised by [TASK-003](TASK-003_REVIEW.md): replay, changed payload, stale version, same-key and opposite-order races from separate connections, and reconnect retry; requires PostgreSQL 17. [TASK-004A2](TASK-004A2_REVIEW.md) added holdings to the replay fingerprint and a same-key race that creates new assets.
+- **Status:** Planned — Not Executed. Scoped subset exercised by [TASK-003](TASK-003_REVIEW.md): replay, changed payload, stale version, same-key and opposite-order races from separate connections, and reconnect retry; requires PostgreSQL 17. [TASK-004A2](TASK-004A2_REVIEW.md) added holdings to the replay fingerprint and a same-key race that creates new assets. [TASK-028](TASK-028_REVIEW.md) added movement annotations to the fingerprint and showed that stored cash-only, set and add fingerprints still replay.
 
 ### TC-068 — Wealth dashboard and recovery acceptance
 
@@ -628,7 +628,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 
 - **Level / release:** Integration / MVP.
 - **Requirements:** FR-052.
-- **Setup and steps:** With two owners and several accounts, open one account holding 1000.00, add 200.00, withdraw 50.00, replay a submission, reuse its key with another amount, withdraw more than the balance, submit against a stale version, add twice concurrently, use an account whose balance is unknown, one whose cash is not in the reporting currency and one with a future-dated observation, and request another owner's account.
+- **Setup and steps:** With two owners and several accounts, open one account holding 1000.00, add 200.00, withdraw 50.00, replay a submission, reuse its key with another amount, withdraw more than the balance, submit against a stale version, add twice concurrently, use an account whose balance is unknown, a USD and a gram-gold account adding and withdrawing in their own unit (DEC-048), and one with a future-dated observation, and request another owner's account.
 - **Expected result:** The balance is 1150.00 and the page lists only that account's opening, addition and withdrawal. The opening is not a contribution. The replay changes nothing; every rejected request leaves data unchanged; the other owner's account is not found.
 - **Status:** Planned — Not Executed.
 
@@ -646,6 +646,14 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-054.
 - **Setup and steps:** With two owners and an Admin, post and fail recurring occurrences, repeat the page load, mark notifications read, and request another owner's notifications.
 - **Expected result:** One notification per occurrence; the unread count matches; other owners and the Admin see nothing; no email is sent.
+- **Status:** Planned — Not Executed.
+
+### TC-078 — Single-unit accounts and first-run setup
+
+- **Level / release:** Integration / MVP.
+- **Requirements:** FR-003, FR-004, FR-037; [DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup).
+- **Setup and steps:** Sign in as a new synthetic user; skip the first-run step once and complete it once with another user, choosing a reporting currency and TRY, USD, EUR and gram-gold starting amounts. Open accounts of each unit, try to record a second unit or cash on a non-reporting-currency account through the service and on PostgreSQL, and try to change an account's unit.
+- **Expected result:** The step appears once and can be skipped; the chosen currency locks after the first record. Each account holds only its unit; other units, coins, karats and unit changes are refused without writing. Non-reporting-currency accounts show their own amount and stay unknown in the total. Labels do not repeat the currency in every field.
 - **Status:** Planned — Not Executed.
 
 ## Verification and regressions

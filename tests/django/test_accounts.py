@@ -108,7 +108,9 @@ html = client.get("/accounts/?saved=" + str(account.pk)).content.decode()
 assert 'role="status"' in html and "kaydedildi" in html and "Kaydedildi · Deneme hesabı" in html
 assert "Kaydedilmez" not in html and "hiçbir toplama dahil edilmez" not in html  # sample card removed
 assert Account.objects.count() == BalanceObservation.objects.count() == 1
-assert not any("movement" in table or "transaction" in table for table in connection.introspection.table_names())
+from finance_tracker.django_app.models import SavingsMovement
+assert SavingsMovement.objects.count() == 0
+assert not any("transaction" in table for table in connection.introspection.table_names())
 ''')
     assert not Path(prototype_env["FINANCE_TRACKER_DATABASE_PATH"]).exists()
 
