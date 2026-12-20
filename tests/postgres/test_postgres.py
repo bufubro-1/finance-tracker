@@ -694,3 +694,82 @@ call_command("migrate", "django_app", "0005", interactive=False, verbosity=0)
 call_command("migrate", interactive=False, verbosity=0)
 raw_fails("account unit cannot be changed", "UPDATE django_app_account SET unit='TRY' WHERE id=%s", (usd.pk,))
 ''')
+
+
+def test_concurrent_money_flow_and_undo_serialize_with_exact_version_and_replay(migrated, run_pg):
+    run_pg(migrated, RACE + r'''
+from datetime import timedelta
+from django.core.management import call_command
+from finance_tracker.django_app.models import SavingsMovement
+from finance_tracker.django_app.services import (
+    net_contributions, record_money_flow, undo_money_flow,
+)
+a = user("a")
+acc = account(a, "Flow", "100.00", unit="USD")
+assert UserSettings.objects.get(owner=a).timezone == "Europe/Istanbul"
+
+# Two concurrent additions with the same expected version: exactly one wins, the other is stale.
+out = race([
+    lambda: record_money_flow(a, account_id=acc.pk, expected_version=1, direction="add",
+                              amount="40.00", submission_key=uuid4(), clock=clock),
+    lambda: record_money_flow(a, account_id=acc.pk, expected_version=1, direction="add",
+                              amount="60.00", submission_key=uuid4(), clock=clock),
+])
+wins = [r for r in out if not isinstance(r, Exception)]
+fails = [r for r in out if isinstance(r, UpdateError)]
+assert len(wins) == len(fails) == 1 and fails[0].code == "stale", out
+acc.refresh_from_db()
+assert acc.version == 2
+winner_amount = wins[0].movement.amount
+loser_amount = "60.00" if winner_amount == Decimal("40.00") else "40.00"
+
+# Retrying the loser with version 2 adds on top; both movements stay active on the same date.
+second = record_money_flow(a, account_id=acc.pk, expected_version=2, direction="add",
+                           amount=loser_amount, submission_key=uuid4(), clock=clock)
+assert second.created and second.observation.cash_minor == 20000
+assert SavingsMovement.objects.filter(account=acc, withdrawn_at__isnull=True).count() == 2
+assert net_contributions(a, start=TODAY - timedelta(days=1), end=TODAY) == 10000
+
+# Concurrent same-key same-payload replay commits once and returns the stored batch to every caller.
+replay_key = uuid4()
+job = lambda: record_money_flow(a, account_id=acc.pk, expected_version=3, direction="add",
+                                amount="25.00", submission_key=replay_key, clock=clock)
+out = race([job] * 6)
+assert all(not isinstance(r, Exception) for r in out), out
+assert sum(r.created for r in out) == 1 and len({r.batch.pk for r in out}) == 1
+acc.refresh_from_db()
+assert acc.version == 4 and recorded_accounts(a, clock=clock)["accounts"][0]["minor"] == 22500
+
+# Concurrent same-key changed-payload: one wins, the other gets key_conflict.
+conflict_key = uuid4()
+out = race([
+    lambda: record_money_flow(a, account_id=acc.pk, expected_version=4, direction="add",
+                              amount="10.00", submission_key=conflict_key, clock=clock),
+    lambda: record_money_flow(a, account_id=acc.pk, expected_version=4, direction="add",
+                              amount="15.00", submission_key=conflict_key, clock=clock),
+])
+wins = [r for r in out if not isinstance(r, Exception)]
+fails = [r for r in out if isinstance(r, UpdateError)]
+assert len(wins) == len(fails) == 1 and fails[0].code == "key_conflict", out
+acc.refresh_from_db()
+assert acc.version == 5
+
+# Concurrent undos of the same movement with distinct keys: exactly one succeeds.
+target_mov = wins[0].movement
+out = race([
+    lambda: undo_money_flow(a, movement_id=target_mov.pk, expected_version=5,
+                            submission_key=uuid4(), clock=clock),
+    lambda: undo_money_flow(a, movement_id=target_mov.pk, expected_version=5,
+                            submission_key=uuid4(), clock=clock),
+])
+wins = [r for r in out if not isinstance(r, Exception)]
+fails = [r for r in out if isinstance(r, UpdateError)]
+assert len(wins) == len(fails) == 1 and fails[0].code in ("invalid", "stale"), out
+acc.refresh_from_db()
+assert acc.version == 6 and recorded_accounts(a, clock=clock)["accounts"][0]["minor"] == 22500
+
+# Migration 0007 reverses cleanly to 0006 and reapplies with default timezone.
+call_command("migrate", "django_app", "0006", interactive=False, verbosity=0)
+call_command("migrate", interactive=False, verbosity=0)
+assert UserSettings.objects.get(owner=a).timezone == "Europe/Istanbul"
+''')

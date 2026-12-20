@@ -14,6 +14,7 @@ from django.contrib.auth import get_user_model
 from django.db import connection, transaction, IntegrityError
 from django.test import Client
 from django.test.utils import setup_test_environment
+from finance_tracker.finance_rules import local_date
 from finance_tracker.django_app.models import (
     Account, Asset, BalanceObservation, HoldingObservation, UpdateBatch, UserSettings)
 from finance_tracker.django_app.services import (
@@ -24,7 +25,7 @@ User = get_user_model()
 owner = User.objects.create_user("owner@example.invalid", secrets.token_urlsafe(24))
 other = User.objects.create_user("other@example.invalid", secrets.token_urlsafe(24))
 NOW = datetime.now(timezone.utc)
-TODAY = NOW.date()
+TODAY = local_date(NOW, "Europe/Istanbul")
 YESTERDAY = TODAY - timedelta(days=1)
 GRAM = {"kind": "gold", "unit": "gram"}
 clock = lambda: NOW
@@ -55,7 +56,7 @@ clock = lambda: datetime.now(timezone.utc)
 client = Client(HTTP_HOST="127.0.0.1", enforce_csrf_checks=True)
 client.force_login(owner)
 def path(acc):
-    return f"/accounts/{acc.pk}/guncelle/"
+    return f"/accounts/{acc.pk}/"
 def rename_path(acc):
     return f"/accounts/{acc.pk}/ad/"
 def page_tokens(acc):
@@ -355,10 +356,9 @@ assert acc.kind == "investment"
 response = client.get(path(gold))
 assert "no-store" in response["Cache-Control"]
 html = response.content.decode()
-assert "Hesap ayrıntıları" in html and "Birim: Gram altın" in html and "1.25 Gram altın" in html and "(USD)" not in html
+assert "Birim: Gram altın" in html and "1.25 Gram altın" in html and "(USD)" not in html
 for removed in ("Yeni bakiye", "Güncellemeyi kaydet", "· Güncelle", "Hesabı güncelle",
                 'name="balance"', 'name="effective_date"', 'name="reason"',
-                f'action="{path(gold)}"',
                 "holdings.js", "current-holdings", "data-holding-row", "add-holding",
                 'name="asset_1"', 'name="karat_1"', 'name="mode_1"', 'name="quantity_1"', 'name="cash"'):
     assert removed not in html, removed
@@ -368,8 +368,9 @@ post_res = client.post(path(gold), {
     **tokens, "effective_date": YESTERDAY.isoformat(), "balance": "2.5",
     "reason": "", "submission_key": str(uuid4()),
 })
-assert post_res.status_code == 405
+assert post_res.status_code == 200
 assert counts() == before and fresh(gold).version == 1
+assert client.get(f"/accounts/{gold.pk}/guncelle/").status_code == 404
 assert not BalanceObservation.objects.filter(account=gold).exists()
 page = client.get("/accounts/").content.decode()
 unpriced_line = "Fiyatı girilmemiş varlıklar: 3 EUR, 1.25 Gram altın — fiyat girilince toplama eklenecek."
@@ -404,7 +405,7 @@ for target, payload in (
 ):
     tokens, _ = page_tokens(target)
     response = client.post(path(target), {**tokens, **payload, "submission_key": str(uuid4())})
-    assert response.status_code == 405, payload
+    assert response.status_code == 200, payload
     assert "no-store" in response["Cache-Control"]
 assert counts() == before and fresh(acc).version == 1 and fresh(gold).version == 1
 ''')
@@ -434,9 +435,10 @@ def test_account_detail_is_owner_scoped_and_csrf_protected(run_django, migrated_
 acc, theirs = account(), account(other, "Their private account")
 tokens, _ = page_tokens(acc)
 assert client.get(path(theirs)).status_code == 404
-assert client.post(path(theirs), {**tokens, "balance": "1"}).status_code == 405
-assert client.post(path(acc), {**tokens, "balance": "1"}).status_code == 405
+assert client.post(path(theirs), {**tokens, "amount": "1", "direction": "add", "submission_key": str(uuid4())}).status_code == 404
+assert client.post(path(acc), {**tokens, "balance": "1"}).status_code == 200
 assert client.get("/accounts/999999/guncelle/").status_code == 404
+assert client.get("/accounts/999999/").status_code == 404
 assert client.post(path(acc), {"balance": "1", "csrfmiddlewaretoken": ""}).status_code == 403
 assert client.put(path(acc), HTTP_X_CSRFTOKEN=tokens["csrfmiddlewaretoken"]).status_code == 405
 assert Client(HTTP_HOST="127.0.0.1").get(path(acc)).url.startswith("/login/")
@@ -458,7 +460,7 @@ response = client.post(path(acc), {
     "asset_1": "currency:TRY", "karat_1": "22", "mode_1": "add", "quantity_1": "100",
     "asset_2": "gold:ceyrek", "karat_2": "18", "quantity_2": "3", "cash": "999.00",
 })
-assert response.status_code == 405
+assert response.status_code == 200
 assert counts() == before and fresh(acc).version == 1
 assert not Asset.objects.filter(owner=owner, currency="TRY").exists()
 assert not Asset.objects.filter(owner=owner, unit="ceyrek").exists()
@@ -592,13 +594,13 @@ assert "Üstüne ekle" not in get_html and "Yeni toplam" not in get_html and 'na
 assert "Yeni bakiye" not in get_html and 'name="balance"' not in get_html and "Güncellemeyi kaydet" not in get_html
 assert "212 TRY" in get_html and "Birim: TL" in get_html
 
-# POSTing a balance payload (with or without forged mode_1="add") is refused and writes nothing.
+# POSTing an old balance payload (with or without forged mode_1="add") writes nothing.
 before = counts()
 res = client.post(path(acc), {
     **tokens, "effective_date": TODAY.isoformat(), "balance": "2533",
     "reason": "yeni sayım", "submission_key": str(uuid4()), "mode_1": "add",
 })
-assert res.status_code == 405
+assert res.status_code == 200
 assert counts() == before and fresh(acc).version == 1
 accounts_html = client.get("/accounts/").content.decode()
 assert "212 TRY" in accounts_html and "2533 TRY" not in accounts_html

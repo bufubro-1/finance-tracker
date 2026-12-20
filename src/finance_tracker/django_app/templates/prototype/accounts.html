@@ -47,7 +47,7 @@
       <div class="account-main">
         <p class="eyebrow">Arşivlendi · Deneme hesabı{% if account.kind_label %} · {{ account.kind_label }}{% endif %}{% if account.unit_label %} · {{ account.unit_label }}{% endif %}</p>
         <h3>{{ account.name }}</h3>
-        <p><a class="row-action" href="{% url 'update_account' account.id %}">Geçmiş<span class="sr-only">: {{ account.name }}</span></a></p>
+        <p><a class="row-action" href="{% url 'account_detail' account.id %}">Geçmiş<span class="sr-only">: {{ account.name }}</span></a></p>
       </div>
       <form method="post" action="{% url 'archive_account' account.id %}">
         {% csrf_token %}

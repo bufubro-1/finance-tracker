@@ -5,6 +5,7 @@ from uuid import uuid4
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, PasswordResetConfirmView, PasswordResetView
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
@@ -13,17 +14,20 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 
 from .account_rules import ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, SUPPORTED_CURRENCIES
 from .forms import (
-    AccountArchiveForm, AccountCreationForm, AccountRenameForm, OnboardingForm,
+    AccountArchiveForm, AccountCreationForm, AccountRenameForm,
+    MoneyFlowForm, MoneyFlowUndoForm, OnboardingForm,
 )
 from .identity import services as identity
 from .identity.forms import InvitationForm, NewPasswordForm, VerifiedPasswordResetForm
 from .mfa_views import start_pending
-from .models import ACCOUNT_KINDS, Account, UserSettings
+from .models import Account, SavingsMovement, UserSettings
 from .services import (
-    CreationError, CurrencyLockedError, UpdateError, account_history,
-    complete_onboarding, create_savings_account,
+    EXCESS_WITHDRAWAL_MESSAGE, CreationError, CurrencyLockedError, UpdateError,
+    account_detail_summary, account_history, complete_onboarding,
+    create_savings_account, record_money_flow as record_money_flow_service,
     recorded_accounts, rename_account as rename_account_service,
     require_owner, set_account_archived, set_reporting_currency,
+    undo_money_flow as undo_money_flow_service,
 )
 
 
@@ -188,43 +192,116 @@ def create_account(request):
         except CreationError as error:
             form.add_error(error.field, str(error))
         else:
-            return redirect(f"{reverse('accounts')}?saved={result.account.pk}")
+            return redirect(f"{reverse('account_detail', args=[result.account.pk])}?saved=1")
     return render(request, "prototype/account_form.html", {"active_page": "create", "form": form})
 
 
-def _render_update_page(request, account, *, rename_form=None, archive_form=None, reopen=False):
-    account.refresh_from_db()
-    is_archived = account.archived_at is not None
-    if is_archived:
-        card = {
-            "id": account.pk, "name": account.name,
-            "kind_label": ACCOUNT_KINDS[account.kind],
-            "unit_label": ACCOUNT_UNITS[account.unit],
-            "balance": None, "unit_balance": None, "currency": None, "holdings": [],
-        }
-    else:
-        card = next(c for c in recorded_accounts(request.user)["accounts"] if c["id"] == account.pk)
+def _render_account_page(
+    request, account, *, flow_form=None, rename_form=None, archive_form=None,
+    reopen=False, undo_error=None, undo_reopen=False,
+):
+    summary = account_detail_summary(request.user, account.pk)
+    is_archived = summary["is_archived"]
+    if not is_archived:
+        if flow_form is None and summary["value_known"]:
+            flow_form = MoneyFlowForm(
+                unit=summary["unit"],
+                initial={"expected_version": summary["version"], "submission_key": uuid4()},
+            )
         if rename_form is None:
-            rename_form = AccountRenameForm(initial={"name": account.name, "expected_version": account.version})
+            rename_form = AccountRenameForm(
+                initial={"name": summary["name"], "expected_version": summary["version"]},
+            )
     if archive_form is None:
         archive_form = AccountArchiveForm(initial={
             "archived": "0" if is_archived else "1",
-            "expected_version": account.version,
+            "expected_version": summary["version"],
         })
-    return render(request, "prototype/account_update.html", {
-        "active_page": "accounts", "account": card, "is_archived": is_archived,
-        "rename_form": rename_form, "archive_form": archive_form,
-        "history": account_history(request.user, account.pk), "reopen": reopen,
+    history = account_history(request.user, account.pk)
+    for row in history:
+        if row["can_undo"]:
+            row["undo_key"] = uuid4()
+    show_notices = request.method == "GET"
+    return render(request, "prototype/account_detail.html", {
+        "active_page": "accounts",
+        "account": summary,
+        "is_archived": is_archived,
+        "flow_form": flow_form,
+        "rename_form": rename_form,
+        "archive_form": archive_form,
+        "history": history,
+        "reopen": reopen,
+        "undo_error": undo_error,
+        "undo_reopen": undo_reopen,
+        "saved": show_notices and request.GET.get("saved") == "1",
+        "added": show_notices and request.GET.get("added") == "1",
+        "withdrawn": show_notices and request.GET.get("withdrawn") == "1",
+        "undone": show_notices and request.GET.get("undone") == "1",
+        "renamed": show_notices and request.GET.get("renamed") == "1",
+        "archived_notice": show_notices and request.GET.get("archived") == "1" and is_archived,
+        "unarchived": show_notices and request.GET.get("unarchived") == "1" and not is_archived,
     })
 
 
 @never_cache
-@require_safe
 @login_required
-def update_account(request, pk):
+@require_http_methods(["GET", "POST"])
+def account_detail(request, pk):
     require_owner(request.user)
     account = get_object_or_404(Account, pk=pk, owner=request.user)
-    return _render_update_page(request, account)
+    if request.method == "GET":
+        return _render_account_page(request, account)
+    form = MoneyFlowForm(request.POST, unit=account.unit)
+    reopen = False
+    if form.is_valid():
+        direction = form.cleaned_data["direction"]
+        try:
+            record_money_flow_service(
+                request.user,
+                account_id=account.pk,
+                expected_version=form.cleaned_data["expected_version"],
+                direction=direction,
+                amount=form.cleaned_data["amount"],
+                submission_key=form.cleaned_data["submission_key"],
+            )
+        except UpdateError as error:
+            if error.code == "not_found":
+                raise Http404
+            field = "amount" if str(error) == EXCESS_WITHDRAWAL_MESSAGE else None
+            form.add_error(field, str(error))
+            reopen = error.code == "stale"
+        else:
+            flag = "added" if direction == "add" else "withdrawn"
+            return redirect(f"{reverse('account_detail', args=[account.pk])}?{flag}=1")
+    return _render_account_page(request, account, flow_form=form, reopen=reopen)
+
+
+@never_cache
+@login_required
+@require_POST
+def undo_money_flow(request, pk):
+    require_owner(request.user)
+    account = get_object_or_404(Account, pk=pk, owner=request.user)
+    form = MoneyFlowUndoForm(request.POST)
+    if not form.is_valid():
+        return _render_account_page(request, account, undo_error="Geri alma bilgileri geçersiz.")
+    movement = get_object_or_404(
+        SavingsMovement, pk=form.cleaned_data["movement_id"], owner=request.user, account=account,
+    )
+    try:
+        undo_money_flow_service(
+            request.user,
+            movement_id=movement.pk,
+            expected_version=form.cleaned_data["expected_version"],
+            submission_key=form.cleaned_data["submission_key"],
+        )
+    except UpdateError as error:
+        if error.code == "not_found":
+            raise Http404
+        return _render_account_page(
+            request, account, undo_error=str(error), undo_reopen=(error.code == "stale"),
+        )
+    return redirect(f"{reverse('account_detail', args=[account.pk])}?undone=1")
 
 
 @never_cache
@@ -247,8 +324,8 @@ def rename_account(request, pk):
             form.add_error(field, str(error))
             reopen = error.code == "stale"
         else:
-            return redirect(f"{reverse('accounts')}?renamed={account.pk}")
-    return _render_update_page(request, account, rename_form=form, reopen=reopen)
+            return redirect(f"{reverse('account_detail', args=[account.pk])}?renamed=1")
+    return _render_account_page(request, account, rename_form=form, reopen=reopen)
 
 
 @never_cache
@@ -272,5 +349,5 @@ def archive_account(request, pk):
             reopen = error.code == "stale"
         else:
             flag = "archived" if archived else "unarchived"
-            return redirect(f"{reverse('accounts')}?{flag}={account.pk}")
-    return _render_update_page(request, account, archive_form=form, reopen=reopen)
+            return redirect(f"{reverse('account_detail', args=[account.pk])}?{flag}=1")
+    return _render_account_page(request, account, archive_form=form, reopen=reopen)
