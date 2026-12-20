@@ -1,6 +1,6 @@
 # TASK-041 review — Account page and money flow
 
-Status: **Implemented; independent review Ready in round 2 (2026-12-20). Awaiting owner review at the Human Review Gate.**
+Status: **Accepted by the owner on 2026-12-20; independent review Ready in round 2. Feature commit `f30225e`.**
 
 ## Scope
 
