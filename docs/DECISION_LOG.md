@@ -300,6 +300,22 @@ Using agy sends repository content to Google. Briefs, prompts and outputs carry 
 
 **Plan.** New TASK-044 (8 h) follows TASK-028. The baseline grows from 304 h to 312 h, or 39 weeks at 8 h/week. Cumulative positions become M-002 166, M-001A 182, M-003 190, M-004 216, M-008 252 and M-007 312; the later Gemini package ends at 336 h. Under DEC-033 TASK-028 releases `v0.14.0`, TASK-044 `v0.15.0`, TASK-041 `v0.16.0`, TASK-042 `v0.17.0`, TASK-043 `v0.18.0` and later minor versions move by one, ending with TASK-020 `v0.32.0`; TASK-021 stays `v1.0.0`. Until TASK-008A, accounts outside the reporting currency appear as unknown in the Overview total.
 
+## DEC-049 Recurring flow, notification and price preparation choices
+
+- **Status** — Accepted owner decision, 2026-12-21, made during joint preparation of TASK-042, TASK-043 and TASK-008A. Implementation pending.
+- **Approval and scope** — The owner asked for the three tasks in order with one Human Review Gate at the end, chose the recommended option for each of the four questions below and approved the resulting plan. Merge, push, tags and cleanup still need their own authorization.
+- **Related records** — [DEC-036](#dec-036-mvp-content-decisions), [DEC-038](#dec-038-selected-ui-design-direction), [DEC-041](#dec-041-automatic-recurring-flows-and-notifications), [DEC-046](#dec-046-gemini-development-agents-via-agy), [DEC-048](#dec-048-single-unit-accounts-and-optional-first-run-setup), FR-005, FR-053, FR-054, BR-013, BR-026, [Data Model](design/DATA_MODEL.md), [Backlog](planning/BACKLOG.md).
+
+**One review for three tasks.** For these three tasks only, the orchestrator may create the task branches and worktrees, each based on the previous task, and stage and commit locally on them before the owner's review. This is a one-time exception to step 4 of the [Branch Workflow](../BRANCH.md#worktree-and-review-sequence). Independent technical review of each task is unchanged.
+
+**Archived accounts (TASK-042).** A recurring flow resumes after its account leaves the archive. Dates that fell while the account was archived are not posted; the first due date is later than the local date of leaving the archive.
+
+**Frozen occurrences (TASK-042).** Each resolved due date keeps the flow's name, direction and amount as they were, so a later edit does not change what earlier entries and notifications say. The flow form offers one list of weekdays and month days 1–28.
+
+**Notifications (TASK-043).** Notifications become a fourth item of the User navigation, next to the three named in DEC-038.
+
+**Prices (TASK-008A).** Prices are entered on a separate **Fiyatlar** page, one per unit and shared by every account in that unit. Genel Bakış, Hesaplar and the affected account pages link to it; the navigation does not. A second price for the same unit and date replaces the first without asking for a reason. The earlier price is kept, with the automatic reason "Fiyat düzeltmesi".
+
 ## Governance approval evidence
 
 **Phase 3 agent harness, 2026-11-28.** In the dated “Phase 3 — Advanced AI Agent Harness Engineering” owner authorization and review, the owner authorized implementation and later accepted the reviewed eight-file diff. The scope was `AGENTS.md`, `docs/README.md`, and the `AGENT_WORKFLOW.md`, `AI_REVIEW.md`, `CONTEXT_MANAGEMENT.md`, `DELEGATION.md`, `TOOL_POLICY.md`, and `VERIFICATION.md` guides under `docs/agents/`. The owner requested integration and push and separately authorized staging and committing. The original private owner messages support the historical authorization and were checked locally. They were unavailable in the independent review evidence. Git revision `34487113a8c1ef52a538152d1cd17999e309a025` corroborates the file scope and integration.

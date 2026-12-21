@@ -13,7 +13,7 @@
 <section aria-labelledby="saved-heading">
   <h2 id="saved-heading">Kaydedilen deneme hesapları</h2>
   <ul class="account-list">
-    {% for account in accounts %}{% include 'prototype/account_card.html' with name=account.name currency=account.currency balance=account.balance unit_balance=account.unit_balance unit_label=account.unit_label effective_date=account.effective_date id=account.id kind_label=account.kind_label updated=account.updated holdings=account.holdings only %}{% endfor %}
+    {% for account in accounts %}{% include 'prototype/account_card.html' with name=account.name currency=account.currency balance=account.balance unit_balance=account.unit_balance unit_label=account.unit_label effective_date=account.effective_date automatic_date=account.automatic_date id=account.id kind_label=account.kind_label updated=account.updated holdings=account.holdings only %}{% endfor %}
   </ul>
   {% if total_complete %}
   <p class="recorded-total">Toplam kayıtlı bakiye: <strong>{{ currency }} {{ total_balance }}</strong></p>
