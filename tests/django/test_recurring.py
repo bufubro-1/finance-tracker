@@ -1284,4 +1284,3 @@ flow.refresh_from_db()
 assert (flow.name, flow.amount, flow.version, flow.stopped_at) == before_state
 assert counts() == before_counts
 ''')
-
