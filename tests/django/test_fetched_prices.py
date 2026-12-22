@@ -432,7 +432,7 @@ def test_update_button_result_texts_and_source_labels(run_django, migrated_proto
     run_django(FETCH_SETUP + r'''
 TEXTS = {"saved": "Fiyatlar güncellendi.", "current": "Fiyatlar zaten güncel.",
          "recent": "Fiyatlar az önce kontrol edildi.",
-         "failed": "Fiyatlar şu anda alınamadı; kayıtlı fiyatlar gösteriliyor."}
+         "failed": "Fiyatların tamamı alınamadı; kayıtlı fiyatlar gösteriliyor."}
 make_account(owner, "Euro", "EUR", "1")
 eur = asset_for(owner, "EUR")
 save(owner, eur, "44", TODAY)
@@ -489,6 +489,47 @@ assert c.get("/fiyatlar/guncelle/").status_code == 405
 assert c.post("/fiyatlar/guncelle/").status_code == 403  # no CSRF token
 anonymous = Client(HTTP_HOST="127.0.0.1").post("/fiyatlar/guncelle/")
 assert anonymous.status_code == 302 and anonymous.url.startswith("/login/")
+''')
+
+
+def test_an_unfinished_round_is_said_on_the_page_and_never_shown_as_success(run_django, migrated_prototype):
+    run_django(FETCH_SETUP + r'''
+NOTE = "Son fiyat kontrolü tamamlanmadı; kayıtlı fiyatlar gösteriliyor."
+FAILED = "Fiyatların tamamı alınamadı; kayıtlı fiyatlar gösteriliyor."
+DOWN = PriceProviderError()
+make_account(owner, "Euro", "EUR", "1"); make_account(owner, "Dolar", "USD", "1"); eur = asset_for(owner, "EUR")
+c = signed_in(owner)
+def panel(when, query="", **answers):
+    """(class, text) of every message in the panel, and the line with the two times."""
+    with provider(**answers), now_is(when):
+        html = c.get("/fiyatlar/" + query).content.decode()
+    part = re.search(r'<section class="price-refresh".*?</section>', html, re.S)[0]
+    line = re.search(r'<p class="muted">(Son kontrol.*?)</p>', part, re.S)[1]
+    return re.findall(r'<(?:div|p) class="([^"]*)" role="status">(.*?)</', part), " ".join(line.split())
+
+# The visit itself makes the failing round. EUR was saved before USD failed.
+messages, line = panel(at(2026, 12, 20, 12, 0), EUR={TODAY: "45"}, USD=DOWN)
+assert messages == [("stale-note", NOTE)] and line == "Son kontrol: 2026-12-20 15:00 · Son başarılı kontrol: henüz yok"
+assert [row[0] for row in stored()] == ["EUR"]
+# No typed or outdated result contradicts it, and the failure is said once.
+for query, text in (("saved", NOTE), ("current", NOTE), ("recent", NOTE), ("failed", FAILED), ("x", NOTE)):
+    assert panel(at(2026, 12, 20, 12, 1), "?refresh=" + query)[0] == [("stale-note", text)], query
+with provider() as fake, now_is(at(2026, 12, 20, 12, 0)):
+    assert c.post("/fiyatlar/guncelle/")["Location"] == "/fiyatlar/?refresh=recent" and fake.calls == []
+# It stays on a page that refuses a typed price.
+with provider(), now_is(at(2026, 12, 20, 12, 1)):
+    refused = c.post(f"/fiyatlar/{eur.pk}/", {"unit_price": "x"}).content.decode()
+assert refused.count(NOTE) == 1
+
+# A good round ends it; "recent" is then plain information, not a success.
+messages, line = panel(at(2026, 12, 20, 12, 30), EUR={TODAY: "45"}, USD={TODAY: "41"})
+assert messages == [] and line == "Son kontrol: 2026-12-20 15:30"
+for query, expected in (("saved", ("success-state", "Fiyatlar güncellendi.")), ("current", ("success-state", "Fiyatlar zaten güncel.")),
+                        ("recent", ("muted", "Fiyatlar az önce kontrol edildi.")), ("failed", ("stale-note", FAILED))):
+    assert panel(at(2026, 12, 20, 12, 31), "?refresh=" + query)[0] == [expected], query
+# Down again: the time of the last good round stays visible.
+messages, line = panel(at(2026, 12, 20, 13, 0), "?refresh=saved", EUR=DOWN)
+assert messages == [("stale-note", NOTE)] and line == "Son kontrol: 2026-12-20 16:00 · Son başarılı kontrol: 2026-12-20 15:30"
 ''')
 
 

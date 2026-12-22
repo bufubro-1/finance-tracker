@@ -249,6 +249,13 @@ undo(added, noon(12, 2)); correct(tl, d(11, 29), "900", noon(12, 3)); visit(noon
 assert judge(d(11, 29), d(11, 30), late, u) == (-60000, ONE, None)
 assert judge(d(11, 28), d(11, 30), late, u) == (-10000, set(), -10000)
 
+# A correction whose typed reason is "Geri al" is no undo: the owner's own total of the 3rd stands without the 500.
+u, tl = fresh_owner("typed"); visit(noon(12, 1, 5), u)
+correct(tl, d(12, 2), "1500", noon(12, 2), reason="", movement=MovementChange("contribution", "500")); visit(noon(12, 2, 5), u)
+correct(tl, d(12, 3), "1600", noon(12, 3), reason=""); visit(noon(12, 3, 5), u)
+correct(tl, d(12, 2), "1000", noon(12, 4), reason="Geri al"); late = noon(12, 4, 5)
+assert judge(d(12, 2), d(12, 3), late, u) == (10000, ONE, None) and judge(d(12, 1), d(12, 3), late, u) == (60000, set(), 60000)
+
 # A corrected leg of a transfer: the point of the 2nd holds it, the one of the 3rd does not.
 u, one = fresh_owner("leg"); two = make_account(u, "Diğer", "TRY", "0", noon(12, 1)); visit(noon(12, 1, 5), u)
 record_balance_update(u, changes=[
@@ -460,6 +467,51 @@ assert compare(d(10, 15), d(12, 2), noon(12, 2, 42))["attribution"] == supported
 ''')
 
 
+def test_a_visit_across_midnight_posts_the_flows_of_the_day_it_saves(run_django, migrated_prototype):
+    run_django(HISTORY_SETUP + r'''
+def setup(name):
+    u = User.objects.create_user(f"{name}@example.invalid", password); set_reporting_currency(u, "TRY")
+    tl = make_account(u, "TL", "TRY", "1000", noon(12, 9)); make_account(u, "Dolar", "USD", "10", noon(12, 9))
+    price(asset_for(u, "USD"), "40", d(12, 9))
+    create_recurring_flow(u, account_id=tl.pk, name="Aylık", direction="add", amount="100", weekday=None, month_day=11,
+                          start_date=d(12, 11), submission_key=uuid4(), clock=noon(12, 9))
+    return u
+BEFORE, AFTER = at(2026, 12, 10, 20, 59), at(2026, 12, 10, 21, 0)  # 23:59 on the 10th and 00:00 on the 11th in Istanbul
+time = {}
+def slow(base, quote, start, end):
+    time["now"] = AFTER()  # the price round lasts past midnight
+    return {}
+on.enable()
+u = setup("midnight"); time["now"] = BEFORE()
+with patch("finance_tracker.django_app.price_provider.fetch_rates", slow):
+    visit(lambda: time["now"], u)
+# 1000 + 100 + 10 x 40, as Genel Bakış says at that moment.
+assert points(u) == [(d(12, 11), 150000, 0, 0)] and recorded_accounts(u, clock=AFTER)["total_balance"] == "1,500.00"
+assert tip(d(12, 11), u).generated_at == AFTER() and SavingsMovement.objects.get(owner=u).effective_date == d(12, 11)
+
+# The clock moves on with every reading; the last resolve and the capture still share one instant.
+u = setup("ticking"); ticks = iter(BEFORE() + timedelta(seconds=second) for second in range(10))
+seen = {}
+def spy(name):
+    real = getattr(services, name)
+    def call(owner, *, clock):
+        seen.setdefault(name, []).append(clock()); return real(owner, clock=lambda: seen[name][-1])
+    return patch(f"finance_tracker.django_app.services.{name}", call)
+on.disable()
+with spy("resolve_due_occurrences"), spy("capture_snapshots"):
+    visit(lambda: next(ticks), u)
+assert seen["capture_snapshots"] == seen["resolve_due_occurrences"][-1:] and len(set(seen["resolve_due_occurrences"])) == 2
+
+# Busy at the second resolve: the balance may miss a flow, so nothing is saved. Busy only at the first: saved.
+busy = UpdateError("x", "busy")
+u = setup("busy")
+with patch("finance_tracker.django_app.services.resolve_due_occurrences", side_effect=[[], busy]):
+    visit(AFTER, u); assert points(u) == []
+with patch("finance_tracker.django_app.services.resolve_due_occurrences", side_effect=[busy, []]):
+    visit(noon(12, 10), u); assert dates(u) == [d(12, 10)]
+''')
+
+
 def test_revisions_only_today_and_only_for_changed_sources(run_django, migrated_prototype):
     run_django(HISTORY_SETUP + r'''
 visit(noon(12, 1)); assert points() == []  # no account yet
@@ -548,7 +600,8 @@ with now_is(noon(12, 1, 3)):
     page = signed_in(u).get("/gecmis/").content.decode()
     assert "0.00" not in page and "Bilinmiyor" in page
     page = signed_in().get("/gecmis/").content.decode()
-    assert "Desteklenen sınırın üstünde" in page
+    assert "2026-12-01 1 kez güncellendi Desteklenen sınırın üstünde —" in " ".join(re.sub(r"<[^>]*>", " ", page).split())
+    assert "Tam" not in re.search(r"<tbody>.*?</tbody>", page, re.S)[0]
 ''')
 
 
@@ -949,6 +1002,9 @@ with now_is(noon(10, 21, 5)):
     page = c.get("/").content.decode()
     assert chart(page)["points"] == data and page.count("chart.umd.min.js") == 1 and "history.js" in page
     assert page.index("overview-chart") < page.index("history-chart")
+    # The first point misses a value, and the summary says so in the text and in the label of the drawing.
+    summary = "2026-09-01: TRY 100.00 (eksik); 2026-10-21: TRY 500.00"
+    assert f'aria-label="Varlık geçmişi çizgi grafiği. {summary}"' in page and f'<p class="muted">{summary}</p>' in page
     # An account name never reaches the page or the payload of the history.
     assert "Euro" not in json.dumps(chart(page))
     with patch("finance_tracker.django_app.services.CHART_POINT_LIMIT", 3):

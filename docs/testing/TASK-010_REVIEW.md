@@ -44,6 +44,9 @@ Status: **In Review. Independent technical review Approve for part a in round 2 
 | Part b: mutations by the orchestrator | PASSED | 27 of 27 caught: chosen dates, waiting rule, price age, every reason, digest, ownership. |
 | Part b: isolation | PASSED | With two connections, a capture without REPEATABLE READ saves 595.00, a total that never existed (550.00 before the write, 545.00 after it). With it the point is right. |
 | Backup and restore round trip | PASSED | Includes snapshots, lines and a confirmation. |
+| Final code after the review of the whole batch: full suite with `FINANCE_TRACKER_REQUIRE_POSTGRES=1` | PASSED | 706 passed. |
+| Signed-in browser pass | PASSED | Loopback prototype, synthetic data over 12 weeks, fake provider. Genel Bakış, Fiyatlar and Geçmiş at 320 px (dark and light), 375 px (light) and 1024 px (dark), without sideways scrolling or console errors. The incomplete point is hollow and cuts the line. From 14 to 22 December the page showed +2,139.98, reported +1,500.00 and, after a confirmation by keyboard, a remaining difference of +639.98. The pass ran before the last fixes; the changed notices on Fiyatlar and Geçmiş were checked by tests only. |
+| Recovery rehearsal | PASSED | The real commands with release settings on a throwaway PostgreSQL 17 database with 17 points: backup, validation, deleted history and changed balances, restore, a read by the application, undo, and refusal of a wrong passphrase. |
 
 ## Review rounds
 
@@ -53,8 +56,19 @@ Status: **In Review. Independent technical review Approve for part a in round 2 
 | a, 2 | Independent review of the fixes | **Approve** with Minor findings. |
 | b, 1 | Independent review | **Needs fixes.** Two Important findings, both accepted: a day without its own rate was saved on an old price although a usable rate was in the answer, and one half of a transfer gave a supported difference. The orchestrator added a third: money undone after a point was saved gave a false difference. |
 | b, 2 | Independent review of the fixes | **Approve** with four Minor findings, left to the review of the whole batch. |
+| Whole batch, 1 | Independent review (Claude Opus) of all three tasks | **With fixes.** No Critical finding. Fixed: a visit across Istanbul midnight could save the new day before its due flows; a failed price check was shown in a success style; **Tam** appeared for a subtotal above the limit; an owner's correction with the reason "Geri al" counted as an undo. The orchestrator added that the chart summary did not mark an incomplete point. In 320 random histories with 6,548 confirmed comparisons no false difference was found. |
+| Whole batch, 2 | Independent review of the fixes | **Approve** with three Minor findings: a stale or typed address can show an old result text in two cases, and undo rows from before TASK-042 are not recognized as undos. All were left. |
+
+## Decisions left to the owner
+
+- [Charter](../CHARTER.md) line "No automatic FX or prices" contradicts [DEC-052](../DECISION_LOG.md#dec-052-fetched-prices-in-the-mvp). Its effort figures still say 312 hours.
+- In the [SRS](../requirements/SRS.md), BR-001 ("manually price foreign units") and FR-050 (viewing a page never refreshes data), and UC-007, do not mention fetched prices. [ARCHITECTURE](../design/ARCHITECTURE.md) says "dated manual prices".
+- These documents are protected and were not part of the approved changes, so they are unchanged.
 
 ## Limitations
+
+- After the last account is archived, today's point keeps its earlier value.
+- The CI job that runs the full suite has a limit of 15 minutes. The suite takes about 6 minutes on the development machine and has not run on GitHub yet, and neither has the new PostgreSQL client step.
 
 - Frankfurter gives no availability guarantee. Gold per gram comes from the ounce rate and is not a jeweller's price.
 - Prices are fetched only while someone uses the application. A scheduler comes with TASK-032, and the 30-minute interval is temporary.

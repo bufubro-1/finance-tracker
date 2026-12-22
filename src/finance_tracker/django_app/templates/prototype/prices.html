@@ -7,10 +7,10 @@
 {% if cards %}
 {% if show_refresh %}
 <section class="price-refresh" aria-label="Fiyat güncelleme">
-  {% if refresh_text %}<div class="{% if request.GET.refresh == 'failed' %}stale-note{% else %}success-state{% endif %}" role="status">{{ refresh_text }}</div>{% endif %}
+  {% if refresh_text %}<div class="{% if round_unfinished or refresh_result == 'failed' %}stale-note{% elif refresh_result == 'recent' %}muted{% else %}success-state{% endif %}" role="status">{{ refresh_text }}</div>{% endif %}
   <div class="inline-actions">
     <form method="post" action="{% url 'refresh_prices' %}">{% csrf_token %}<button class="button" type="submit">Şimdi güncelle</button></form>
-    <p class="muted">Son kontrol: {{ checked_local|default:"henüz yapılmadı" }}</p>
+    <p class="muted">Son kontrol: {{ checked_local|default:"henüz yapılmadı" }}{% if round_unfinished %} · Son başarılı kontrol: {{ succeeded_local|default:"henüz yok" }}{% endif %}</p>
   </div>
   <p class="muted">Kaynak: Frankfurter referans kurları. Gram altın, ons fiyatından hesaplanır; kuyumcu fiyatı değildir.</p>
 </section>

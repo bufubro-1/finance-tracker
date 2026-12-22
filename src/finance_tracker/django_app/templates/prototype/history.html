@@ -26,7 +26,7 @@
         <tr>
           <th scope="row">{{ row.date|date:"Y-m-d" }}{% if row.generated_local %}<div class="muted">Oluşturma: {{ row.generated_local }}</div>{% endif %}{% if row.updates %}<div class="muted">{{ row.updates }} kez güncellendi</div>{% endif %}</th>
           <td>{% if row.subtotal != None %}{{ row.currency }} {{ row.subtotal }}{% elif row.over_limit %}Desteklenen sınırın üstünde{% else %}Bilinmiyor{% endif %}</td>
-          <td>{% if row.unknown_count %}<div>Eksik: {{ row.unknown_count }}</div>{% endif %}{% if row.stale %}<span class="badge-stale">Eski fiyat</span>{% elif not row.unknown_count %}Tam{% endif %}</td>
+          <td>{% if row.unknown_count %}<div>Eksik: {{ row.unknown_count }}</div>{% endif %}{% if row.stale %}<span class="badge-stale">Eski fiyat</span>{% elif row.over_limit %}—{% elif not row.unknown_count %}Tam{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>

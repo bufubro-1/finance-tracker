@@ -587,7 +587,7 @@ PRICE_REFRESH_TEXTS = {
     "saved": "Fiyatlar güncellendi.",
     "current": "Fiyatlar zaten güncel.",
     "recent": "Fiyatlar az önce kontrol edildi.",
-    "failed": "Fiyatlar şu anda alınamadı; kayıtlı fiyatlar gösteriliyor.",
+    "failed": "Fiyatların tamamı alınamadı; kayıtlı fiyatlar gösteriliyor.",
 }
 
 
@@ -620,6 +620,11 @@ def _render_prices_page(
             "saved": saved_raw == str(asset_id),
             "reopen": reopen_asset_id == asset_id,
         })
+    refresh_result = request.GET.get("refresh") if request.method == "GET" else None
+    refresh_text = PRICE_REFRESH_TEXTS.get(refresh_result)
+    if data["round_unfinished"] and refresh_result != "failed":
+        # The stored state decides: the address may be old or typed by hand.
+        refresh_text = "Son fiyat kontrolü tamamlanmadı; kayıtlı fiyatlar gösteriliyor."
     return render(request, "prototype/prices.html", {
         "active_page": "prices",
         "cards": cards,
@@ -627,7 +632,10 @@ def _render_prices_page(
         "today": today,
         "show_refresh": bool(settings.PRICE_PROVIDER) and data["fetchable"],
         "checked_local": data["checked_local"],
-        "refresh_text": PRICE_REFRESH_TEXTS.get(request.GET.get("refresh")) if request.method == "GET" else None,
+        "succeeded_local": data["succeeded_local"],
+        "round_unfinished": data["round_unfinished"],
+        "refresh_text": refresh_text,
+        "refresh_result": refresh_result,
     })
 
 

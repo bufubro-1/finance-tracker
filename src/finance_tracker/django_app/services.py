@@ -962,10 +962,13 @@ def _resolve_for_read(owner, *, clock=utc_now):
 
 def prepare_read(owner, *, clock=utc_now):
     """What a page visit brings up to date before its reads: due flows (BR-026), prices (FR-055), history (FR-015)."""
-    resolved = _resolve_for_read(owner, clock=clock)
+    _resolve_for_read(owner, clock=clock)
     refresh_prices(owner, clock=clock)
-    if resolved:
-        capture_snapshots(owner, clock=clock)
+    # A price round takes seconds, so the day may have changed: the flows of the saved day must be posted first.
+    # Not one instant for all steps: a flow posted above would then look as new as the round (see _must_wait).
+    instant = _aware_utc(clock)
+    if _resolve_for_read(owner, clock=lambda: instant):
+        capture_snapshots(owner, clock=lambda: instant)
 
 
 def _flow_replay(existing, fingerprint):
@@ -1655,11 +1658,17 @@ def price_list(owner, *, clock=utc_now):
             "history": history[:PRICE_HISTORY_LIMIT],
             "history_truncated": len(history) > PRICE_HISTORY_LIMIT,
         })
-    checked_at = preferences.prices_checked_at if preferences is not None else None
+    checked_at, succeeded_at = (
+        (preferences.prices_checked_at, preferences.prices_succeeded_at) if preferences is not None else (None, None))
+
+    def local(moment):
+        return moment.astimezone(zone).strftime("%Y-%m-%d %H:%M") if moment is not None else None
+
     return {
         "prices": rows, "currency": reporting_currency, "today": today,
         "fetchable": reporting_currency is not None and any(_provider_base(asset) for asset in assets),
-        "checked_local": checked_at.astimezone(zone).strftime("%Y-%m-%d %H:%M") if checked_at is not None else None,
+        "checked_local": local(checked_at), "succeeded_local": local(succeeded_at),
+        "round_unfinished": checked_at != succeeded_at,  # failed, or still running in another tab
     }
 
 
@@ -2685,8 +2694,11 @@ def wealth_chart(owner):
     drawn = [point for point in points if point["minor"] is not None]
     if len(drawn) < 2:
         return {"points": points, "drawable": False}
-    return {"points": points, "drawable": True, "has_incomplete": any(point["incomplete"] for point in drawn), "summary": (
-        f"{drawn[0]['date']}: {drawn[0]['text']}; {drawn[-1]['date']}: {drawn[-1]['text']}")}
+    return {
+        "points": points, "drawable": True, "has_incomplete": any(point["incomplete"] for point in drawn),
+        "summary": "; ".join(f"{point['date']}: {point['text']}{' (eksik)' if point['incomplete'] else ''}"
+                             for point in (drawn[0], drawn[-1])),
+    }
 
 
 def snapshot_history(owner, *, page=1):
@@ -2786,7 +2798,8 @@ def _rows_holding(movement, rows):
     Geri al later took the amount out of it. The row that took the movement back never includes it.
     """
     undo_batch = next((row.batch_id for row in rows if row.batch_id > movement.batch_id
-                       and row.recorded_at == movement.withdrawn_at and row.reason == UNDO_REASON), None)
+                       and row.recorded_at == movement.withdrawn_at and row.reason == UNDO_REASON
+                       and row.origin == "derived"), None)  # an owner may type the same reason
     including, in_effect = set(), {}  # in_effect: newest row so far by date
     for row in rows:
         base = in_effect.get(max(in_effect, default=None))  # a flow is refused when a later record exists
