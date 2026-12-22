@@ -167,7 +167,8 @@ p { max-width: 65ch; overflow-wrap: anywhere; }
 .stale-note { padding: .75rem 1rem; margin: .75rem 0; border-radius: var(--ft-radius-sm); background: var(--ft-warn-bg); color: var(--ft-warn-text); font-size: .9rem; }
 .stale-note a { color: inherit; font-weight: 600; }
 .overview-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem 1rem; margin: 1rem 0; }
-.account-valuation { text-align: right; }
+.account-valuation { margin-left: auto; text-align: right; }
 .account-valuation p { margin: 0; }
 .price-cards { display: grid; gap: 1.25rem; max-width: 40rem; }
+.price-cards > section { scroll-margin-top: 5rem; }
 .pagination-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem 1rem; margin-top: 1rem; }

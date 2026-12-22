@@ -659,7 +659,7 @@ def record_price(request, asset_pk):
             if error.code == "stale":
                 reopen_asset_id = asset.pk
         else:
-            return redirect(f"{reverse('prices')}?saved={asset.pk}")
+            return redirect(f"{reverse('prices')}?saved={asset.pk}#fiyat-{asset.pk}")
     return _render_prices_page(
         request,
         bound_asset_id=asset.pk,

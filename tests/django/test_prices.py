@@ -609,12 +609,13 @@ assert 'href="/fiyatlar/"' in c.get(f"/accounts/{gold_acc.pk}/").content.decode(
 get_res = c.get("/fiyatlar/")
 html = get_res.content.decode()
 assert "1 EUR kaç USD?" in html and "1 gram altın kaç USD?" in html
+assert f'<section id="fiyat-{eur.pk}"' in html and f'<section id="fiyat-{gold.pk}"' in html
 assert "Fiyat girilmedi" in html
 assert 'inputmode="decimal"' in html
 assert 'type="date"' in html
 
 def form_tokens(page_html, asset_pk):
-    block = re.search(rf'<form[^>]*action="/fiyatlar/{asset_pk}/"[^>]*>(.*?)</form>', page_html, re.S)[1]
+    block = re.search(rf'<form[^>]*action="/fiyatlar/{asset_pk}/#fiyat-{asset_pk}"[^>]*>(.*?)</form>', page_html, re.S)[1]
     return {
         name: re.search(rf'name="{name}"[^>]*value="([^"]*)"', block)[1]
         for name in ("csrfmiddlewaretoken", "expected_latest_id", "submission_key")
@@ -631,8 +632,8 @@ bad_res = c.post(f"/fiyatlar/{eur.pk}/", {
 })
 assert bad_res.status_code == 200 and "no-store" in bad_res["Cache-Control"]
 bad_html = bad_res.content.decode()
-eur_block = re.search(rf'<form[^>]*action="/fiyatlar/{eur.pk}/"[^>]*>(.*?)</form>', bad_html, re.S)[1]
-gold_block = re.search(rf'<form[^>]*action="/fiyatlar/{gold.pk}/"[^>]*>(.*?)</form>', bad_html, re.S)[1]
+eur_block = re.search(rf'<form[^>]*action="/fiyatlar/{eur.pk}/#fiyat-{eur.pk}"[^>]*>(.*?)</form>', bad_html, re.S)[1]
+gold_block = re.search(rf'<form[^>]*action="/fiyatlar/{gold.pk}/#fiyat-{gold.pk}"[^>]*>(.*?)</form>', bad_html, re.S)[1]
 assert 'value="1,5"' in eur_block and 'value="2026-12-19"' in eur_block
 assert 'aria-describedby=' in eur_block and f'id="id_asset_{eur.pk}_unit_price_error"' in eur_block
 assert 'value="1,5"' not in gold_block and 'errorlist' not in gold_block
@@ -643,7 +644,7 @@ with patch("finance_tracker.django_app.views.utc_now", side_effect=clock), \
     ok_res = c.post(f"/fiyatlar/{eur.pk}/", {
         **eur_tokens, "unit_price": "20", "effective_date": TODAY.isoformat(),
     }, follow=True)
-assert ok_res.redirect_chain == [(f"/fiyatlar/?saved={eur.pk}", 302)]
+assert ok_res.redirect_chain == [(f"/fiyatlar/?saved={eur.pk}#fiyat-{eur.pk}", 302)]
 ok_html = ok_res.content.decode()
 assert ok_html.count("Fiyat kaydedildi.") == 1
 assert "USD 20" in ok_html and TODAY.isoformat() in ok_html
@@ -673,8 +674,8 @@ with patch("finance_tracker.django_app.views.utc_now", side_effect=clock), \
     })
 same_html = same_res.content.decode()
 assert same_res.status_code == 200
-same_eur_block = re.search(rf'<form[^>]*action="/fiyatlar/{eur.pk}/"[^>]*>(.*?)</form>', same_html, re.S)[1]
-same_gold_block = re.search(rf'<form[^>]*action="/fiyatlar/{gold.pk}/"[^>]*>(.*?)</form>', same_html, re.S)[1]
+same_eur_block = re.search(rf'<form[^>]*action="/fiyatlar/{eur.pk}/#fiyat-{eur.pk}"[^>]*>(.*?)</form>', same_html, re.S)[1]
+same_gold_block = re.search(rf'<form[^>]*action="/fiyatlar/{gold.pk}/#fiyat-{gold.pk}"[^>]*>(.*?)</form>', same_html, re.S)[1]
 same_err_box = re.search(r'<div class="form-errors"[^>]*>(.*?)</div>', same_eur_block, re.S)[1]
 assert "Bu tarih için aynı fiyat zaten kayıtlı." in same_err_box
 assert f'id="id_asset_{eur.pk}_unit_price_error"' not in same_eur_block
@@ -685,9 +686,10 @@ assert "Bu tarih için aynı fiyat zaten kayıtlı." not in same_gold_block
 with patch("finance_tracker.django_app.views.utc_now", side_effect=clock), \
      patch("finance_tracker.django_app.services.utc_now", side_effect=clock):
     gold_tokens2 = form_tokens(c.get("/fiyatlar/").content.decode(), gold.pk)
-    c.post(f"/fiyatlar/{gold.pk}/", {
+    gold_post = c.post(f"/fiyatlar/{gold.pk}/", {
         **gold_tokens2, "unit_price": "80.5", "effective_date": "2026-12-12",
     })
+    assert gold_post.status_code == 302 and gold_post["Location"] == f"/fiyatlar/?saved={gold.pk}#fiyat-{gold.pk}"
     dash_html, dash_data = dashboard_data(c)
     acc_html = c.get("/accounts/").content.decode()
     eur_page = c.get(f"/accounts/{eur_acc.pk}/").content.decode()

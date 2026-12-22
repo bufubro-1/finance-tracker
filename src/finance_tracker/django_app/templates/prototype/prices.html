@@ -7,7 +7,7 @@
 {% if cards %}
 <div class="price-cards">
   {% for card in cards %}
-  <section class="creation-panel" aria-labelledby="price-heading-{{ card.asset_id }}">
+  <section id="fiyat-{{ card.asset_id }}" class="creation-panel" aria-labelledby="price-heading-{{ card.asset_id }}">
     <h2 id="price-heading-{{ card.asset_id }}">{{ card.question }}</h2>
     {% if card.price != None %}
     <p class="muted">Güncel fiyat: <strong>{% if currency %}{{ currency }} {% endif %}{{ card.price }}</strong> · {{ card.effective_date|date:"Y-m-d" }}{% if card.stale %} <span class="badge-stale">Eski fiyat</span>{% endif %}</p>
@@ -15,7 +15,7 @@
     <p class="muted">Fiyat girilmedi</p>
     {% endif %}
     {% if card.saved %}<div class="success-state" role="status">Fiyat kaydedildi.</div>{% endif %}
-    <form method="post" action="{% url 'record_price' card.asset_id %}" class="account-form">
+    <form method="post" action="{% url 'record_price' card.asset_id %}#fiyat-{{ card.asset_id }}" class="account-form">
       {% csrf_token %}
       {% if card.form.errors %}<div class="form-errors" role="alert" tabindex="-1"><p>Lütfen aşağıdaki hataları düzeltin. Girdiğiniz bilgiler korundu.</p>{{ card.form.non_field_errors }}{% for hidden in card.form.hidden_fields %}{{ hidden.errors }}{% endfor %}{% if card.reopen %}<p><a class="row-action" href="{% url 'prices' %}">Sayfayı güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
       {% include 'prototype/form_field.html' with field=card.form.effective_date only %}
