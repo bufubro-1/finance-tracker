@@ -40,9 +40,9 @@
 </section>
 <section class="creation-panel" aria-labelledby="edit-heading">
   <h2 id="edit-heading">Hedefi düzenle</h2>
-  <form method="post" action="{% url 'goal_detail' goal.id %}" class="account-form">
+  <form method="post" action="{% url 'goal_detail' goal.id %}#duzenleme-hatasi" class="account-form">
     {% csrf_token %}
-    {% if form.errors %}<div class="form-errors" role="alert" tabindex="-1"><p>Lütfen aşağıdaki hataları düzeltin. Girdiğiniz bilgiler korundu.</p>{{ form.non_field_errors }}{% for hidden in form.hidden_fields %}{{ hidden.errors }}{% endfor %}{% if reopen %}<p><a class="row-action" href="{% url 'goal_detail' goal.id %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
+    {% if form.errors %}<div class="form-errors" id="duzenleme-hatasi" role="alert" tabindex="-1"><p>Lütfen aşağıdaki hataları düzeltin. Girdiğiniz bilgiler korundu.</p>{{ form.non_field_errors }}{% for hidden in form.hidden_fields %}{{ hidden.errors }}{% endfor %}{% if reopen %}<p><a class="row-action" href="{% url 'goal_detail' goal.id %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
     {% for field in form.visible_fields %}{% include 'prototype/form_field.html' with field=field only %}{% endfor %}
     {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
     <div class="form-actions"><button class="button" type="submit">Değişiklikleri kaydet</button></div>

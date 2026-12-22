@@ -863,7 +863,8 @@ def section(html, action):
     """The section with this form, and the fragment its action leads to."""
     found, = [part for part in re.findall(r"<section.*?</section>", html, re.S) if f'action="{action}#' in part]
     return found, re.search(rf'action="{action}#([^"]+)"', found)[1]
-for action, done in ((detail + "hesaplar/", detail + "?saved=1"), (detail + "kapat/", "/hedefler/?closed=1")):
+for action, done in ((detail + "hesaplar/", detail + "?saved=1"), (detail, detail + "?saved=1"),
+                     (detail + "kapat/", "/hedefler/?closed=1")):
     refused, target = section(posted(action, {}), action)
     assert re.search(rf'id="{target}"[^>]*role="alert"', refused), action
     # The browser keeps the fragment over the redirect. The saved page has no such id, so it opens at its message on top.
