@@ -1,6 +1,6 @@
 # TASK-008B review — Valuation revisions and distribution
 
-Status: **Accepted by the owner on 2026-12-22 in the joint review under [DEC-051](../DECISION_LOG.md#dec-051-recovery-distribution-and-history-preparation-choices); independent technical review Approve in round 1.**
+Status: **Accepted by the owner on 2026-12-22 in the joint review under [DEC-051](../DECISION_LOG.md#dec-051-recovery-distribution-and-history-preparation-choices); independent technical review Approve in round 1. Merged to `main` as `58a5dc3`; tagged `v0.21.0` after the CI and ARM64 container workflows passed on `3f52e4f`, the last of the three merges, which were pushed together.**
 
 ## Scope
 

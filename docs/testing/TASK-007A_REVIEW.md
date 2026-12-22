@@ -1,6 +1,6 @@
 # TASK-007A review — Essential PostgreSQL backup and restore
 
-Status: **Accepted by the owner on 2026-12-22 in the joint review under [DEC-051](../DECISION_LOG.md#dec-051-recovery-distribution-and-history-preparation-choices); independent technical review Approve in round 3.**
+Status: **Accepted by the owner on 2026-12-22 in the joint review under [DEC-051](../DECISION_LOG.md#dec-051-recovery-distribution-and-history-preparation-choices); independent technical review Approve in round 3. Merged to `main` as `19a9d61`; tagged `v0.20.0` after the CI and ARM64 container workflows passed on `3f52e4f`, the last of the three merges, which were pushed together.**
 
 ## Scope
 
@@ -27,7 +27,7 @@ No schema change and no new Python dependency.
 | Full suite with `FINANCE_TRACKER_REQUIRE_POSTGRES=1` (PostgreSQL 17) | PASSED | 531 passed on the final code. |
 | `makemigrations --check --dry-run`, `git diff --check` | PASSED | No model change; the suite runs the migration check. No whitespace errors. |
 | Mutations by the orchestrator | PASSED | 14 on the final rules, all caught; one survived first and got a stronger test. An earlier set of 15 on the first version left one equivalent survivor: PostgreSQL itself refuses to rename a database with open sessions. |
-| CI workflow | NOT RUN | The new step's script ran locally. GitHub runs it after the owner authorizes a push. |
+| CI workflow | PASSED | Run on `main` at `3f52e4f`, including the new PostgreSQL client step. |
 
 ## Review rounds
 

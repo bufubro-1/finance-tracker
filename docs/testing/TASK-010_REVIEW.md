@@ -1,6 +1,6 @@
 # TASK-010 review — Fetched prices and wealth history
 
-Status: **Accepted by the owner on 2026-12-22 in the joint review under [DEC-051](../DECISION_LOG.md#dec-051-recovery-distribution-and-history-preparation-choices); independent technical review Approve for part a in round 2 and for part b in round 2.**
+Status: **Accepted by the owner on 2026-12-22 in the joint review under [DEC-051](../DECISION_LOG.md#dec-051-recovery-distribution-and-history-preparation-choices); independent technical review Approve for part a in round 2 and for part b in round 2. Merged to `main` as `3f52e4f`; tagged `v0.22.0` after the CI and ARM64 container workflows passed on `3f52e4f`, the last of the three merges, which were pushed together.**
 
 ## Scope
 
@@ -68,7 +68,7 @@ Status: **Accepted by the owner on 2026-12-22 in the joint review under [DEC-051
 ## Limitations
 
 - After the last account is archived, today's point keeps its earlier value.
-- The CI job that runs the full suite has a limit of 15 minutes. The suite takes about 6 minutes on the development machine and has not run on GitHub yet, and neither has the new PostgreSQL client step.
+- The CI job that runs the full suite has a limit of 15 minutes. On `3f52e4f` the suite passed there with 706 tests in 12 minutes 17 seconds, the whole job in 13 minutes 22 seconds, so little margin is left. The new PostgreSQL client step passed in the same run.
 
 - Frankfurter gives no availability guarantee. Gold per gram comes from the ounce rate and is not a jeweller's price.
 - Prices are fetched only while someone uses the application. A scheduler comes with TASK-032, and the 30-minute interval is temporary.
