@@ -218,7 +218,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-043 — In-app notifications
 
-- **Type / priority / status:** Executable leaf / Must / In Progress.
+- **Type / priority / status:** Executable leaf / Must / Ready for owner review. See the [TASK-043 review](../testing/TASK-043_REVIEW.md).
 - **WBS / estimate:** 2.6.3 / 6 h, focused tests and notes included; added to the baseline by [DEC-041](../DECISION_LOG.md#dec-041-automatic-recurring-flows-and-notifications).
 - **Dependencies:** TASK-042.
 - **Related requirements:** FR-054, NFR-004, NFR-008; TC-077.
