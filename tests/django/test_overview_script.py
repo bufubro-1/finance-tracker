@@ -17,15 +17,15 @@ class Chart {
   update(mode) { this.updates.push(mode); }
 }
 const root = { theme: "dark" };
-const colours = { dark: { "--c1": "#d1", "--c2": "#d2", "--c3": "#d3", "--c4": "#d4", "--c5": "#d5", "--c6": "#d6", "--cgrey": "#dg", "--ft-surface": "#ds", "--ft-border": "#db" },
-                  light: { "--c1": "#l1", "--c2": "#l2", "--c3": "#l3", "--c4": "#l4", "--c5": "#l5", "--c6": "#l6", "--cgrey": "#lg", "--ft-surface": "#ls", "--ft-border": "#lb" } };
+const colours = { dark: { "--asset-try": "#d1", "--asset-usd": "#d2", "--asset-eur": "#d3", "--asset-gold": "#d4", "--cgrey": "#dg", "--ft-surface": "#ds", "--ft-border": "#db" },
+                  light: { "--asset-try": "#l1", "--asset-usd": "#l2", "--asset-eur": "#l3", "--asset-gold": "#l4", "--cgrey": "#lg", "--ft-surface": "#ls", "--ft-border": "#lb" } };
 const document = {
   documentElement: root,
   querySelector: () => ({ classList: { add: (c) => classes.add(c), remove: (c) => { classes.delete(c); removed.push(c); } } }),
   getElementById: (id) => (id === "overview-chart" ? {} : id === "overview-data" ? { textContent: payload } : null),
 };
 const window = {
-  getComputedStyle: () => ({ getPropertyValue: (name) => " " + colours[root.theme][name] + " " }),
+  getComputedStyle: () => ({ getPropertyValue: (name) => " " + (colours[root.theme][name] || "") + " " }),
   matchMedia: () => ({ matches: motion !== "full" }),
 };
 if (withChart !== "no") window.Chart = Chart;
@@ -59,7 +59,7 @@ if (charts.length) {
 console.log(JSON.stringify(out));
 """
 
-SLICES = [{"name": "A", "minor": 100, "text": "USD 1.00"}, {"name": "B <b>", "minor": 9223372036854775807, "text": "USD 92,233,720,368,547,758.07"}]
+SLICES = [{"name": "A", "unit": "TRY", "minor": 100, "text": "USD 1.00"}, {"name": "B <b>", "unit": "USD", "minor": 9223372036854775807, "text": "USD 92,233,720,368,547,758.07"}]
 
 
 @pytest.fixture(autouse=True)
@@ -119,7 +119,7 @@ def test_animation_runs_unless_reduced_motion_is_requested(tmp_path):
 
 
 def test_neutral_ring_only_when_known_balances_are_all_zero(tmp_path):
-    zero = [{"name": "A", "minor": 0, "text": "USD 0.00"}, {"name": "B", "minor": 0, "text": "USD 0.00"}]
+    zero = [{"name": "A", "unit": "TRY", "minor": 0, "text": "USD 0.00"}, {"name": "B", "unit": "gold", "minor": 0, "text": "USD 0.00"}]
     result = run(tmp_path, {"slices": zero, "unknown": 0})
     assert result["plugins"] == ["zeroRing"] and result["data"] == [0, 0]  # the dataset still equals the payload
     assert result["ring"]["strokeStyle"] == "#db" and result["ring"]["calls"][-1] == ["stroke"]
@@ -130,10 +130,14 @@ def test_neutral_ring_only_when_known_balances_are_all_zero(tmp_path):
     assert run(tmp_path, {"slices": zero[:1] + SLICES[:1], "unknown": 0})["plugins"] == []
 
 
-def test_colours_cycle_after_six_slices(tmp_path):
-    seven = [{"name": str(i), "minor": 1, "text": "USD 0.01"} for i in range(7)]
-    colours = run(tmp_path, {"slices": seven, "unknown": 0})["colours"]
-    assert colours[:6] == ["#d1", "#d2", "#d3", "#d4", "#d5", "#d6"] and colours[6] == colours[0]
+def test_colour_comes_from_the_unit_whatever_the_position_or_number(tmp_path):
+    def colours(*units):
+        result = run(tmp_path, {"slices": [{"name": u, "unit": u, "minor": 1, "text": "USD 0.01"} for u in units], "unknown": 0})
+        return result["colours"], result["after"]["colours"]
+    assert colours("TRY", "USD", "EUR", "gold") == (["#d1", "#d2", "#d3", "#d4"], ["#l1", "#l2", "#l3", "#l4"])
+    assert colours("gold", "USD") == (["#d4", "#d2"], ["#l4", "#l2"])
+    assert colours("EUR") == (["#d3"], ["#l3"])
+    assert colours("gold", "XYZ") == (["#d4", "#dg"], ["#l4", "#lg"])  # an unknown unit is grey, not an error
 
 
 def test_a_throwing_chart_constructor_leaves_no_empty_box(tmp_path):

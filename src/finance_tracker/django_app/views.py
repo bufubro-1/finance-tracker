@@ -49,6 +49,8 @@ from .services import (
     utc_now, wealth_chart,
 )
 
+HUB_ACCOUNTS = 5  # the main screen shows the largest ones and links to the rest
+
 
 @never_cache
 def csrf_failure(request, reason=""):
@@ -178,11 +180,15 @@ def onboarding(request):
 @login_required
 def dashboard(request):
     prepare_read(request.user, clock=utc_now)
-    group = "account" if request.GET.get("dagilim") == "hesap" else "type"
-    overview = recorded_accounts(request.user, group=group, clock=utc_now)
+    overview = recorded_accounts(request.user, clock=utc_now)
+    cards = {card["id"]: card for card in overview["accounts"]}
+    largest = sorted(overview["account_slices"], key=lambda item: item["minor"], reverse=True)[:HUB_ACCOUNTS]
     return render(request, "prototype/dashboard.html", {
         "active_page": "dashboard", "history": wealth_chart(request.user),
         "goals": goal_list(request.user, overview=overview), **overview,
+        "largest_accounts": [item | {"unit_balance": cards[item["id"]]["unit_balance"]} for item in largest],
+        "unvalued_count": len(cards) - len(overview["account_slices"]),
+        "needs_prices": any(not card["is_reporting"] for card in cards.values()),
     })
 
 
@@ -730,7 +736,7 @@ def _render_history(request, *, start_text, end_text, error=None):
         except UpdateError as refused:
             error = error or str(refused)
     return render(request, "prototype/history.html", {
-        "active_page": "dashboard", "history": wealth_chart(request.user), "points": points,
+        "active_page": "history", "history": wealth_chart(request.user), "points": points,
         "comparison": comparison, "start_text": start_text, "end_text": end_text, "error": error,
         "confirmed_notice": request.method == "GET" and request.GET.get("onay") == "1"
         and comparison is not None and comparison["confirmed"],
@@ -772,7 +778,7 @@ def goals(request):
     prepare_read(request.user, clock=utc_now)
     overview = recorded_accounts(request.user, clock=utc_now)
     return render(request, "prototype/goals.html", {
-        "active_page": "dashboard",
+        "active_page": "goals",
         "currency": overview["currency"],
         "has_accounts": overview["accounts"] or overview["archived"],
         "goals": goal_list(request.user, overview=overview),
@@ -802,7 +808,7 @@ def create_goal(request):
             form.add_error(None, str(error))
         else:
             return redirect(f"{reverse('goals')}?created=1")
-    return render(request, "prototype/goal_form.html", {"active_page": "dashboard", "form": form})
+    return render(request, "prototype/goal_form.html", {"active_page": "goals", "form": form})
 
 
 def _render_goal_page(request, goal, *, form=None, accounts_error=None, close_error=None, reopen=False):
@@ -821,7 +827,7 @@ def _render_goal_page(request, goal, *, form=None, accounts_error=None, close_er
         for option in options:
             option["linked"] = str(option["id"]) in ticked
     return render(request, "prototype/goal_detail.html", {
-        "active_page": "dashboard",
+        "active_page": "goals",
         "currency": overview["currency"],
         "goal": item,
         "form": form,

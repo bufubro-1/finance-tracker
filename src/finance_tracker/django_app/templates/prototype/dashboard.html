@@ -1,49 +1,108 @@
 {% extends 'prototype/base.html' %}
 {% load static %}
-{% block title %}Genel Bakış{% endblock %}
+{% block title %}Ana ekran{% endblock %}
+{% block topbar %}{% endblock %}
 {% block content %}
-<p class="eyebrow">Birikimlerinize genel bakış</p>
-<h1>Genel Bakış</h1>
-<p class="intro">Birikimlerinizi ve hesaplarınızı kolayca takip edin.</p>
-{% if accounts %}
-<section class="overview-card" aria-labelledby="balance-heading">
-  <h2 id="balance-heading">{% if total_complete %}Toplam kayıtlı bakiye{% else %}Bilinen kayıtlı ara toplam · Eksik{% endif %}</h2>
-  <div class="segmented" role="group" aria-label="Dağılımı göster">
-    <a href="{% url 'dashboard' %}"{% if group == 'type' %} aria-current="true"{% endif %}>Varlık türü</a>
-    <a href="{% url 'dashboard' %}?dagilim=hesap"{% if group == 'account' %} aria-current="true"{% endif %}>Hesap</a>
+<div class="hub">
+{# A dark island in both themes. #}
+<section class="band" data-bs-theme="dark" aria-label="Toplam ve geçmiş">
+  {% include 'prototype/topbar.html' %}
+  <h1 class="sr-only">Ana ekran</h1>
+  <div class="band-total">
+    {% if accounts %}
+    <h2 id="balance-heading">{% if total_complete %}Toplam kayıtlı bakiye{% else %}Bilinen kayıtlı ara toplam · Eksik{% endif %}</h2>
+    {% if not currency %}
+    <p>Para birimi desteklenmediği için toplam gösterilemiyor.</p>
+    {% elif chart.slices and total_balance != None %}
+    <div class="total{% if total_balance|length > 15 %} total-xl{% endif %}"><span class="currency">{{ currency }}</span> {{ total_balance }}</div>
+    {% else %}
+    <div class="total">Bilinmiyor</div>
+    {% endif %}
+    {% else %}
+    <h2>Henüz kayıtlı bakiye yok</h2>
+    <p>İlk deneme hesabınızı oluşturun. Kaydedilen açılış bakiyesi burada görünecek.</p>
+    {% endif %}
+    {# With accounts, the bottom bar of a small screen has this link already. #}
+    <a class="button{% if accounts %} wide-only{% endif %}" href="{% url 'create_account' %}">Hesap oluştur</a>
   </div>
-  <div class="donut-wrap" data-overview>
-    <canvas id="overview-chart" role="img" aria-label="{{ chart_summary }}"></canvas>
-    {% if currency %}
-    <div class="donut-center">
-      {% if chart.slices and total_balance != None %}
-      <span class="donut-currency">{{ currency }}</span>
-      <span class="donut-total{% if total_balance|length > 15 %} total-xl{% elif total_balance|length > 9 %} total-lg{% endif %}">{{ total_balance }}</span>
-      {% else %}
-      <span class="donut-total total-lg">Bilinmiyor</span>
-      {% endif %}
-    </div>
+  {% if accounts or history.points %}
+  <div class="band-history">
+    <h2>Varlık geçmişi</h2>
+    {% if history.drawable %}
+    <div class="line-wrap" data-history><canvas id="history-chart" role="img" aria-label="Varlık geçmişi çizgi grafiği. {{ history.summary }}"></canvas></div>
+    {% if history.has_incomplete %}<p class="muted line-note">İçi boş nokta: o gün bazı değerler eksikti, bu yüzden çizgi orada kesilir.</p>{% endif %}
+    <p class="muted">{{ history.summary }}</p>
+    {% else %}
+    <p class="muted">Çizgi grafik en az iki günün kaydı olunca görünür. Uygulamayı açtığınız her gün için bir nokta kaydedilir.</p>
     {% endif %}
   </div>
-  {% if not currency %}<p>Para birimi desteklenmediği için toplam gösterilemiyor.</p>{% endif %}
+  {% endif %}
+</section>
+<ul class="doors">
+  <li class="sec-accounts wide-only"><a href="{% url 'accounts' %}"><span class="door-icon"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 8V5a1 1 0 0 0-1-1H6a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6"/><path d="M20 12v4h-4a2 2 0 0 1 0-4z"/></svg></span><span class="door-text"><strong>Hesaplar</strong> <span>{% if accounts %}{{ account_count }} hesap{% elif archived %}Etkin hesap yok{% else %}Henüz hesap yok{% endif %}</span></span><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></a></li>
+  <li class="sec-goals"><a href="{% url 'goals' %}"><span class="door-icon"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></span><span class="door-text"><strong>Hedefler</strong> <span>{% if goals.active %}{{ goals.active|length }} etkin hedef{% else %}Etkin hedef yok{% endif %}</span></span><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></a></li>
+  <li class="sec-prices"><a href="{% url 'prices' %}"><span class="door-icon"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg></span><span class="door-text"><strong>Fiyatlar</strong> <span>{% if unpriced_holdings %}Eksik fiyat var{% elif stale_prices %}Eski fiyat var{% elif has_value_overflow %}Değer sınırı aşıyor{% elif has_valued_holdings %}Fiyatlar güncel{% elif not needs_prices %}Fiyat gerekmiyor{% else %}Fiyat girilmedi{% endif %}</span></span><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></a></li>
+  <li class="sec-history"><a href="{% url 'history' %}"><span class="door-icon"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="door-text"><strong>Geçmiş</strong> <span>{% with newest=history.points|last %}{% if newest %}Son kayıt: <span class="text-nowrap">{{ newest.date }}</span>{% else %}Henüz kayıt yok{% endif %}{% endwith %}</span></span><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></a></li>
+  <li class="sec-notifications wide-only"><a href="{% url 'notifications' %}"><span class="door-icon"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></svg></span><span class="door-text"><strong>Bildirimler</strong> <span>{% if unread_notification_count %}{{ unread_notification_count }} okunmamış{% else %}Yeni bildirim yok{% endif %}</span></span><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></a></li>
+</ul>
+{% if accounts %}
+<div class="hub-notes">
   {% if total_overflow %}<p role="status">Toplam tutar desteklenen sınırı aşıyor; hesap değerleri aşağıda ayrı ayrı gösterilir.</p>{% endif %}
   {% if has_value_overflow %}<p role="status">Bazı hesapların değeri desteklenen sınırı aştığı için bilinmiyor olarak gösterilir.</p>{% endif %}
-  {% if chart.unknown %}<p class="unknown-note"><span class="swatch sw-unknown" aria-hidden="true"></span>Değer bilinmiyor — boyut temsilidir (kesikli dış yay; pay değil, toplama dahil değil)</p>{% endif %}
-  {% if chart.slices or chart.unknown %}
-  <ul class="distribution-list" aria-label="{% if group == 'account' %}Hesaba göre dağılım{% else %}Varlık türüne göre dağılım{% endif %}">
-    {% for item in chart.slices %}
-    <li><span class="distribution-name"><span class="swatch {% cycle 'sw-1' 'sw-2' 'sw-3' 'sw-4' 'sw-5' 'sw-6' %}" aria-hidden="true"></span>{{ item.name }}</span> <span class="distribution-amount">{{ item.text }}</span>{% if item.share %} <strong class="distribution-share">{{ item.share }}</strong>{% endif %}</li>
-    {% endfor %}
-    {% if chart.unknown %}<li><span class="distribution-name muted"><span class="swatch sw-unknown" aria-hidden="true"></span>{{ chart.unknown }} hesapta değeri bilinmeyen kısım var; o kısım dağılıma dahil değil</span></li>{% endif %}
-  </ul>
-  {% endif %}
-  {% if not chart.slices.0.share %}<p class="muted">{% if total_overflow %}Toplam desteklenen sınırı aştığı için pay gösterilmiyor.{% elif chart.slices %}Bilinen değerlerin hepsi sıfır olduğu için pay gösterilmiyor.{% else %}Bilinen değer olmadığı için pay gösterilmiyor.{% if currency and not has_value_overflow %} Bakiye veya fiyat girilince dağılım burada görünür.{% endif %}{% endif %}</p>{% endif %}
-  <p>{{ account_count }} kayıtlı deneme hesabı.</p>
-  <p class="muted">Kayıtlı nakit bakiyeleri ile fiyatı girilmiş döviz ve altın varlıklarını içerir. Bu tutar yeni birikim veya yatırım getirisi değildir. Borçlar dahil değildir.</p>
   {% if stale_prices %}<p class="stale-note" role="status"><span class="badge-stale">Eski fiyat</span> {% for item in stale_prices %}{{ item.label }} ({{ item.effective_date|date:"Y-m-d" }}){% if not forloop.last %}, {% endif %}{% endfor %} — 7 günden eski fiyatlarla hesaplandı. <a href="{% url 'prices' %}">Fiyatları güncelle</a></p>{% endif %}
   {% if unpriced_holdings %}<p role="status">Fiyatı girilmemiş varlıklar: {{ unpriced_holdings|join:", " }} — fiyat girilince toplama eklenecek. <a href="{% url 'prices' %}">Fiyatlar</a></p>{% endif %}
   {% if not cash_complete %}<p role="status">Bazı nakit bilgileri eksik veya desteklenmiyor. Bilinmeyen değerler sıfır kabul edilmez.</p>{% endif %}
-  <div class="overview-actions"><a class="button" href="{% url 'create_account' %}">Hesap oluştur</a><a class="row-action" href="{% url 'prices' %}">Fiyatlar</a></div>
+</div>
+{% endif %}
+{% if accounts or archived %}
+<div class="hub-cards">
+  {% if accounts %}
+  <section class="hub-card" aria-labelledby="by-type-heading">
+    <header><h2 id="by-type-heading">Varlık türü dağılımı</h2><a href="{% url 'prices' %}">Fiyatlar<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></a></header>
+    <div class="type-split">
+      <div class="donut-wrap" data-overview>
+        <canvas id="overview-chart" role="img" aria-label="{{ chart_summary }}"></canvas>
+        <div class="donut-center">{% if chart.slices %}<strong>{{ chart.slices|length }}</strong> varlık türü{% else %}Bilinmiyor{% endif %}</div>
+      </div>
+      {% if chart.slices or chart.unknown %}
+      <ul class="distribution-list" aria-label="Varlık türüne göre dağılım">
+        {% for item in chart.slices %}
+        <li><span class="distribution-name"><span class="swatch sw-{{ item.unit|lower }}" aria-hidden="true"></span>{{ item.name }}</span> <span class="distribution-amount">{{ item.text }}</span>{% if item.share %} <strong class="distribution-share">{{ item.share }}</strong>{% endif %}</li>
+        {% endfor %}
+        {% if chart.unknown %}<li><span class="distribution-name muted"><span class="swatch sw-unknown" aria-hidden="true"></span>{{ chart.unknown }} hesapta değeri bilinmeyen kısım var; o kısım dağılıma dahil değil</span></li>{% endif %}
+      </ul>
+      {% endif %}
+      {% if chart.unknown %}<p class="unknown-note"><span class="swatch sw-unknown" aria-hidden="true"></span>Değer bilinmiyor — boyut temsilidir (kesikli dış yay; pay değil, toplama dahil değil)</p>{% endif %}
+    </div>
+    {% if not chart.slices.0.share %}<p class="muted">{% if total_overflow %}Toplam desteklenen sınırı aştığı için pay gösterilmiyor.{% elif chart.slices %}Bilinen değerlerin hepsi sıfır olduğu için pay gösterilmiyor.{% else %}Bilinen değer olmadığı için pay gösterilmiyor.{% if currency and not has_value_overflow %} Bakiye veya fiyat girilince dağılım burada görünür.{% endif %}{% endif %}</p>{% endif %}
+  </section>
+  <section class="hub-card" aria-labelledby="by-account-heading">
+    <header><h2 id="by-account-heading">Hesaplara göre</h2><a href="{% url 'accounts' %}">{% if account_count > largest_accounts|length %}Tümü ({{ account_count }})<span class="sr-only"> hesap</span>{% else %}Hesaplar{% endif %}<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></a></header>
+    {% if largest_accounts %}
+    <ul class="account-bars">
+      {% for item in largest_accounts %}
+      {# No share means no usable total: a bar would look like a part of it. #}
+      <li><div class="bar-line"><span>{{ item.name }} <small>{% if item.unit_balance %}{{ item.unit_balance }}{% else %}{{ currency }}{% endif %}</small></span> <span class="bar-value"><strong>{{ item.text }}</strong>{% if item.share %} <small>{{ item.share }}</small>{% endif %}</span></div>{% if item.share %}<progress class="sw-{{ item.unit|lower }}" max="{{ largest_accounts.0.minor }}" value="{{ item.minor }}" aria-label="{{ item.name }} payı" aria-valuetext="{{ item.share }}"></progress>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if unvalued_count %}<p class="muted">{{ unvalued_count }} hesabın değeri bilinmiyor.</p>{% endif %}
+  </section>
+  {% endif %}
+  <section class="hub-card" aria-labelledby="goal-card-heading">
+    <header><h2 id="goal-card-heading">Hedefler</h2><a href="{% url 'goals' %}">{% if goals.active|length > 4 %}Tümü ({{ goals.active|length }})<span class="sr-only"> hedef</span>{% else %}Hedefler{% endif %}<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></a></header>
+    {% if goals.active %}
+    <ul class="goal-bars">{% for goal in goals.active|slice:":4" %}{% include 'prototype/goal_row.html' %}{% endfor %}</ul>
+    {% else %}
+    <p class="muted">Etkin hedef yok.</p>
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+{% if accounts %}
+<section class="hub-card" aria-label="Hesap bakiyeleri">
+  <p>{{ account_count }} kayıtlı deneme hesabı.</p>
+  <p class="muted">Kayıtlı nakit bakiyeleri ile fiyatı girilmiş döviz ve altın varlıklarını içerir. Bu tutar yeni birikim veya yatırım getirisi değildir. Borçlar dahil değildir.</p>
   <details class="overview-table">
     <summary>Hesapları tablo olarak göster</summary>
     <div class="table-scroll">
@@ -53,7 +112,7 @@
         <tbody>
         {% for account in accounts %}
           <tr>
-            <th scope="row"><span class="swatch {% if account.swatch %}sw-{{ account.swatch }}{% else %}sw-unknown{% endif %}" aria-hidden="true"></span><a href="{% url 'account_detail' account.id %}">{{ account.name }}</a></th>
+            <th scope="row"><span class="swatch {% if account.swatch %}sw-{{ account.swatch|lower }}{% else %}sw-unknown{% endif %}" aria-hidden="true"></span><a href="{% url 'account_detail' account.id %}">{{ account.name }}</a></th>
             <td class="num">{% if account.balance != None %}{{ account.currency }} {{ account.balance }}{% elif account.unit_balance != None and account.value != None %}{{ account.unit_balance }}<br><small>≈ {{ account.currency }} {{ account.value }}{% if account.price_date %} · fiyat {{ account.price_date|date:"Y-m-d" }}{% endif %}{% if account.stale %} <span class="badge-stale">Eski fiyat</span>{% endif %}</small>{% elif account.unit_balance != None %}{{ account.unit_balance }}<br><small>değer bilinmiyor</small>{% else %}değer bilinmiyor{% endif %}{% if account.balance != None and account.holdings %}<br><small>Değeri bilinmeyen: {{ account.holdings|join:", " }}</small>{% endif %}</td>
           </tr>
         {% endfor %}
@@ -62,37 +121,8 @@
     </div>
   </details>
 </section>
-{% else %}
-<section class="empty-state" aria-labelledby="welcome-heading">
-  <h2 id="welcome-heading">Henüz kayıtlı bakiye yok</h2>
-  <p>İlk deneme hesabınızı oluşturun. Kaydedilen açılış bakiyesi burada görünecek.</p>
-  <a class="button" href="{% url 'create_account' %}">Hesap oluştur</a>
-</section>
 {% endif %}
-{% if accounts or history.points %}
-<section class="overview-card" aria-labelledby="history-heading">
-  <h2 id="history-heading">Varlık geçmişi</h2>
-  {% if history.drawable %}
-  <div class="line-wrap" data-history><canvas id="history-chart" role="img" aria-label="Varlık geçmişi çizgi grafiği. {{ history.summary }}"></canvas></div>
-  {% if history.has_incomplete %}<p class="muted line-note">İçi boş nokta: o gün bazı değerler eksikti, bu yüzden çizgi orada kesilir.</p>{% endif %}
-  <p class="muted">{{ history.summary }}</p>
-  {% else %}
-  <p class="muted">Çizgi grafik en az iki günün kaydı olunca görünür. Uygulamayı açtığınız her gün için bir nokta kaydedilir.</p>
-  {% endif %}
-  <div class="overview-actions"><a class="row-action" href="{% url 'history' %}">Geçmiş</a></div>
-</section>
-{% endif %}
-{% if accounts or archived %}
-<section class="goal-section" aria-labelledby="goals-heading">
-  <h2 id="goals-heading">Hedefler</h2>
-  {% if goals.active %}
-  <ul class="account-list">{% for goal in goals.active %}{% include 'prototype/goal_card.html' %}{% endfor %}</ul>
-  {% else %}
-  <p class="muted">Etkin hedef yok.</p>
-  {% endif %}
-  <div class="overview-actions"><a class="row-action" href="{% url 'goals' %}">Tüm hedefler</a></div>
-</section>
-{% endif %}
+</div>
 {% endblock %}
 {% block scripts %}{% if accounts or history.drawable %}
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}" defer></script>

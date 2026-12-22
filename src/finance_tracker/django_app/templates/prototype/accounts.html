@@ -5,7 +5,7 @@
 <h1>Hesaplar</h1>
 <p class="intro">Hesap adlarını, para birimlerini ve bakiyelerini bir arada görün.</p>
 <p class="inline-actions"><a class="button" href="{% url 'create_account' %}">Hesap oluştur</a><a class="row-action" href="{% url 'prices' %}">Fiyatlar</a></p>
-{% if saved %}<div class="success-state" role="status">Deneme hesabınız kaydedildi. Açılış bakiyesini aşağıda ve Genel Bakış sayfasında görebilirsiniz.</div>{% endif %}
+{% if saved %}<div class="success-state" role="status">Deneme hesabınız kaydedildi. Açılış bakiyesini aşağıda ve Ana ekranda görebilirsiniz.</div>{% endif %}
 {% if renamed %}<div class="success-state" role="status">Hesap adı güncellendi.</div>{% endif %}
 {% if archived_notice %}<div class="success-state" role="status">Hesap arşivlendi.</div>{% endif %}
 {% if unarchived %}<div class="success-state" role="status">Hesap arşivden çıkarıldı.</div>{% endif %}
@@ -40,7 +40,7 @@
   <p>Tüm hesaplarınız arşivde. Aşağıdan arşivden çıkarabilir veya yeni bir hesap oluşturabilirsiniz.</p>
   {% else %}
   <h2 id="empty-heading">Henüz kaydedilmiş hesap yok</h2>
-  <p>İlk deneme hesabınızı oluşturun. Kayıtlı bakiyeniz burada ve Genel Bakış sayfasında görünecek.</p>
+  <p>İlk deneme hesabınızı oluşturun. Kayıtlı bakiyeniz burada ve Ana ekranda görünecek.</p>
   <p><a class="row-action" href="{% url 'onboarding' %}">Hızlı başlangıç kurulumunu aç</a></p>
   {% endif %}
 </section>

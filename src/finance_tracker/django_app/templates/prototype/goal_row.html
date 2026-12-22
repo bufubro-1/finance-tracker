@@ -1,0 +1,14 @@
+{# One active goal on the main screen; goal_card.html shows it in full. #}
+{% with progress=goal.progress %}
+<li>
+  <div class="bar-line">
+    <span><a href="{% url 'goal_detail' goal.id %}">{{ goal.name }}</a>{% if goal.overdue %} <span class="badge-stale">Süresi geçti</span>{% endif %}{% if progress.stale %} <span class="badge-stale">Eski fiyat</span>{% endif %}</span>
+    {% if progress.linked %}<strong class="bar-value">{{ progress.percent|default:"Bilinmiyor" }}</strong>{% endif %}
+  </div>
+  {% if progress.percent %}<progress max="1000" value="{{ progress.tenths }}" aria-label="{{ goal.name }} ilerlemesi" aria-valuetext="{{ progress.percent }}"></progress>{% endif %}
+  <div class="bar-line">
+    <small>{% if not progress.linked %}Hesap bağlayın{% elif progress.overflow %}Bağlı hesapların toplamı desteklenen sınırı aşıyor{% elif not progress.percent %}Bağlı hesapların değeri bilinmiyor{% elif progress.status == 'funded' %}Hedefe ulaşıldı{% elif progress.status == 'overdue' %}Kalan {{ currency }} {{ progress.remaining }}{% else %}Ayda {{ currency }} {{ progress.monthly }} · {{ progress.months }} ay{% endif %}{% if progress.incomplete %} · Bilinen değerlerle{% endif %}</small>
+    <small class="bar-value">Hedef {{ currency }} {{ goal.target }}</small>
+  </div>
+</li>
+{% endwith %}

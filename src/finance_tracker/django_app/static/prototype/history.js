@@ -8,7 +8,8 @@
   const points = JSON.parse(source.textContent).points;
   const root = document.documentElement;
   const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const token = (name) => window.getComputedStyle(root).getPropertyValue(name).trim();
+  // Read from the wrapper: the band of the main screen is dark in both themes.
+  const token = (name) => window.getComputedStyle(wrap).getPropertyValue(name).trim();
   // Day numbers count from 1970-01-01 in UTC, so the time zone of the browser cannot move a date.
   const dateText = (day) => (Number.isInteger(day) ? new Date(day * 86400000).toISOString().slice(0, 10) : "");
   // The hollow fill is the surface colour: the line and the grid must not shine through.

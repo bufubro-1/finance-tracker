@@ -485,7 +485,7 @@ on.enable()
 u = setup("midnight"); time["now"] = BEFORE()
 with patch("finance_tracker.django_app.price_provider.fetch_rates", slow):
     visit(lambda: time["now"], u)
-# 1000 + 100 + 10 x 40, as Genel Bakış says at that moment.
+# 1000 + 100 + 10 x 40, as Ana ekran says at that moment.
 assert points(u) == [(d(12, 11), 150000, 0, 0)] and recorded_accounts(u, clock=AFTER)["total_balance"] == "1,500.00"
 assert tip(d(12, 11), u).generated_at == AFTER() and SavingsMovement.objects.get(owner=u).effective_date == d(12, 11)
 
@@ -565,7 +565,7 @@ rows = services._load_history(owner, UserSettings.objects.get(owner=owner), d(12
 names = lambda day: [account.name for account, _ in services._value_date(rows, day)]
 assert names(d(11, 19)) == ["TL", "Giden"] and names(d(11, 20)) == ["TL"] and names(d(10, 31)) == []
 
-# A legacy account with a second holding, and an account without any balance: unknown, as on Genel Bakış.
+# A legacy account with a second holding, and an account without any balance: unknown, as on Ana ekran.
 u = User.objects.create_user("legacy@example.invalid", password); set_reporting_currency(u, "TRY")
 mixed = make_account(u, "Karma", "TRY", "10", noon(12, 1)); empty = Account.objects.create(
     owner=u, name="Boş", normalized_name="boş", unit="EUR", created_at=noon(12, 1)())
@@ -920,9 +920,9 @@ with now_is(late):
     assert [p["text"] for p in chart(page)["points"]] == ["TRY 10,000.00", "TRY 11,000.00", "TRY 11,200.00"]
     assert (field(page, "baslangic"), field(page, "bitis")) == ("2026-12-05", "2026-12-10")  # the last two points
     assert result(page) == "Kayıtlı değişim TRY +200.00 Bildirilen net katkı TRY 0.00 Kalan fark (kâr veya getiri değildir) Bilinmiyor"
-    # Genel Bakış stays current and the navigation keeps its items.
+    # Geçmiş has its own item in the navigation.
     nav = re.search(r"<nav.*?</nav>", page, re.S)[0]
-    assert "/gecmis/" not in nav and re.search(r'href="/" aria-current="page"', nav)
+    assert re.findall(r'href="([^"]*)" aria-current="page"', nav) == ["/gecmis/"]
 
     url = "/gecmis/?baslangic=2026-12-01&bitis=2026-12-10"
     page = c.get(url).content.decode()
@@ -1001,7 +1001,7 @@ with now_is(noon(10, 21, 5)):
     assert data[-1] == {"day": 20747, "date": "2026-10-21", "minor": 50000, "text": "TRY 500.00", "note": "Eski fiyat", "incomplete": False}
     page = c.get("/").content.decode()
     assert chart(page)["points"] == data and page.count("chart.umd.min.js") == 1 and "history.js" in page
-    assert page.index("overview-chart") < page.index("history-chart")
+    assert page.index("history-chart") < page.index("overview-chart")
     # The first point misses a value, and the summary says so in the text and in the label of the drawing.
     summary = "2026-09-01: TRY 100.00 (eksik); 2026-10-21: TRY 500.00"
     assert f'aria-label="Varlık geçmişi çizgi grafiği. {summary}"' in page and f'<p class="muted">{summary}</p>' in page
@@ -1020,7 +1020,7 @@ with patch("finance_tracker.django_app.services.WealthSnapshot.objects.bulk_crea
     busy = signed_in(other).get("/gecmis/").content.decode()
 for page in (empty.content.decode(), busy):
     assert "Henüz kayıtlı nokta yok" in page and "İlk hesabınızı oluşturduğunuzda" not in page
-    assert "Arşivde olmayan bir hesabınız varken Genel Bakış veya Geçmiş sayfasını açtığınızda" in page
+    assert "Arşivde olmayan bir hesabınız varken Ana ekran veya Geçmiş sayfasını açtığınızda" in page
     assert "O an kaydedilemezse sonraki açılışta yeniden denenir." in page
 ''')
 

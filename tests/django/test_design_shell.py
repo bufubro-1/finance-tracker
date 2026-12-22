@@ -48,19 +48,20 @@ def nav_links(html):
 def one_nav(html):
     assert html.count("<nav") == 1 and html.count('aria-current="page"') == 1, html.count("<nav")
     return nav_links(html)
-user_pages = {
-    "/": "/", "/accounts/": "/accounts/",
-    "/accounts/create/": "/accounts/create/", "/bildirimler/": "/bildirimler/",
-}
-for path in user_pages:
+USER_LINKS = ["/", "/accounts/", "/hedefler/", "/fiyatlar/", "/gecmis/", "/accounts/create/", "/bildirimler/"]
+for path in USER_LINKS:
     html = as_member.get(path).content.decode()
-    assert one_nav(html) == ["/", "/accounts/", "/accounts/create/", "/bildirimler/"], path
-    assert re.findall(r'<a href="([^"]*)" aria-current="page"', html) == [user_pages[path]], path
+    assert one_nav(html) == USER_LINKS, path
+    names = re.findall(r"<span>([^<]*)</span>", re.search(r"<nav.*?</nav>", html, re.S)[0])
+    assert names == ["Ana ekran", "Hesaplar", "Hedefler", "Fiyatlar", "Geçmiş", "Hesap ekle", "Bildirimler"], path
+    assert re.findall(r'<a href="([^"]*)" aria-current="page"', html) == [path], path
+    assert '<nav class="app-nav" aria-label="Ana gezinme">' in html and "user-shell" in html
     assert "/yonetim/" not in html, path
 for name in ("admin_members", "admin_invitations", "admin_health", "admin_keys"):
     html = as_admin.get(reverse(name)).content.decode()
     links = one_nav(html)
     assert links == ["/yonetim/", "/yonetim/davetler/", "/yonetim/saglik/", "/yonetim/anahtarlar/"], links
+    assert '<nav class="app-nav" aria-label="Yönetim gezinmesi">' in html and "user-shell" not in html
     for financial in ('href="/"', 'href="/accounts/"', 'href="/accounts/create/"', 'href="/bildirimler/"', 'href="/fiyatlar/"'):
         assert financial not in html, (name, financial)
 # No navigation without a verified Admin or a regular signed-in User.
@@ -71,6 +72,7 @@ for client, path in [(anonymous, "/login/"), (anonymous, "/password_reset/"), (a
     response = client.get(path, follow=True)
     html = response.content.decode()
     assert "<nav" not in html and 'aria-current' not in html, (path, response.redirect_chain)
+    assert "user-shell" not in html, path
     assert "/yonetim/" not in html, path
 ''')
 

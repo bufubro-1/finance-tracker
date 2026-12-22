@@ -59,12 +59,15 @@ def signed_in(who=owner, *, csrf=False):
     c.force_login(who)
     return c
 
-def dashboard_data(client, query="?dagilim=hesap"):
-    res = client.get("/" + query)
+def dashboard_data(client):
+    """The page, and the distribution by account next to the number of accounts with an unknown part."""
+    res = client.get("/")
     assert res.status_code == 200
     html = res.content.decode()
     match = re.search(r'<script id="overview-data" type="application/json">(.*?)</script>', html, re.S)
-    return html, (json.loads(match[1]) if match else None)
+    if match is None:
+        return html, None
+    return html, json.loads(match[1]) | {"slices": res.context["account_slices"]}
 '''
 
 
@@ -130,7 +133,7 @@ def test_missing_price_incomplete_and_zero_quantity_known_zero(run_django, migra
 make_account(owner, "Nakit", "USD", "500.00")
 gold_open = make_account(owner, "Altın", "gold", "2.5")
 eur_zero = make_account(owner, "Boş Euro", "EUR", "0")
-view = recorded_accounts(owner, group="account", clock=clock)
+view = recorded_accounts(owner, clock=clock)
 assert not view["total_complete"]
 assert view["total_balance"] == "500.00"
 assert view["chart"]["unknown"] == 1
@@ -139,7 +142,7 @@ gold_card = next(c for c in view["accounts"] if c["id"] == gold_open.pk)
 eur_card = next(c for c in view["accounts"] if c["id"] == eur_zero.pk)
 assert gold_card["minor"] is None and gold_card["value"] is None
 assert eur_card["minor"] == 0 and eur_card["value"] == "0.00" and not eur_card["stale"]
-assert [s["name"] for s in view["chart"]["slices"]] == ["Boş Euro", "Nakit"]
+assert [s["name"] for s in view["account_slices"]] == ["Boş Euro", "Nakit"]
 
 # Zero-only portfolio without any price is complete and known zero.
 u0 = User.objects.create_user("zero@example.invalid", password)
@@ -377,7 +380,7 @@ assert v_tot["total_overflow"] and v_tot["total_balance"] is None and not v_tot[
 assert [a["minor"] for a in v_tot["accounts"]] == [2**63 - 1, 2**63 - 1]
 c_ov = signed_in(ov_user)
 ov_html, ov_data = dashboard_data(c_ov)
-assert "Bilinmiyor" in re.search(r'<div class="donut-center">(.*?)</div>', ov_html, re.S)[1]
+assert "Bilinmiyor" in re.search(r'<div class="total[^"]*">(.*?)</div>', ov_html, re.S)[1]
 assert "desteklenen sınırı aşıyor" in ov_html
 assert "92,233,720,368,547,758.07" in ov_html
 assert [s["minor"] for s in ov_data["slices"]] == [2**63 - 1, 2**63 - 1]
@@ -392,9 +395,9 @@ eur_a = asset_for(arch_user, "EUR")
 record_price(arch_user, asset_id=eur_a.pk, expected_latest_id=0, unit_price="2",
              effective_date=date(2026, 12, 10), submission_key=uuid4(), clock=at(2026, 12, 10))
 set_account_archived(arch_user, account_id=arch_eur.pk, expected_version=1, archived=True, clock=at(2026, 12, 10))
-v_arch = recorded_accounts(arch_user, group="account", clock=at(2026, 12, 20))
+v_arch = recorded_accounts(arch_user, clock=at(2026, 12, 20))
 assert v_arch["total_complete"] and v_arch["total_balance"] == "50.00" and v_arch["stale_prices"] == []
-assert [s["name"] for s in v_arch["chart"]["slices"]] == ["Aktif"]
+assert [s["name"] for s in v_arch["account_slices"]] == ["Aktif"]
 
 # Second owner's price is NEVER used; foreign asset 404; staff 403; anonymous redirect.
 make_account(other, "Diğer Altın", "gold", "1")
@@ -494,15 +497,15 @@ HoldingObservation.objects.create(
     owner=u_cash, account=cash_acc, asset=gold_c, batch=b_c,
     quantity=Decimal("2"), effective_date=TODAY, recorded_at=NOW, origin="owner",
 )
-vc = recorded_accounts(u_cash, group="account", clock=clock)
+vc = recorded_accounts(u_cash, clock=clock)
 assert vc["total_balance"] == "1,000.00"
 assert not vc["total_complete"]
 assert vc["cash_complete"]
 assert vc["chart"]["unknown"] == 1
 assert vc["unpriced_holdings"] == ["2 Gram altın"]
-assert vc["chart"]["slices"] == [{"name": "Karma Nakit", "minor": 100000, "text": "USD 1,000.00", "share": "%100.0"}]
+assert vc["account_slices"] == [{"name": "Karma Nakit", "unit": "USD", "id": cash_acc.pk, "minor": 100000, "text": "USD 1,000.00", "share": "%100.0"}]
 card_c = vc["accounts"][0]
-assert card_c["minor"] == 100000 and card_c["balance"] == "1,000.00" and card_c["swatch"] == 1
+assert card_c["minor"] == 100000 and card_c["balance"] == "1,000.00" and card_c["swatch"] == "USD"
 
 # 2. Non-reporting account holding a second asset besides its own unit:
 # priced unit value stays in total and chart slice; second asset is listed in unpriced_holdings and marks incomplete.
@@ -520,14 +523,14 @@ HoldingObservation.objects.create(
     owner=u_nonrep, account=eur_acc, asset=gold_n, batch=b_n,
     quantity=Decimal("3"), effective_date=TODAY, recorded_at=NOW, origin="owner",
 )
-vn = recorded_accounts(u_nonrep, group="account", clock=clock)
+vn = recorded_accounts(u_nonrep, clock=clock)
 assert vn["total_balance"] == "200.00"
 assert not vn["total_complete"]
 assert vn["chart"]["unknown"] == 1
 assert vn["unpriced_holdings"] == ["3 Gram altın"]
-assert vn["chart"]["slices"] == [{"name": "Karma Euro", "minor": 20000, "text": "USD 200.00", "share": "%100.0"}]
+assert vn["account_slices"] == [{"name": "Karma Euro", "unit": "EUR", "id": eur_acc.pk, "minor": 20000, "text": "USD 200.00", "share": "%100.0"}]
 card_n = vn["accounts"][0]
-assert card_n["minor"] == 20000 and card_n["value"] == "200.00" and card_n["swatch"] == 1
+assert card_n["minor"] == 20000 and card_n["value"] == "200.00" and card_n["swatch"] == "EUR"
 
 # 3. Non-reporting account with unpriced primary unit AND a second asset counts once in chart["unknown"].
 try_acc = make_account(u_nonrep, "Fiyatsız TRY", "TRY", "50.00")
@@ -590,11 +593,11 @@ res_empty = c.get("/fiyatlar/")
 assert res_empty.status_code == 200 and "no-store" in res_empty["Cache-Control"]
 empty_html = res_empty.content.decode()
 assert "Fiyat girilecek varlık yok" in empty_html
-# NOT in main nav.
+# Fiyatlar is the current item of the main nav.
 nav_html = "".join(re.findall(r"<nav.*?</nav>", empty_html, re.S))
-assert "/fiyatlar/" not in nav_html
+assert re.findall(r'href="([^"]*)" aria-current="page"', nav_html) == ["/fiyatlar/"]
 # Reporting-currency account detail does NOT link to Fiyatlar.
-usd_detail_html = c.get(f"/accounts/{usd_acc.pk}/").content.decode()
+usd_detail_html = c.get(f"/accounts/{usd_acc.pk}/").content.decode().split("<main", 1)[1]
 assert 'href="/fiyatlar/"' not in usd_detail_html
 
 # Create EUR and gold accounts -> cards appear on /fiyatlar/.
@@ -708,7 +711,7 @@ assert f'id="id_asset_{eur.pk}_unit_price_error"' not in same_eur_block
 assert "Sayfayı güncel bilgilerle yeniden aç" not in same_html
 assert "Bu tarih için aynı fiyat zaten kayıtlı." not in same_gold_block
 
-# Save a stale price (8 days old) for gold -> check Genel Bakış, Hesaplar, account page, and chart JSON types.
+# Save a stale price (8 days old) for gold -> check Ana ekran, Hesaplar, account page, and chart JSON types.
 with patch("finance_tracker.django_app.views.utc_now", side_effect=clock), \
      patch("finance_tracker.django_app.services.utc_now", side_effect=clock):
     gold_tokens2 = form_tokens(c.get("/fiyatlar/").content.decode(), gold.pk)
