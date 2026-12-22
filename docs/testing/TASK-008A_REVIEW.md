@@ -41,7 +41,7 @@ Run on 2026-12-22 in the built-in browser against the loopback SQLite prototype 
 | Prices | `45,25` refused with the input kept. EUR 45.25 dated today and gold 4,812.345 dated 2026-12-10 saved; gold marked "Eski fiyat". |
 | Total | TRY 80,895.60 before the undo (7,000.00 + 11,335.12 + 62,560.48; both holdings are half-even ties) and 85,895.60 after it, equal to the hand calculation. Correcting EUR to 46 for the same date gave 86,083.48. |
 | New flow through the form | Saved with its next date, 2026-12-28. |
-| Layout | At 320 px the prices, notifications, account and flow form pages have no sideways scrolling, and the four navigation items fit. The flow was checked at 320 and 1024 px, dark and light. The first pass found account values and price results out of place; after the fixes the final code was checked again at 375 px in the light theme and at 1024 px. |
+| Layout | At 320 px the prices, notifications, account and flow form pages have no sideways scrolling, and the four navigation items fit. The flow was checked at 320 and 1024 px, dark and light. The first pass found account values and price results out of place. The final code was checked again in the light theme: at 1024 px a wrapped value with its old-price mark lines up at the right and a saved price shows its result below the header, and at 375 px accounts, notifications and flows line up. |
 
 ## Review rounds
 
@@ -58,4 +58,5 @@ One earlier run of round 1 stopped at a command the reviewer may not use, and on
 - Movements in another unit are not converted into net contributions; TASK-010 decides that.
 - Prices are per gram for gold and per unit for TRY, USD and EUR, in the owner's reporting currency. No price is fetched.
 - An old account that holds a second asset, possible only in data from before DEC-048, keeps that asset unpriced. The summary names it; the account's own card does not when its unit is not the reporting currency.
+- Page resources all load. The browser's developer tools also ask for the source map named in the vendored Tabler file, which the repository does not ship; this 404 predates the task.
 - The check ran in one browser engine; no screen reader or physical phone was used.
