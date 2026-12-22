@@ -576,7 +576,7 @@ def mark_notification_read(request, pk):
 
 
 def _render_prices_page(
-    request, *, bound_asset_id=None, bound_form=None, reopen_asset_id=None, page_error=None,
+    request, *, bound_asset_id=None, bound_form=None, reopen_asset_id=None,
 ):
     data = price_list(request.user, clock=utc_now)
     currency = data["currency"]
@@ -609,7 +609,6 @@ def _render_prices_page(
         "cards": cards,
         "currency": currency,
         "today": today,
-        "page_error": page_error,
     })
 
 
@@ -642,7 +641,6 @@ def record_price(request, asset_pk):
         auto_id=f"id_asset_{asset.pk}_%s",
     )
     reopen_asset_id = None
-    page_error = None
     if form.is_valid():
         try:
             record_price_service(
@@ -657,16 +655,9 @@ def record_price(request, asset_pk):
         except UpdateError as error:
             if error.code == "not_found":
                 raise Http404
+            form.add_error(None, str(error))
             if error.code == "stale":
-                form.add_error(None, str(error))
                 reopen_asset_id = asset.pk
-            elif "tarih" in str(error).lower() and "aynı fiyat" not in str(error).lower():
-                form.add_error("effective_date", str(error))
-            elif "raporlama para birimi" in str(error).lower():
-                page_error = str(error)
-                form.add_error(None, str(error))
-            else:
-                form.add_error("unit_price", str(error))
         else:
             return redirect(f"{reverse('prices')}?saved={asset.pk}")
     return _render_prices_page(
@@ -674,5 +665,4 @@ def record_price(request, asset_pk):
         bound_asset_id=asset.pk,
         bound_form=form,
         reopen_asset_id=reopen_asset_id,
-        page_error=page_error,
     )

@@ -1,11 +1,11 @@
-"""TASK-008A: dated manual price observations and PostgreSQL same-owner, chain and currency-lock integrity."""
+"""TASK-008A: dated manual price observations and PostgreSQL same-owner and chain integrity."""
 
 import django.db.models.deletion
 import finance_tracker.django_app.fields
 from django.conf import settings
 from django.db import migrations, models
 
-# ft_append_only() and usersettings_currency_lock trigger come from migration 0002.
+# ft_append_only() comes from migration 0002.
 POSTGRES_FORWARD = [
     """ALTER TABLE django_app_priceobservation
        ADD CONSTRAINT price_asset_same_owner FOREIGN KEY (asset_id, owner_id)
@@ -21,56 +21,9 @@ POSTGRES_FORWARD = [
        FOR EACH ROW EXECUTE FUNCTION ft_append_only()""",
     """CREATE TRIGGER price_no_truncate BEFORE TRUNCATE ON django_app_priceobservation
        FOR EACH STATEMENT EXECUTE FUNCTION ft_append_only()""",
-    # FR-002 / BR-001: reporting currency is also fixed once any manual price exists for the owner.
-    """CREATE OR REPLACE FUNCTION ft_currency_lock() RETURNS trigger LANGUAGE plpgsql AS $$
-       BEGIN
-         IF TG_OP = 'INSERT' THEN
-           IF EXISTS (SELECT 1 FROM django_app_account WHERE owner_id = NEW.owner_id)
-              OR EXISTS (SELECT 1 FROM django_app_priceobservation WHERE owner_id = NEW.owner_id) THEN
-             RAISE EXCEPTION 'reporting currency is fixed once the owner has an account or price' USING ERRCODE = 'check_violation';
-           END IF;
-           RETURN NEW;
-         END IF;
-         IF (EXISTS (SELECT 1 FROM django_app_account WHERE owner_id = OLD.owner_id)
-             OR EXISTS (SELECT 1 FROM django_app_priceobservation WHERE owner_id = OLD.owner_id))
-            AND (TG_OP = 'DELETE'
-                 OR NEW.owner_id IS DISTINCT FROM OLD.owner_id
-                 OR (NEW.reporting_currency, NEW.minor_unit_scale) IS DISTINCT FROM (OLD.reporting_currency, OLD.minor_unit_scale)) THEN
-           RAISE EXCEPTION 'reporting currency is fixed once the owner has an account or price' USING ERRCODE = 'check_violation';
-         END IF;
-         IF TG_OP = 'UPDATE' AND NEW.owner_id IS DISTINCT FROM OLD.owner_id
-            AND (EXISTS (SELECT 1 FROM django_app_account WHERE owner_id = NEW.owner_id)
-                 OR EXISTS (SELECT 1 FROM django_app_priceobservation WHERE owner_id = NEW.owner_id)) THEN
-           RAISE EXCEPTION 'reporting currency is fixed once the owner has an account or price' USING ERRCODE = 'check_violation';
-         END IF;
-         IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
-         RETURN NEW;
-       END $$""",
 ]
 
 POSTGRES_REVERSE = [
-    # Restore migration 0002's ft_currency_lock() before dropping django_app_priceobservation.
-    """CREATE OR REPLACE FUNCTION ft_currency_lock() RETURNS trigger LANGUAGE plpgsql AS $$
-       BEGIN
-         IF TG_OP = 'INSERT' THEN
-           IF EXISTS (SELECT 1 FROM django_app_account WHERE owner_id = NEW.owner_id) THEN
-             RAISE EXCEPTION 'reporting currency is fixed once the owner has an account' USING ERRCODE = 'check_violation';
-           END IF;
-           RETURN NEW;
-         END IF;
-         IF EXISTS (SELECT 1 FROM django_app_account WHERE owner_id = OLD.owner_id)
-            AND (TG_OP = 'DELETE'
-                 OR NEW.owner_id IS DISTINCT FROM OLD.owner_id
-                 OR (NEW.reporting_currency, NEW.minor_unit_scale) IS DISTINCT FROM (OLD.reporting_currency, OLD.minor_unit_scale)) THEN
-           RAISE EXCEPTION 'reporting currency is fixed once the owner has an account' USING ERRCODE = 'check_violation';
-         END IF;
-         IF TG_OP = 'UPDATE' AND NEW.owner_id IS DISTINCT FROM OLD.owner_id
-            AND EXISTS (SELECT 1 FROM django_app_account WHERE owner_id = NEW.owner_id) THEN
-           RAISE EXCEPTION 'reporting currency is fixed once the owner has an account' USING ERRCODE = 'check_violation';
-         END IF;
-         IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
-         RETURN NEW;
-       END $$""",
     "DROP TRIGGER price_no_truncate ON django_app_priceobservation",
     "DROP TRIGGER price_append_only ON django_app_priceobservation",
     "ALTER TABLE django_app_priceobservation DROP CONSTRAINT price_supersedes_same_chain",

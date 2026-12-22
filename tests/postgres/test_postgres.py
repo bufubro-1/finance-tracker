@@ -1105,11 +1105,22 @@ with connection.cursor() as c:
 a, b = user("a"), user("b")
 set_reporting_currency(a, "USD")
 set_reporting_currency(b, "USD")
-eur_a = get_or_create_asset(a, kind="currency", currency="EUR")
-gold_a = get_or_create_asset(a, kind="gold", unit="gram")
-eur_b = get_or_create_asset(b, kind="currency", currency="EUR")
 t0 = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
 d0 = date(2026, 12, 20)
+create_savings_account(a, name="A EUR", unit="EUR", opening_balance="10.00", submission_key=uuid4(), clock=lambda: t0)
+create_savings_account(a, name="A Gold", unit="gold", opening_balance="1", submission_key=uuid4(), clock=lambda: t0)
+create_savings_account(b, name="B EUR", unit="EUR", opening_balance="10.00", submission_key=uuid4(), clock=lambda: t0)
+eur_a = Asset.objects.get(owner=a, kind="currency", currency="EUR", unit="", karat=0)
+gold_a = Asset.objects.get(owner=a, kind="gold", currency="", unit="gram", karat=0)
+eur_b = Asset.objects.get(owner=b, kind="currency", currency="EUR", unit="", karat=0)
+
+# Unheld asset is rejected with not_found.
+unheld_try = get_or_create_asset(a, kind="currency", currency="TRY")
+err_unheld = rejects(lambda: record_price(
+    a, asset_id=unheld_try.pk, expected_latest_id=0, unit_price="0.03",
+    effective_date=d0, submission_key=uuid4(), clock=lambda: t0,
+), UpdateError)
+assert err_unheld.code == "not_found"
 
 # Two concurrent prices for one asset with the same expected_latest_id: one succeeds, one is stale.
 out = race([
@@ -1123,7 +1134,7 @@ fails = [r for r in out if isinstance(r, UpdateError)]
 assert len(wins) == 1 and len(fails) == 1 and fails[0].code == "stale", out
 root = wins[0].price
 
-# Currency stays locked once a price exists (even with no Account), both service and DB trigger.
+# Currency stays locked once a held asset has a price (covered by existing account currency lock).
 rejects(lambda: set_reporting_currency(a, "EUR"), CurrencyLockedError)
 raw_fails("reporting currency is fixed",
           "UPDATE django_app_usersettings SET reporting_currency='EUR', minor_unit_scale=2 WHERE owner_id=%s", (a.pk,))

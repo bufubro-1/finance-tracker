@@ -395,22 +395,47 @@ assert c_staff.get("/fiyatlar/").status_code == 403
 assert c_staff.post(f"/fiyatlar/{other_gold.pk}/", {}).status_code == 403
 rejects(lambda: price_list(staff, clock=clock), exc=PermissionDenied)
 
-# Reporting-currency asset refused.
+# Unheld asset (no holding observation) is refused with not_found and HTTP 404.
+unheld_try = get_or_create_asset(other, kind="currency", currency="TRY")
+assert unheld_try.pk not in [p["asset_id"] for p in price_list(other, clock=clock)["prices"]]
+rejects(lambda: record_price(
+    other, asset_id=unheld_try.pk, expected_latest_id=0, unit_price="0.03",
+    effective_date=TODAY, submission_key=uuid4(), clock=clock,
+), code="not_found")
+assert c_other.post(f"/fiyatlar/{unheld_try.pk}/", {
+    "unit_price": "0.03", "effective_date": TODAY.isoformat(),
+    "expected_latest_id": "0", "submission_key": str(uuid4()),
+}).status_code == 404
+
+# Reporting-currency asset is excluded and refused with not_found and 404 even if a holding row exists.
 rep_asset = Asset.objects.create(owner=other, kind="currency", currency="USD", unit="", karat=0)
+rep_batch = UpdateBatch.objects.create(owner=other, submission_key=uuid4(), fingerprint="r" * 64, recorded_at=NOW)
+other_gold_acc = Account.objects.get(owner=other, name="Diğer Altın")
+HoldingObservation.objects.create(
+    owner=other, account=other_gold_acc, asset=rep_asset, batch=rep_batch,
+    quantity=Decimal("1"), effective_date=TODAY, recorded_at=NOW, origin="owner",
+)
+assert rep_asset.pk not in [p["asset_id"] for p in price_list(other, clock=clock)["prices"]]
 rejects(lambda: record_price(
     other, asset_id=rep_asset.pk, expected_latest_id=0, unit_price="1",
     effective_date=TODAY, submission_key=uuid4(), clock=clock,
-), code="invalid")
+), code="not_found")
+assert c_other.post(f"/fiyatlar/{rep_asset.pk}/", {
+    "unit_price": "1", "effective_date": TODAY.isoformat(),
+    "expected_latest_id": "0", "submission_key": str(uuid4()),
+}).status_code == 404
 
-# Reporting currency stays locked once any PriceObservation exists (even with no Account).
-only_price_user = User.objects.create_user("onlyprice@example.invalid", password)
-set_reporting_currency(only_price_user, "USD")
-a_gold = get_or_create_asset(only_price_user, kind="gold", unit="gram")
+# Reporting currency stays locked once a held asset has a price (account already locks currency).
+lock_user = User.objects.create_user("lockprice@example.invalid", password)
+set_reporting_currency(lock_user, "USD")
+make_account(lock_user, "Altın Kilit", "gold", "1")
+a_gold = asset_for(lock_user, "gold")
 record_price(
-    only_price_user, asset_id=a_gold.pk, expected_latest_id=0, unit_price="85",
+    lock_user, asset_id=a_gold.pk, expected_latest_id=0, unit_price="85",
     effective_date=TODAY, submission_key=uuid4(), clock=clock,
 )
-rejects(lambda: set_reporting_currency(only_price_user, "EUR"), exc=CurrencyLockedError)
+lock_err = rejects(lambda: set_reporting_currency(lock_user, "EUR"), exc=CurrencyLockedError)
+assert str(lock_err) == "Hesap oluşturulduktan sonra para birimi değiştirilemez."
 
 # Movements in other units are NOT converted into net contributions even when priced.
 mov_user = User.objects.create_user("mov@example.invalid", password)
@@ -421,6 +446,69 @@ record_price(mov_user, asset_id=m_eur_asset.pk, expected_latest_id=0, unit_price
 record_money_flow(mov_user, account_id=m_eur.pk, expected_version=1, direction="add",
                   amount="5.00", submission_key=uuid4(), clock=clock)
 assert net_contributions(mov_user, start=date(2026, 12, 19), end=TODAY, clock=clock) is None
+''')
+
+
+def test_legacy_mixed_holdings_preserve_known_value_and_mark_incomplete(run_django, migrated_prototype):
+    run_django(PRICE_SETUP + r'''
+# 1. Reporting-currency account that also holds another asset (pre-DEC-048 rows):
+# cash stays in known total and chart slice; extra holding makes total incomplete (unknown + 1).
+u_cash = User.objects.create_user("mixcash@example.invalid", password)
+set_reporting_currency(u_cash, "USD")
+cash_acc = make_account(u_cash, "Karma Nakit", "USD", "1000.00")
+gold_c = Asset.objects.create(owner=u_cash, kind="gold", currency="", unit="gram", karat=0)
+b_c = UpdateBatch.objects.create(owner=u_cash, submission_key=uuid4(), fingerprint="c" * 64, recorded_at=NOW)
+HoldingObservation.objects.create(
+    owner=u_cash, account=cash_acc, asset=gold_c, batch=b_c,
+    quantity=Decimal("2"), effective_date=TODAY, recorded_at=NOW, origin="owner",
+)
+vc = recorded_accounts(u_cash, clock=clock)
+assert vc["total_balance"] == "1,000.00"
+assert not vc["total_complete"]
+assert vc["cash_complete"]
+assert vc["chart"]["unknown"] == 1
+assert vc["unpriced_holdings"] == ["2 Gram altın"]
+assert vc["chart"]["slices"] == [{"name": "Karma Nakit", "minor": 100000, "text": "USD 1,000.00"}]
+card_c = vc["accounts"][0]
+assert card_c["minor"] == 100000 and card_c["balance"] == "1,000.00" and card_c["swatch"] == 1
+
+# 2. Non-reporting account holding a second asset besides its own unit:
+# priced unit value stays in total and chart slice; second asset is listed in unpriced_holdings and marks incomplete.
+u_nonrep = User.objects.create_user("mixnonrep@example.invalid", password)
+set_reporting_currency(u_nonrep, "USD")
+eur_acc = make_account(u_nonrep, "Karma Euro", "EUR", "10.00")
+eur_a = asset_for(u_nonrep, "EUR")
+record_price(
+    u_nonrep, asset_id=eur_a.pk, expected_latest_id=0, unit_price="20",
+    effective_date=TODAY, submission_key=uuid4(), clock=clock,
+)
+gold_n = Asset.objects.create(owner=u_nonrep, kind="gold", currency="", unit="gram", karat=0)
+b_n = UpdateBatch.objects.create(owner=u_nonrep, submission_key=uuid4(), fingerprint="n" * 64, recorded_at=NOW)
+HoldingObservation.objects.create(
+    owner=u_nonrep, account=eur_acc, asset=gold_n, batch=b_n,
+    quantity=Decimal("3"), effective_date=TODAY, recorded_at=NOW, origin="owner",
+)
+vn = recorded_accounts(u_nonrep, clock=clock)
+assert vn["total_balance"] == "200.00"
+assert not vn["total_complete"]
+assert vn["chart"]["unknown"] == 1
+assert vn["unpriced_holdings"] == ["3 Gram altın"]
+assert vn["chart"]["slices"] == [{"name": "Karma Euro", "minor": 20000, "text": "USD 200.00"}]
+card_n = vn["accounts"][0]
+assert card_n["minor"] == 20000 and card_n["value"] == "200.00" and card_n["swatch"] == 1
+
+# 3. Non-reporting account with unpriced primary unit AND a second asset counts once in chart["unknown"].
+try_acc = make_account(u_nonrep, "Fiyatsız TRY", "TRY", "50.00")
+b_t = UpdateBatch.objects.create(owner=u_nonrep, submission_key=uuid4(), fingerprint="t" * 64, recorded_at=NOW)
+HoldingObservation.objects.create(
+    owner=u_nonrep, account=try_acc, asset=gold_n, batch=b_t,
+    quantity=Decimal("1"), effective_date=TODAY, recorded_at=NOW, origin="owner",
+)
+vn2 = recorded_accounts(u_nonrep, clock=clock)
+assert vn2["total_balance"] == "200.00"
+assert not vn2["total_complete"]
+assert vn2["chart"]["unknown"] == 2  # one for Karma Euro, one for Fiyatsız TRY (not 3)
+assert vn2["unpriced_holdings"] == ["50 TRY", "4 Gram altın"]
 ''')
 
 
@@ -488,7 +576,10 @@ dash_html, dash_data = dashboard_data(c)
 assert 'href="/fiyatlar/"' in dash_html
 assert "henüz değerlenmez" not in dash_html
 assert "Bu tutar yeni birikim veya yatırım getirisi değildir. Borçlar dahil değildir." in dash_html
-assert 'href="/fiyatlar/"' in c.get("/accounts/").content.decode()
+unpriced_acc_html = c.get("/accounts/").content.decode()
+assert 'href="/fiyatlar/"' in unpriced_acc_html
+assert "Fiyat girilmedi" in unpriced_acc_html
+assert "Değeri henüz bilinmiyor." not in unpriced_acc_html
 assert 'href="/fiyatlar/"' in c.get(f"/accounts/{eur_acc.pk}/").content.decode()
 assert 'href="/fiyatlar/"' in c.get(f"/accounts/{gold_acc.pk}/").content.decode()
 
@@ -549,6 +640,25 @@ stale_html = stale_res.content.decode()
 assert stale_res.status_code == 200 and "değişti" in stale_html
 assert 'href="/fiyatlar/">Sayfayı güncel bilgilerle yeniden aç</a>' in stale_html
 
+# Non-stale service error (same price on same date) renders as non-field error on that card, no reopen link.
+with patch("finance_tracker.django_app.views.utc_now", side_effect=clock), \
+     patch("finance_tracker.django_app.services.utc_now", side_effect=clock):
+    fresh_eur_tokens = form_tokens(c.get("/fiyatlar/").content.decode(), eur.pk)
+    same_res = c.post(f"/fiyatlar/{eur.pk}/", {
+        **fresh_eur_tokens,
+        "unit_price": "20",
+        "effective_date": TODAY.isoformat(),
+    })
+same_html = same_res.content.decode()
+assert same_res.status_code == 200
+same_eur_block = re.search(rf'<form[^>]*action="/fiyatlar/{eur.pk}/"[^>]*>(.*?)</form>', same_html, re.S)[1]
+same_gold_block = re.search(rf'<form[^>]*action="/fiyatlar/{gold.pk}/"[^>]*>(.*?)</form>', same_html, re.S)[1]
+same_err_box = re.search(r'<div class="form-errors"[^>]*>(.*?)</div>', same_eur_block, re.S)[1]
+assert "Bu tarih için aynı fiyat zaten kayıtlı." in same_err_box
+assert f'id="id_asset_{eur.pk}_unit_price_error"' not in same_eur_block
+assert "Sayfayı güncel bilgilerle yeniden aç" not in same_html
+assert "Bu tarih için aynı fiyat zaten kayıtlı." not in same_gold_block
+
 # Save a stale price (8 days old) for gold -> check Genel Bakış, Hesaplar, account page, and chart JSON types.
 with patch("finance_tracker.django_app.views.utc_now", side_effect=clock), \
      patch("finance_tracker.django_app.services.utc_now", side_effect=clock):
@@ -564,15 +674,14 @@ with patch("finance_tracker.django_app.views.utc_now", side_effect=clock), \
 # Total = 1000 + 10*20 + 2*80.5 = 1361.00.
 assert "1,361.00" in dash_html
 assert "Eski fiyat" in dash_html and "1 gram altın" in dash_html and "2026-12-12" in dash_html
-assert "10 EUR" in dash_html and "≈ USD 200.00" in dash_html
-assert "2 Gram altın" in dash_html and "≈ USD 161.00" in dash_html
-# Hesaplar cards and account pages show quantity first, then ≈ value and price date.
+assert "10 EUR" in dash_html and "≈ USD 200.00 · fiyat 2026-12-20" in dash_html
+assert "2 Gram altın" in dash_html and "≈ USD 161.00 · fiyat 2026-12-12" in dash_html
+# Hesaplar cards and account pages show quantity first, then ≈ value and explicit price date.
 for page in (acc_html, eur_page):
-    assert page.index("10 EUR") < page.index("≈ USD 200.00")
-    assert "2026-12-20" in page
+    assert page.index("10 EUR") < page.index("≈ USD 200.00 · fiyat 2026-12-20")
 for page in (acc_html, gold_page):
-    assert page.index("2 Gram altın") < page.index("≈ USD 161.00")
-    assert "2026-12-12" in page and "Eski fiyat" in page
+    assert page.index("2 Gram altın") < page.index("≈ USD 161.00 · fiyat 2026-12-12")
+    assert "Eski fiyat" in page
 
 # Chart JSON contains strictly int/str/list/dict, NEVER floats.
 def assert_no_floats(node):
