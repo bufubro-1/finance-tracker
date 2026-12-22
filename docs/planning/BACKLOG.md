@@ -272,7 +272,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-029 — Account-linked goal progress
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Progress.
 - **WBS / estimate:** 4.4 / 4 h, focused tests and notes included.
 - **Dependencies:** TASK-011, TASK-003.
 - **Related requirements:** FR-018, FR-048, NFR-008; applicable tests in RTM.
