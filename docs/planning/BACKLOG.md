@@ -290,7 +290,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-045 — Main screen as the hub
 
-- **Type / priority / status:** Executable leaf / Must / In Progress (planned `v0.26.0`).
+- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.26.0`). See the [TASK-045 review](../testing/TASK-045_REVIEW.md).
 - **WBS / estimate:** 1.10.3 / 8 h proposed, focused tests and notes included. Outside the 320-hour baseline until the owner confirms it.
 - **Dependencies:** TASK-040, TASK-010, TASK-013.
 - **Related requirements:** FR-014, FR-015, NFR-004; [DEC-054](../DECISION_LOG.md#dec-054-main-screen-as-the-hub).

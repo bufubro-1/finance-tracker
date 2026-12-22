@@ -142,7 +142,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-014.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Distribution sums to that subtotal; unknown values appear separately; empty or zero-value portfolios show guidance rather than invented percentages.
-- **Status:** Exercised by [TASK-008B](TASK-008B_REVIEW.md); owner accepted 2026-12-22.
+- **Status:** Exercised by [TASK-008B](TASK-008B_REVIEW.md); owner accepted 2026-12-22. Both distributions on the main screen exercised by [TASK-045](TASK-045_REVIEW.md); owner acceptance pending.
 
 ### TC-015 — Historical wealth
 
@@ -342,7 +342,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-003, FR-037, NFR-004.
 - **Setup and steps:** Owner follows visible navigation and labels to sign in, create a synthetic account and find its balance on a desktop and narrow viewport.
 - **Expected result:** Clean readable cards, visible currency/value, clear active navigation, labeled intuitive form, preserved input and understandable errors/empty/success states; no horizontal clipping of essential controls.
-- **Status:** Prototype usability subset passed and owner-accepted at `6c937a6`; broader release scenarios remain Planned — Not Executed. See [closure evidence](M-009_CLOSURE.md).
+- **Status:** Prototype usability subset passed and owner-accepted at `6c937a6`; broader release scenarios remain Planned — Not Executed. See [closure evidence](M-009_CLOSURE.md). The new main screen and page layout are exercised by [TASK-045](TASK-045_REVIEW.md); owner acceptance pending.
 
 ### TC-040 — Atomic update and restart
 
