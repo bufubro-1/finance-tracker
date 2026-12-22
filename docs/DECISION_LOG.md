@@ -316,6 +316,18 @@ Using agy sends repository content to Google. Briefs, prompts and outputs carry 
 
 **Prices (TASK-008A).** Prices are entered on a separate **Fiyatlar** page, one per unit and shared by every account in that unit. Genel Bakış, Hesaplar and the affected account pages link to it; the navigation does not. A second price for the same unit and date replaces the first without asking for a reason. The earlier price is kept, with the automatic reason "Fiyat düzeltmesi".
 
+## DEC-050 Temporary audit exception for Pillow
+
+- **Status** — Accepted owner decision, 2026-12-22. Temporary.
+- **Approval and scope** — The owner approved one exception in the `dependency-audit` job for `CVE-2026-137940` only. Every other known vulnerability still fails the job.
+- **Related records** — [DEC-043](#dec-043-security-scans-in-ci), [CI workflow](../.github/workflows/ci.yml).
+
+The advisory was found by the first `main` run of TASK-042. An integer divide or modulo in Pillow's ImageMath can crash the process on a crafted image. Pillow 13.0.0 was the newest release on that date and no fixed one existed. Pillow is installed only as a dependency of Streamlit; the source under `src` imports neither Pillow nor any image function, and the Django application does not use it.
+
+Remove the exception when a fixed Pillow release is available and locked, or when Streamlit leaves the lock. Until then the audit does not report this vulnerability, so review it again before any code processes images.
+
+**Tags of the joint release.** The run for the TASK-042 merge stays failed for this reason alone. TASK-043 and TASK-008A were merged locally before the exception and pushed together with it, so their merge commits have no run of their own. The tags `v0.17.0`, `v0.18.0` and `v0.19.0` point to the merge commits and are created after the run on the commit that adds this exception passes.
+
 ## Governance approval evidence
 
 **Phase 3 agent harness, 2026-11-28.** In the dated “Phase 3 — Advanced AI Agent Harness Engineering” owner authorization and review, the owner authorized implementation and later accepted the reviewed eight-file diff. The scope was `AGENTS.md`, `docs/README.md`, and the `AGENT_WORKFLOW.md`, `AI_REVIEW.md`, `CONTEXT_MANAGEMENT.md`, `DELEGATION.md`, `TOOL_POLICY.md`, and `VERIFICATION.md` guides under `docs/agents/`. The owner requested integration and push and separately authorized staging and committing. The original private owner messages support the historical authorization and were checked locally. They were unavailable in the independent review evidence. Git revision `34487113a8c1ef52a538152d1cd17999e309a025` corroborates the file scope and integration.
