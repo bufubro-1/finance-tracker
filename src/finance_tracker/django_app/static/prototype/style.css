@@ -105,6 +105,22 @@ p { max-width: 65ch; overflow-wrap: anywhere; }
 .sw-1 { background: var(--c1); } .sw-2 { background: var(--c2); } .sw-3 { background: var(--c3); }
 .sw-4 { background: var(--c4); } .sw-5 { background: var(--c5); } .sw-6 { background: var(--c6); }
 .sw-unknown { background: repeating-linear-gradient(45deg, var(--cgrey) 0 3px, transparent 3px 6px); }
+.segmented { display: inline-flex; max-width: 100%; margin: .5rem 0 1rem; padding: 3px; background: var(--ft-surface-2); border: 1px solid var(--ft-border-strong); border-radius: 99px; }
+.segmented a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 1.1rem; border-radius: 99px; color: var(--ft-text); text-decoration: none; }
+.segmented a[aria-current="true"] { background: var(--ft-primary); color: var(--ft-on-primary); font-weight: 700; }
+.distribution-list { max-width: 28rem; margin: 0 auto 1rem; padding: 0; list-style: none; text-align: left; }
+.distribution-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 1rem; padding: .5rem 0; border-bottom: 1px solid var(--ft-border); }
+.distribution-list li:last-child { border-bottom: 0; }
+.distribution-name { overflow-wrap: anywhere; }
+.distribution-name.muted { grid-column: 1 / -1; }
+.distribution-amount { grid-area: 2 / 1; padding-left: 1.3rem; color: var(--ft-muted); overflow-wrap: anywhere; }
+.distribution-share { grid-area: 1 / 2; }
+.table-scroll.price-history :is(th, td) { padding: .6rem .25rem; vertical-align: top; font-size: .85rem; }
+.price-history .muted { font-size: inherit; font-weight: 400; }
+.price-history td:nth-child(2) { overflow-wrap: anywhere; }
+.price-history tbody th { min-width: 5.6rem; }
+/* Narrow screens: date and status stay as narrow as their words allow, the exact price gets the rest. */
+@media (max-width: 575.98px) { .price-history :is(th, td):not(:nth-child(2)) { width: 1%; } }
 .overview-table { text-align: left; }
 .overview-table summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: .5rem; list-style: none; font-weight: 600; }
 .overview-table summary::-webkit-details-marker { display: none; }

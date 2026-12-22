@@ -142,7 +142,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-014.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Distribution sums to that subtotal; unknown values appear separately; empty or zero-value portfolios show guidance rather than invented percentages.
-- **Status:** Planned — Not Executed.
+- **Status:** Exercised by [TASK-008B](TASK-008B_REVIEW.md); owner acceptance pending.
 
 ### TC-015 — Historical wealth
 

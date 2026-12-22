@@ -8,6 +8,10 @@
 {% if accounts %}
 <section class="overview-card" aria-labelledby="balance-heading">
   <h2 id="balance-heading">{% if total_complete %}Toplam kayıtlı bakiye{% else %}Bilinen kayıtlı ara toplam · Eksik{% endif %}</h2>
+  <div class="segmented" role="group" aria-label="Dağılımı göster">
+    <a href="{% url 'dashboard' %}"{% if group == 'type' %} aria-current="true"{% endif %}>Varlık türü</a>
+    <a href="{% url 'dashboard' %}?dagilim=hesap"{% if group == 'account' %} aria-current="true"{% endif %}>Hesap</a>
+  </div>
   <div class="donut-wrap" data-overview>
     <canvas id="overview-chart" role="img" aria-label="{{ chart_summary }}"></canvas>
     {% if currency %}
@@ -25,6 +29,15 @@
   {% if total_overflow %}<p role="status">Toplam tutar desteklenen sınırı aşıyor; hesap değerleri aşağıda ayrı ayrı gösterilir.</p>{% endif %}
   {% if has_value_overflow %}<p role="status">Bazı hesapların değeri desteklenen sınırı aştığı için bilinmiyor olarak gösterilir.</p>{% endif %}
   {% if chart.unknown %}<p class="unknown-note"><span class="swatch sw-unknown" aria-hidden="true"></span>Değer bilinmiyor — boyut temsilidir (kesikli dış yay; pay değil, toplama dahil değil)</p>{% endif %}
+  {% if chart.slices or chart.unknown %}
+  <ul class="distribution-list" aria-label="{% if group == 'account' %}Hesaba göre dağılım{% else %}Varlık türüne göre dağılım{% endif %}">
+    {% for item in chart.slices %}
+    <li><span class="distribution-name"><span class="swatch {% cycle 'sw-1' 'sw-2' 'sw-3' 'sw-4' 'sw-5' 'sw-6' %}" aria-hidden="true"></span>{{ item.name }}</span> <span class="distribution-amount">{{ item.text }}</span>{% if item.share %} <strong class="distribution-share">{{ item.share }}</strong>{% endif %}</li>
+    {% endfor %}
+    {% if chart.unknown %}<li><span class="distribution-name muted"><span class="swatch sw-unknown" aria-hidden="true"></span>{{ chart.unknown }} hesapta değeri bilinmeyen kısım var; o kısım dağılıma dahil değil</span></li>{% endif %}
+  </ul>
+  {% endif %}
+  {% if not chart.slices.0.share %}<p class="muted">{% if total_overflow %}Toplam desteklenen sınırı aştığı için pay gösterilmiyor.{% elif chart.slices %}Bilinen değerlerin hepsi sıfır olduğu için pay gösterilmiyor.{% else %}Bilinen değer olmadığı için pay gösterilmiyor.{% if currency and not has_value_overflow %} Bakiye veya fiyat girilince dağılım burada görünür.{% endif %}{% endif %}</p>{% endif %}
   <p>{{ account_count }} kayıtlı deneme hesabı.</p>
   <p class="muted">Kayıtlı nakit bakiyeleri ile fiyatı girilmiş döviz ve altın varlıklarını içerir. Bu tutar yeni birikim veya yatırım getirisi değildir. Borçlar dahil değildir.</p>
   {% if stale_prices %}<p class="stale-note" role="status"><span class="badge-stale">Eski fiyat</span> {% for item in stale_prices %}{{ item.label }} ({{ item.effective_date|date:"Y-m-d" }}){% if not forloop.last %}, {% endif %}{% endfor %} — 7 günden eski fiyatlarla hesaplandı. <a href="{% url 'prices' %}">Fiyatları güncelle</a></p>{% endif %}

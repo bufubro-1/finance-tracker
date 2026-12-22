@@ -59,8 +59,8 @@ def signed_in(who=owner, *, csrf=False):
     c.force_login(who)
     return c
 
-def dashboard_data(client):
-    res = client.get("/")
+def dashboard_data(client, query="?dagilim=hesap"):
+    res = client.get("/" + query)
     assert res.status_code == 200
     html = res.content.decode()
     match = re.search(r'<script id="overview-data" type="application/json">(.*?)</script>', html, re.S)
@@ -130,7 +130,7 @@ def test_missing_price_incomplete_and_zero_quantity_known_zero(run_django, migra
 make_account(owner, "Nakit", "USD", "500.00")
 gold_open = make_account(owner, "Altın", "gold", "2.5")
 eur_zero = make_account(owner, "Boş Euro", "EUR", "0")
-view = recorded_accounts(owner, clock=clock)
+view = recorded_accounts(owner, group="account", clock=clock)
 assert not view["total_complete"]
 assert view["total_balance"] == "500.00"
 assert view["chart"]["unknown"] == 1
@@ -392,7 +392,7 @@ eur_a = asset_for(arch_user, "EUR")
 record_price(arch_user, asset_id=eur_a.pk, expected_latest_id=0, unit_price="2",
              effective_date=date(2026, 12, 10), submission_key=uuid4(), clock=at(2026, 12, 10))
 set_account_archived(arch_user, account_id=arch_eur.pk, expected_version=1, archived=True, clock=at(2026, 12, 10))
-v_arch = recorded_accounts(arch_user, clock=at(2026, 12, 20))
+v_arch = recorded_accounts(arch_user, group="account", clock=at(2026, 12, 20))
 assert v_arch["total_complete"] and v_arch["total_balance"] == "50.00" and v_arch["stale_prices"] == []
 assert [s["name"] for s in v_arch["chart"]["slices"]] == ["Aktif"]
 
@@ -492,13 +492,13 @@ HoldingObservation.objects.create(
     owner=u_cash, account=cash_acc, asset=gold_c, batch=b_c,
     quantity=Decimal("2"), effective_date=TODAY, recorded_at=NOW, origin="owner",
 )
-vc = recorded_accounts(u_cash, clock=clock)
+vc = recorded_accounts(u_cash, group="account", clock=clock)
 assert vc["total_balance"] == "1,000.00"
 assert not vc["total_complete"]
 assert vc["cash_complete"]
 assert vc["chart"]["unknown"] == 1
 assert vc["unpriced_holdings"] == ["2 Gram altın"]
-assert vc["chart"]["slices"] == [{"name": "Karma Nakit", "minor": 100000, "text": "USD 1,000.00"}]
+assert vc["chart"]["slices"] == [{"name": "Karma Nakit", "minor": 100000, "text": "USD 1,000.00", "share": "%100.0"}]
 card_c = vc["accounts"][0]
 assert card_c["minor"] == 100000 and card_c["balance"] == "1,000.00" and card_c["swatch"] == 1
 
@@ -518,12 +518,12 @@ HoldingObservation.objects.create(
     owner=u_nonrep, account=eur_acc, asset=gold_n, batch=b_n,
     quantity=Decimal("3"), effective_date=TODAY, recorded_at=NOW, origin="owner",
 )
-vn = recorded_accounts(u_nonrep, clock=clock)
+vn = recorded_accounts(u_nonrep, group="account", clock=clock)
 assert vn["total_balance"] == "200.00"
 assert not vn["total_complete"]
 assert vn["chart"]["unknown"] == 1
 assert vn["unpriced_holdings"] == ["3 Gram altın"]
-assert vn["chart"]["slices"] == [{"name": "Karma Euro", "minor": 20000, "text": "USD 200.00"}]
+assert vn["chart"]["slices"] == [{"name": "Karma Euro", "minor": 20000, "text": "USD 200.00", "share": "%100.0"}]
 card_n = vn["accounts"][0]
 assert card_n["minor"] == 20000 and card_n["value"] == "200.00" and card_n["swatch"] == 1
 
@@ -745,4 +745,87 @@ assert dash_data["unknown"] == 0
 assert sorted((s["name"], s["minor"]) for s in dash_data["slices"]) == [
     ("Altın Hesabı", 16100), ("Dolar Nakit", 100000), ("Euro Hesabı", 20000),
 ]
+''')
+
+
+HISTORY = r'''
+def history(html, asset):
+    """(cells of every row, note) of one card's closed price history; None without one."""
+    card = re.search(rf'<section id="fiyat-{asset.pk}".*?</section>', html, re.S)[0]
+    block = re.search(r'<details class="overview-table">\s*<summary>Fiyat geçmişi</summary>(.*?)</details>', card, re.S)
+    if block is None:
+        return None
+    rows = re.findall(r"<tr>(.*?)</tr>", re.search(r"<tbody>(.*?)</tbody>", block[1], re.S)[1], re.S)
+    clean = lambda text: " ".join(re.sub(r"<[^>]*>", " ", text).split())
+    return [[clean(cell) for cell in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", row, re.S)] for row in rows], "en yeni 50" in block[1]
+def save(who, asset, amount, day, when=clock):
+    latest = PriceObservation.objects.filter(owner=who, asset=asset).order_by("-pk").values_list("pk", flat=True).first() or 0
+    return record_price(who, asset_id=asset.pk, expected_latest_id=latest, unit_price=amount,
+                        effective_date=day, submission_key=uuid4(), clock=when).price
+'''
+
+
+def test_price_history_keeps_corrected_prices_with_reason_and_local_time(run_django, migrated_prototype):
+    run_django(PRICE_SETUP + HISTORY + r'''
+make_account(owner, "Altın", "gold", "1"); make_account(owner, "Euro", "EUR", "1"); make_account(owner, "TL", "TRY", "1")
+gold, eur, try_ = (asset_for(owner, unit) for unit in ("gold", "EUR", "TRY"))
+save(owner, gold, "80.12345678", date(2026, 12, 19), at(2026, 12, 19, 21, 30))  # 00:30 on the 20th in Istanbul
+save(owner, gold, "85", TODAY, at(2026, 12, 20, 9, 0))
+save(owner, gold, "86.50", TODAY, at(2026, 12, 20, 10, 0))
+save(owner, gold, "79", date(2026, 12, 1), at(2026, 12, 20, 11, 0))  # entered last, but describes an older day
+save(owner, eur, "1.1", TODAY)
+make_account(other, "Diğer Altın", "gold", "1")
+save(other, asset_for(other, "gold"), "777.77", TODAY)
+
+page = signed_in(owner).get("/fiyatlar/").content.decode()
+assert history(page, gold) == ([
+    ["2026-12-20 Kayıt: 2026-12-20 13:00", "USD 86.5", "Etkin Fiyat düzeltmesi"],
+    ["2026-12-20 Kayıt: 2026-12-20 12:00", "USD 85", "Düzeltildi Fiyat düzeltmesi"],
+    ["2026-12-19 Kayıt: 2026-12-20 00:30", "USD 80.12345678", "Etkin"],
+    ["2026-12-01 Kayıt: 2026-12-20 14:00", "USD 79", "Etkin"],
+], False)
+assert history(page, eur) == ([["2026-12-20 Kayıt: 2026-12-20 15:00", "USD 1.1", "Etkin"]], False)
+assert history(page, try_) is None  # no price yet: the card already says so
+assert "777.77" not in page and "<details open" not in page
+other_page = signed_in(other).get("/fiyatlar/").content.decode()
+assert [row[1] for row in history(other_page, asset_for(other, "gold"))[0]] == ["USD 777.77"] and "86.5" not in other_page
+
+# A stored reason is shown as text, never as markup.
+PriceObservation.objects.filter(owner=owner, asset=eur).update(reason="<b>x</b>")
+assert "<b>x</b>" not in signed_in(owner).get("/fiyatlar/").content.decode()
+''')
+
+
+def test_price_history_shows_the_newest_fifty_per_asset_in_one_query(run_django, migrated_prototype):
+    run_django(PRICE_SETUP + HISTORY + r'''
+make_account(owner, "Altın", "gold", "1"); make_account(owner, "Euro", "EUR", "1")
+gold, eur = asset_for(owner, "gold"), asset_for(owner, "EUR")
+first = date(2026, 10, 1)
+with CaptureQueriesContext(connection) as before:
+    price_list(owner, clock=clock)
+for number in range(50):
+    save(owner, gold, str(100 + number), first + timedelta(days=number))
+save(owner, eur, "1.1", TODAY)
+rows, note = history(signed_in(owner).get("/fiyatlar/").content.decode(), gold)
+assert len(rows) == 50 and not note
+save(owner, gold, "150", first + timedelta(days=50))
+page = signed_in(owner).get("/fiyatlar/").content.decode()
+rows, note = history(page, gold)
+assert len(rows) == 50 and note
+assert (rows[0][0][:10], rows[0][1]) == ("2026-11-20", "USD 150") and rows[-1][0][:10] == "2026-10-02"
+assert history(page, eur) == ([["2026-12-20 Kayıt: 2026-12-20 15:00", "USD 1.1", "Etkin"]], False)
+with CaptureQueriesContext(connection) as after:
+    price_list(owner, clock=clock)
+assert len(after) == len(before), (len(before), len(after))
+
+# A replaced row stays "Düzeltildi" even when its correction falls outside the fifty shown rows.
+u = User.objects.create_user("edge@example.invalid", password)
+make_account(u, "Altın", "gold", "1")
+edge = asset_for(u, "gold")
+save(u, edge, "10", first, at(2026, 12, 20, 12, 0))
+save(u, edge, "11", first, at(2026, 12, 20, 11, 0))  # recorded with an earlier clock
+for number in range(1, 50):
+    save(u, edge, "12", first + timedelta(days=number))
+rows, note = history(signed_in(u).get("/fiyatlar/").content.decode(), edge)
+assert note and rows[-1] == ["2026-10-01 Kayıt: 2026-12-20 15:00", "USD 10", "Düzeltildi Fiyat düzeltmesi"]
 ''')
