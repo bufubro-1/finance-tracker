@@ -360,6 +360,22 @@ Remove the exception when a fixed Pillow release is available and locked, or whe
 
 **Plan.** TASK-010 grows from 6 h to 14 h and the baseline from 312 h to 320 h, or 40 weeks at 8 h/week. Cumulative positions become M-003 198, M-004 224, M-008 260 and M-007 320; the later Gemini package ends at 344 h. Versions do not move.
 
+## DEC-053 Goal placement, archived links and joint review
+
+- **Status** — Accepted owner decision, 2026-12-22, made during joint preparation of TASK-011, TASK-029 and TASK-013. Implementation pending.
+- **Approval and scope** — The owner asked for the next three Project tasks with Claude subagents and one Human Review Gate at the end, answered the preparation questions below and approved the resulting plan. Push, merge, tags and cleanup still need their own authorization.
+- **Related records** — [DEC-022](#current-approved-revision-decisions), [DEC-038](#dec-038-selected-ui-design-direction), [DEC-046](#dec-046-gemini-development-agents-via-agy), [DEC-049](#dec-049-recurring-flow-notification-and-price-preparation-choices), [DEC-051](#dec-051-recovery-distribution-and-history-preparation-choices), FR-016, FR-018, FR-019, FR-048, BR-020, [Data Model](design/DATA_MODEL.md), [Backlog](planning/BACKLOG.md).
+
+**One review for three tasks, Claude subagents.** For these three tasks and the test-speed change below only, the terms of the DEC-051 exception apply again: one worktree, stacked task branches, local stage and commit before the owner's review, Claude subagents as implementers and separate Claude subagents as read-only reviewers. Only the orchestrator commits, and no agent pushes, installs or leaves its assigned paths. The owner asked that the orchestrator and the subagents use the superpowers and ponytail skills.
+
+**Placement (TASK-011).** Goal cards appear on Genel Bakış, which links to a separate **Hedefler** page. The navigation keeps four items.
+
+**Goal rules (TASK-011).** A target is an amount in the reporting currency, which locks with the first account, so a goal needs an existing account. A past deadline is accepted and labelled overdue. Closing a goal is final.
+
+**Archived accounts (TASK-029).** Archiving a linked account keeps its link, and the goal shows the account as not counted. Its value counts again when it leaves the archive. An archived account cannot be newly linked.
+
+**Test time.** The CI test job may take 25 minutes instead of 15. The owner also asked for ways to make the suite faster without fewer tests or weaker content; a new development dependency needs separate approval.
+
 ## Governance approval evidence
 
 **Phase 3 agent harness, 2026-11-28.** In the dated “Phase 3 — Advanced AI Agent Harness Engineering” owner authorization and review, the owner authorized implementation and later accepted the reviewed eight-file diff. The scope was `AGENTS.md`, `docs/README.md`, and the `AGENT_WORKFLOW.md`, `AI_REVIEW.md`, `CONTEXT_MANAGEMENT.md`, `DELEGATION.md`, `TOOL_POLICY.md`, and `VERIFICATION.md` guides under `docs/agents/`. The owner requested integration and push and separately authorized staging and committing. The original private owner messages support the historical authorization and were checked locally. They were unavailable in the independent review evidence. Git revision `34487113a8c1ef52a538152d1cd17999e309a025` corroborates the file scope and integration.

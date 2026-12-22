@@ -263,7 +263,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-011 — Goal lifecycle
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Progress.
 - **WBS / estimate:** 4.1 / 4 h, focused tests and notes included.
 - **Dependencies:** TASK-008A.
 - **Related requirements:** FR-016; applicable tests in RTM.
