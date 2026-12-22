@@ -638,7 +638,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-053.
 - **Setup and steps:** With an explicit clock, define a weekly and a monthly flow, reach due dates across month and year ends and the owner's timezone boundary, open the application late after several due dates, open it concurrently, record a balance dated on a due date, post an inflow and an equal outflow on one date from a zero balance, post an outflow above the balance and one on an unknown balance, undo entries with and without a later recorded balance, change the weekday, then edit and stop a flow and archive its account. Take a snapshot with a flow due.
 - **Expected result:** Every due date posts once, in order, dated on its due date, and before the balance is used. The inflow posts before the outflow. An owner-recorded balance on or after the due date makes the occurrence fail. Failed ones change nothing, are not retried and do not stop the page. Undo removes the movement from counts and never changes a later recorded balance; saved snapshots stay and the affected attribution becomes unknown. Automatic entries leave the review date alone. The new weekday creates no past due date. Editing, stopping or archiving changes no recorded movement.
-- **Status:** Planned — Not Executed.
+- **Status:** Executed for [TASK-042](TASK-042_REVIEW.md) except the snapshot step, which waits for TASK-010 — Passed; owner accepted 2026-12-22.
 
 ### TC-077 — In-app notifications
 

@@ -209,7 +209,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-042 — Automatic recurring flows
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.17.0`); integration evidence follows the merge. See the [TASK-042 review](../testing/TASK-042_REVIEW.md).
 - **WBS / estimate:** 2.6.2 / 8 h, focused tests and notes included; added to the baseline by [DEC-040](../DECISION_LOG.md#dec-040-account-money-flow-and-recurring-flows) and changed by [DEC-041](../DECISION_LOG.md#dec-041-automatic-recurring-flows-and-notifications).
 - **Dependencies:** TASK-041.
 - **Related requirements:** FR-053, BR-026, NFR-004, NFR-005, NFR-008; TC-076.

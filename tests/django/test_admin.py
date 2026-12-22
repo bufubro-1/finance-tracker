@@ -48,11 +48,15 @@ as_admin, as_member = signed_in(admin), signed_in(member)
 
 PUBLIC = {"login", "logout", "accept_invitation", "password_reset", "password_reset_done",
           "password_reset_confirm", "password_reset_complete", "mfa_verify", "mfa_enroll"}
-FINANCIAL = {"dashboard", "onboarding", "accounts", "create_account", "account_detail", "undo_money_flow", "rename_account", "archive_account"}
+FINANCIAL = {
+    "dashboard", "onboarding", "accounts", "create_account", "account_detail",
+    "undo_money_flow", "rename_account", "archive_account",
+    "create_recurring_flow", "edit_recurring_flow", "stop_recurring_flow",
+}
 ADMIN = {"admin_members", "admin_suspend", "admin_reactivate", "admin_invitations",
          "admin_revoke", "admin_health", "admin_keys", "admin_step_up", "admin_remove_key"}
 def path_for(name):
-    kwargs = {"token": "x", "uidb64": "MQ", "pk": member.pk}
+    kwargs = {"token": "x", "uidb64": "MQ", "pk": member.pk, "flow_pk": 1}
     pattern = next(p for p in get_resolver().url_patterns if p.name == name)
     return reverse(name, kwargs={key: kwargs[key] for key in pattern.pattern.converters})
 '''
@@ -78,13 +82,15 @@ for name in ADMIN:
         assert client.get(path_for(name)).status_code == 403, name
         assert client.post(path_for(name)).status_code == 403, name
 for name in FINANCIAL:
-    if name in {"rename_account", "archive_account", "undo_money_flow"}:
+    if name in {"rename_account", "archive_account", "undo_money_flow", "stop_recurring_flow"}:
         assert as_admin.get(path_for(name)).status_code == 405, name
         assert as_admin.post(path_for(name), {}).status_code == 403, name
     else:
         assert as_admin.get(path_for(name)).status_code == 403, name
 assert as_admin.post(path_for("create_account"), {}).status_code == 403
 assert as_admin.post(path_for("account_detail"), {}).status_code == 403
+assert as_admin.post(path_for("create_recurring_flow"), {}).status_code == 403
+assert as_admin.post(path_for("edit_recurring_flow"), {}).status_code == 403
 member.refresh_from_db()
 assert member.is_active and not Invitation.objects.exists() and not Account.objects.exists()
 for call in (lambda: services.revoke_invitation("n@example.invalid", actor=member),

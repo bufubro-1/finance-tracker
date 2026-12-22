@@ -12,22 +12,30 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from .account_rules import ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, SUPPORTED_CURRENCIES
+from .account_rules import (
+    ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, PROTOTYPE_SCALE, SUPPORTED_CURRENCIES,
+    format_minor, quantity_text,
+)
 from .forms import (
     AccountArchiveForm, AccountCreationForm, AccountRenameForm,
     MoneyFlowForm, MoneyFlowUndoForm, OnboardingForm,
+    RecurringFlowForm, RecurringFlowStopForm,
 )
 from .identity import services as identity
 from .identity.forms import InvitationForm, NewPasswordForm, VerifiedPasswordResetForm
 from .mfa_views import start_pending
-from .models import Account, SavingsMovement, UserSettings
+from .models import Account, RecurringFlow, SavingsMovement, UserSettings
 from .services import (
     EXCESS_WITHDRAWAL_MESSAGE, CreationError, CurrencyLockedError, UpdateError,
-    account_detail_summary, account_history, complete_onboarding,
-    create_savings_account, record_money_flow as record_money_flow_service,
+    _amount_to_minor, account_detail_summary, account_history, account_recurring_flows,
+    complete_onboarding, create_recurring_flow as create_recurring_flow_service,
+    create_savings_account, owner_today, record_money_flow as record_money_flow_service,
     recorded_accounts, rename_account as rename_account_service,
     require_owner, set_account_archived, set_reporting_currency,
+    stop_recurring_flow as stop_recurring_flow_service,
     undo_money_flow as undo_money_flow_service,
+    update_recurring_flow as update_recurring_flow_service,
+    utc_now,
 )
 
 
@@ -199,6 +207,7 @@ def create_account(request):
 def _render_account_page(
     request, account, *, flow_form=None, rename_form=None, archive_form=None,
     reopen=False, undo_error=None, undo_reopen=False,
+    recurring_error=None, recurring_reopen=False,
 ):
     summary = account_detail_summary(request.user, account.pk)
     is_archived = summary["is_archived"]
@@ -221,6 +230,7 @@ def _render_account_page(
     for row in history:
         if row["can_undo"]:
             row["undo_key"] = uuid4()
+    recurring = account_recurring_flows(request.user, account.pk)
     show_notices = request.method == "GET"
     return render(request, "prototype/account_detail.html", {
         "active_page": "accounts",
@@ -230,9 +240,13 @@ def _render_account_page(
         "rename_form": rename_form,
         "archive_form": archive_form,
         "history": history,
+        "recurring_flows": recurring["flows"],
+        "failed_occurrences": recurring["failed"],
         "reopen": reopen,
         "undo_error": undo_error,
         "undo_reopen": undo_reopen,
+        "recurring_error": recurring_error,
+        "recurring_reopen": recurring_reopen,
         "saved": show_notices and request.GET.get("saved") == "1",
         "added": show_notices and request.GET.get("added") == "1",
         "withdrawn": show_notices and request.GET.get("withdrawn") == "1",
@@ -240,6 +254,9 @@ def _render_account_page(
         "renamed": show_notices and request.GET.get("renamed") == "1",
         "archived_notice": show_notices and request.GET.get("archived") == "1" and is_archived,
         "unarchived": show_notices and request.GET.get("unarchived") == "1" and not is_archived,
+        "flow_saved": show_notices and request.GET.get("flow_saved") == "1",
+        "flow_updated": show_notices and request.GET.get("flow_updated") == "1",
+        "flow_stopped": show_notices and request.GET.get("flow_stopped") == "1",
     })
 
 
@@ -351,3 +368,146 @@ def archive_account(request, pk):
             flag = "archived" if archived else "unarchived"
             return redirect(f"{reverse('account_detail', args=[account.pk])}?{flag}=1")
     return _render_account_page(request, account, archive_form=form, reopen=reopen)
+
+
+def _initial_flow_amount(unit, amount):
+    if unit == "gold":
+        return quantity_text(amount)
+    return format_minor(_amount_to_minor(amount, PROTOTYPE_SCALE)).replace(",", "")
+
+
+@never_cache
+@login_required
+@require_http_methods(["GET", "POST"])
+def create_recurring_flow(request, pk):
+    require_owner(request.user)
+    account = get_object_or_404(Account, pk=pk, owner=request.user)
+    preferences = UserSettings.objects.filter(owner=request.user).first()
+    today = owner_today(preferences, utc_now())
+    if request.method == "GET":
+        form = RecurringFlowForm(
+            unit=account.unit, mode="create",
+            initial={"start_date": today, "submission_key": uuid4()},
+        )
+    else:
+        form = RecurringFlowForm(request.POST, unit=account.unit, mode="create")
+        if form.is_valid():
+            weekday, month_day = form.parsed_schedule()
+            try:
+                create_recurring_flow_service(
+                    request.user,
+                    account_id=account.pk,
+                    name=form.cleaned_data["name"],
+                    direction=form.cleaned_data["direction"],
+                    amount=form.cleaned_data["amount"],
+                    weekday=weekday,
+                    month_day=month_day,
+                    start_date=form.cleaned_data["start_date"],
+                    submission_key=form.cleaned_data["submission_key"],
+                )
+            except UpdateError as error:
+                if error.code == "not_found":
+                    raise Http404
+                form.add_error(None, str(error))
+            else:
+                return redirect(f"{reverse('account_detail', args=[account.pk])}?flow_saved=1")
+    return render(request, "prototype/recurring_flow_form.html", {
+        "active_page": "accounts",
+        "account": account,
+        "unit_label": ACCOUNT_UNITS[account.unit],
+        "form": form,
+        "mode": "create",
+        "heading": "Tekrarlayan akış ekle",
+        "submit_label": "Akışı kaydet",
+        "action_url": reverse("create_recurring_flow", args=[account.pk]),
+        "reopen": False,
+        "reopen_url": reverse("create_recurring_flow", args=[account.pk]),
+        "is_archived": account.archived_at is not None,
+    })
+
+
+@never_cache
+@login_required
+@require_http_methods(["GET", "POST"])
+def edit_recurring_flow(request, pk, flow_pk):
+    require_owner(request.user)
+    account = get_object_or_404(Account, pk=pk, owner=request.user)
+    flow = get_object_or_404(RecurringFlow, pk=flow_pk, owner=request.user, account=account)
+    reopen = False
+    if request.method == "GET":
+        schedule_value = f"w{flow.weekday}" if flow.weekday is not None else f"m{flow.month_day}"
+        form = RecurringFlowForm(
+            unit=account.unit, mode="edit",
+            initial={
+                "name": flow.name,
+                "direction": flow.direction,
+                "amount": _initial_flow_amount(account.unit, flow.amount),
+                "schedule": schedule_value,
+                "start_date": flow.start_date,
+                "expected_version": flow.version,
+            },
+        )
+    else:
+        form = RecurringFlowForm(request.POST, unit=account.unit, mode="edit")
+        if form.is_valid():
+            weekday, month_day = form.parsed_schedule()
+            try:
+                update_recurring_flow_service(
+                    request.user,
+                    flow_id=flow.pk,
+                    expected_version=form.cleaned_data["expected_version"],
+                    name=form.cleaned_data["name"],
+                    direction=form.cleaned_data["direction"],
+                    amount=form.cleaned_data["amount"],
+                    weekday=weekday,
+                    month_day=month_day,
+                    start_date=form.cleaned_data["start_date"],
+                )
+            except UpdateError as error:
+                if error.code == "not_found":
+                    raise Http404
+                form.add_error(None, str(error))
+                reopen = error.code == "stale"
+            else:
+                return redirect(f"{reverse('account_detail', args=[account.pk])}?flow_updated=1")
+    return render(request, "prototype/recurring_flow_form.html", {
+        "active_page": "accounts",
+        "account": account,
+        "flow": flow,
+        "unit_label": ACCOUNT_UNITS[account.unit],
+        "form": form,
+        "mode": "edit",
+        "heading": "Tekrarlayan akışı düzenle",
+        "submit_label": "Değişiklikleri kaydet",
+        "action_url": reverse("edit_recurring_flow", args=[account.pk, flow.pk]),
+        "reopen": reopen,
+        "reopen_url": reverse("edit_recurring_flow", args=[account.pk, flow.pk]),
+        "is_archived": account.archived_at is not None,
+    })
+
+
+@never_cache
+@login_required
+@require_POST
+def stop_recurring_flow(request, pk, flow_pk):
+    require_owner(request.user)
+    account = get_object_or_404(Account, pk=pk, owner=request.user)
+    flow = get_object_or_404(RecurringFlow, pk=flow_pk, owner=request.user, account=account)
+    form = RecurringFlowStopForm(request.POST)
+    if not form.is_valid():
+        return _render_account_page(request, account, recurring_error="Tekrarlayan akış bilgileri geçersiz.")
+    try:
+        stop_recurring_flow_service(
+            request.user,
+            flow_id=flow.pk,
+            expected_version=form.cleaned_data["expected_version"],
+        )
+    except UpdateError as error:
+        if error.code == "not_found":
+            raise Http404
+        return _render_account_page(
+            request, account,
+            recurring_error=str(error),
+            recurring_reopen=(error.code == "stale"),
+        )
+    return redirect(f"{reverse('account_detail', args=[account.pk])}?flow_stopped=1")

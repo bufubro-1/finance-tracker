@@ -5,10 +5,21 @@ from django import forms
 from finance_tracker.finance_rules import parse_money_minor
 
 from .account_rules import (
-    ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, SUPPORTED_CURRENCIES,
-    clean_account_name, parse_opening_balance, parse_quantity,
+    ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, SUPPORTED_CURRENCIES, WEEKDAY_LABELS,
+    clean_account_name, clean_flow_name, parse_opening_balance, parse_quantity,
 )
 from .models import ACCOUNT_KINDS
+
+RECURRING_SCHEDULE_CHOICES = (
+    (
+        "Haftalık",
+        tuple((f"w{day}", label) for day, label in WEEKDAY_LABELS.items()),
+    ),
+    (
+        "Aylık",
+        tuple((f"m{day}", f"Her ayın {day}. günü") for day in range(1, 29)),
+    ),
+)
 
 REPORTING_CURRENCY_CHOICES = (
     ("TRY", "TL (TRY)"),
@@ -196,3 +207,94 @@ class MoneyFlowUndoForm(forms.Form):
     movement_id = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
     expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
     submission_key = forms.UUIDField(widget=forms.HiddenInput)
+
+
+class RecurringFlowForm(forms.Form):
+    name = forms.CharField(
+        label="Akış adı", max_length=100,
+        help_text="En fazla 100 karakter (örnek: Maaş, Kira, Düzenli birikim).",
+        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+    )
+    direction = forms.ChoiceField(
+        label="Yön",
+        choices=[("add", "Para girişi"), ("withdraw", "Para çıkışı")],
+    )
+    amount = forms.CharField(
+        label="Tutar", max_length=64,
+        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
+    )
+    schedule = forms.ChoiceField(
+        label="Sıklık",
+        choices=RECURRING_SCHEDULE_CHOICES,
+        help_text="İlk işlem bugünden sonraki ilk eşleşen günde, ayrıca onay sormadan otomatik olarak eklenir.",
+    )
+    start_date = forms.DateField(
+        label="Başlangıç tarihi",
+        input_formats=["%Y-%m-%d"],
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        help_text="İlk işlem bu tarihten itibaren ve bugünden sonraki ilk eşleşen günde otomatik olarak kaydedilir.",
+    )
+
+    def __init__(self, *args, unit="USD", mode="create", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.unit = unit
+        self.mode = mode
+        if unit == "gold":
+            self.fields["amount"].help_text = (
+                "Gram cinsinden tutar girin; ondalık için nokta kullanın (en fazla 8 ondalık basamak, örnek: 0.5)."
+            )
+            self.fields["amount"].widget.attrs["placeholder"] = "0.5"
+        else:
+            unit_name = ACCOUNT_UNITS.get(unit, unit)
+            self.fields["amount"].help_text = (
+                f"{unit_name} biriminde tutar girin; ondalık için nokta kullanın (en fazla 2 ondalık basamak, örnek: 100.00)."
+            )
+            self.fields["amount"].widget.attrs["placeholder"] = "100.00"
+        if mode == "create":
+            self.fields["submission_key"] = forms.UUIDField(widget=forms.HiddenInput)
+        else:
+            self.fields["expected_version"] = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+
+    def clean_name(self):
+        try:
+            return clean_flow_name(self.cleaned_data["name"])
+        except ValueError as error:
+            raise forms.ValidationError(str(error)) from None
+
+    def clean_amount(self):
+        value = self.cleaned_data["amount"].strip()
+        if self.unit == "gold":
+            try:
+                quantity = parse_quantity(value)
+            except ValueError:
+                raise forms.ValidationError(
+                    "Sıfırdan büyük bir gram miktarı girin; ondalık için nokta kullanın, en fazla 8 ondalık basamak."
+                ) from None
+            if quantity <= 0:
+                raise forms.ValidationError("Sıfırdan büyük bir gram miktarı girin.")
+            return value
+        try:
+            minor = parse_money_minor(value, self.unit)
+        except ValueError:
+            raise forms.ValidationError(
+                "Sıfırdan büyük bir tutar girin; ondalık için nokta kullanın, en fazla 2 ondalık basamak."
+            ) from None
+        if minor <= 0:
+            raise forms.ValidationError("Sıfırdan büyük bir tutar girin.")
+        return value
+
+    def clean_schedule(self):
+        value = self.cleaned_data["schedule"]
+        if value.startswith("w") and value[1:].isdigit() and 1 <= int(value[1:]) <= 7:
+            return ("weekday", int(value[1:]))
+        if value.startswith("m") and value[1:].isdigit() and 1 <= int(value[1:]) <= 28:
+            return ("month_day", int(value[1:]))
+        raise forms.ValidationError("Geçerli bir sıklık seçin.")
+
+    def parsed_schedule(self):
+        kind, number = self.cleaned_data["schedule"]
+        return (number, None) if kind == "weekday" else (None, number)
+
+
+class RecurringFlowStopForm(forms.Form):
+    expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)

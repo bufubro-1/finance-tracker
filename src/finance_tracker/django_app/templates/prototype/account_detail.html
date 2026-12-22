@@ -12,6 +12,9 @@
 {% if renamed %}<div class="success-state" role="status">Hesap adı güncellendi.</div>{% endif %}
 {% if archived_notice %}<div class="success-state" role="status">Hesap arşivlendi.</div>{% endif %}
 {% if unarchived %}<div class="success-state" role="status">Hesap arşivden çıkarıldı.</div>{% endif %}
+{% if flow_saved %}<div class="success-state" role="status">Tekrarlayan akış kaydedildi.</div>{% endif %}
+{% if flow_updated %}<div class="success-state" role="status">Tekrarlayan akış güncellendi.</div>{% endif %}
+{% if flow_stopped %}<div class="success-state" role="status">Tekrarlayan akış durduruldu.</div>{% endif %}
 {% if is_archived %}
 <p class="intro">Bu hesap arşivlenmiştir. Geçmiş akışı aşağıda görebilir veya hesabı arşivden çıkarabilirsiniz.</p>
 {% if flow_form and flow_form.errors %}<div class="form-errors" role="alert" tabindex="-1">{{ flow_form.non_field_errors }}{{ flow_form.amount.errors }}{{ flow_form.direction.errors }}</div>{% endif %}
@@ -54,7 +57,8 @@
       {% for row in history %}
         <tr>
           <td>
-            {{ row.flow_label }}
+            {{ row.flow_label }}{% if row.automatic %} <span class="badge-auto">otomatik</span>{% endif %}
+            {% if row.flow_name %}<div class="muted">{{ row.flow_name }}</div>{% endif %}
             {% if row.movement %}<div class="muted">{% if row.currency %}{{ row.currency }} {% endif %}{{ row.movement.amount }}{% if row.movement.counter_account %} · {{ row.movement.counter_account }}{% endif %}{% if row.movement.withdrawn %} (geri alındı){% endif %}</div>{% endif %}
           </td>
           <td class="text-nowrap">{% if row.currency %}{{ row.currency }} {% endif %}{{ row.value }}</td>
@@ -80,6 +84,65 @@
   </div>
   {% else %}
   <p class="muted">Henüz kayıtlı işlem yok.</p>
+  {% endif %}
+</section>
+<section class="page-section" aria-labelledby="recurring-heading">
+  <h2 id="recurring-heading">Tekrarlayan akışlar</h2>
+  {% if recurring_error %}<div class="form-errors" role="alert" tabindex="-1"><p>{{ recurring_error }}</p>{% if recurring_reopen %}<p><a class="row-action" href="{% url 'account_detail' account.id %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
+  {% if not is_archived %}<p><a class="button" href="{% url 'create_recurring_flow' account.id %}">Akış ekle</a></p>{% endif %}
+  {% if recurring_flows %}
+  <ul class="account-list">
+    {% for flow in recurring_flows %}
+    <li class="account-row">
+      <div class="account-main">
+        <p class="eyebrow">{{ flow.direction_label }}{% if flow.is_stopped %} · Durduruldu{% endif %}</p>
+        <h3>{{ flow.name }}</h3>
+        <p class="muted">{{ flow.schedule_label }}{% if flow.next_due_date %} · Sonraki tarih: {{ flow.next_due_date|date:"Y-m-d" }}{% elif is_archived and not flow.is_stopped %} · Arşiv nedeniyle duraklatıldı{% endif %}</p>
+      </div>
+      <div class="recurring-side">
+        <p class="balance">{{ flow.amount_display }}</p>
+        {% if not is_archived and not flow.is_stopped %}
+        <div class="inline-actions">
+          <a class="row-action" href="{% url 'edit_recurring_flow' account.id flow.id %}">Düzenle<span class="sr-only">: {{ flow.name }}</span></a>
+          <form method="post" action="{% url 'stop_recurring_flow' account.id flow.id %}">
+            {% csrf_token %}
+            <input type="hidden" name="expected_version" value="{{ flow.version }}">
+            <button type="submit" class="logout-button">Durdur<span class="sr-only">: {{ flow.name }}</span></button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Henüz tekrarlayan akış yok.</p>
+  {% endif %}
+  {% if failed_occurrences %}
+  <h3 id="failed-occurrences-heading">İşlenemeyenler</h3>
+  <div class="table-card table-responsive table-scroll">
+    <table class="table">
+      <caption class="sr-only">{{ account.name }} işlenemeyen tekrarlayan işlemler</caption>
+      <thead>
+        <tr>
+          <th scope="col">Tarih</th>
+          <th scope="col">Akış</th>
+          <th scope="col">Tutar</th>
+          <th scope="col">Neden</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for item in failed_occurrences %}
+        <tr>
+          <td class="text-nowrap">{{ item.due_date|date:"Y-m-d" }}</td>
+          <td>{{ item.name }}</td>
+          <td class="text-nowrap">{{ item.direction_label }} · {{ item.amount_display }}</td>
+          <td>{{ item.reason }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% endif %}
 </section>
 {% if is_archived %}

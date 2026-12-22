@@ -2,7 +2,7 @@
   <div class="account-main">
     <p class="eyebrow">Kaydedildi · Deneme hesabı{% if kind_label %} · {{ kind_label }}{% endif %}{% if unit_label %} · {{ unit_label }}{% endif %}</p>
     <h3>{{ name }}</h3>
-    <p class="muted">{% if updated %}{% if balance != None %}Nakit bakiyesi{% else %}Güncel bakiye{% endif %}{% else %}Açılış bakiyesi{% endif %}{% if effective_date %} · {{ effective_date|date:'Y-m-d' }}{% endif %}</p>
+    <p class="muted">{% if updated or automatic_date %}{% if balance != None %}Nakit bakiyesi{% else %}Güncel bakiye{% endif %}{% else %}Açılış bakiyesi{% endif %}{% if effective_date %} · {{ effective_date|date:'Y-m-d' }}{% endif %}{% if automatic_date %} · otomatik işlem {{ automatic_date|date:'Y-m-d' }}{% endif %}</p>
     {% if balance != None and holdings %}<ul class="holding-list" aria-label="{{ name }} varlıkları">{% for holding in holdings %}<li>{{ holding }}</li>{% endfor %}</ul>
     <p class="muted">Varlıkların değeri henüz bilinmiyor.</p>{% elif holdings %}<p class="muted">Değeri henüz bilinmiyor.</p>{% endif %}
     {% if id %}<p><a class="row-action" href="{% url 'account_detail' id %}">Hesap ayrıntıları<span class="sr-only">: {{ name }}</span></a></p>{% endif %}

@@ -773,3 +773,217 @@ call_command("migrate", "django_app", "0006", interactive=False, verbosity=0)
 call_command("migrate", interactive=False, verbosity=0)
 assert UserSettings.objects.get(owner=a).timezone == "Europe/Istanbul"
 ''')
+
+
+def test_concurrent_recurring_resolution_posts_once(migrated, run_pg):
+    run_pg(migrated, RACE + r'''
+from datetime import timedelta
+from finance_tracker.django_app.models import RecurringOccurrence, SavingsMovement
+from finance_tracker.django_app.services import (
+    create_recurring_flow, recorded_accounts, resolve_due_occurrences,
+)
+a = user("a")
+t0 = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+t1 = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+acc = create_savings_account(
+    a, name="Oto", unit="USD", opening_balance="100.00", submission_key=uuid4(), clock=lambda: t0,
+).account
+flow = create_recurring_flow(
+    a, account_id=acc.pk, name="Haftalık", direction="add", amount="25.00",
+    weekday=1, month_day=None, start_date=date(2026, 12, 20), submission_key=uuid4(), clock=lambda: t0,
+).flow
+
+# Two threads resolving concurrently produce one occurrence, one posting batch and one balance change.
+out = race([
+    lambda: resolve_due_occurrences(a, clock=lambda: t1),
+    lambda: resolve_due_occurrences(a, clock=lambda: t1),
+])
+assert all(not isinstance(r, Exception) for r in out), out
+assert RecurringOccurrence.objects.filter(flow=flow).count() == 1
+occ = RecurringOccurrence.objects.get(flow=flow)
+assert occ.status == "posted" and occ.due_date == date(2026, 12, 21)
+assert UpdateBatch.objects.filter(owner=a).count() == 2  # opening + one automatic posting
+assert BalanceObservation.objects.filter(account=acc, origin="automatic").count() == 1
+assert SavingsMovement.objects.filter(account=acc).count() == 1
+acc.refresh_from_db()
+assert acc.version == 2
+assert recorded_accounts(a, clock=lambda: t1)["accounts"][0]["minor"] == 12500
+''')
+
+
+def test_resolve_due_occurrences_rechecks_archive_after_account_lock(migrated, run_pg):
+    run_pg(migrated, PRELUDE + r'''
+from finance_tracker.django_app.models import RecurringOccurrence, SavingsMovement
+from finance_tracker.django_app.services import create_recurring_flow, resolve_due_occurrences
+
+a = user("a")
+t0 = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+t1 = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+acc = create_savings_account(
+    a, name="ArşivKilit", unit="USD", opening_balance="100.00", submission_key=uuid4(), clock=lambda: t0,
+).account
+flow = create_recurring_flow(
+    a, account_id=acc.pk, name="Haftalık", direction="add", amount="25.00",
+    weekday=1, month_day=None, start_date=date(2026, 12, 20), submission_key=uuid4(), clock=lambda: t0,
+).flow
+
+hold_open, locked = threading.Event(), threading.Event()
+def archive_while_holding_lock():
+    with transaction.atomic():
+        row = Account.objects.select_for_update().get(pk=acc.pk)
+        row.archived_at = t0
+        row.version += 1
+        row.save(update_fields=["archived_at", "version"])
+        locked.set()
+        assert hold_open.wait(60)
+
+# Main thread stays outside a transaction so wait_blocked() sees live pg_stat_activity.
+t_archive, r_archive = in_thread(archive_while_holding_lock)
+t_resolve = None
+try:
+    assert locked.wait(30)
+    t_resolve, r_resolve = in_thread(lambda: resolve_due_occurrences(a, clock=lambda: t1))
+    wait_blocked()
+    assert t_resolve.is_alive()
+finally:
+    hold_open.set()
+    t_archive.join(30)
+    if t_resolve is not None:
+        t_resolve.join(30)
+
+assert not isinstance(r_archive.get("value"), Exception), r_archive
+assert r_resolve.get("value") == [], r_resolve
+assert RecurringOccurrence.objects.filter(flow=flow).count() == 0
+assert UpdateBatch.objects.filter(owner=a).count() == 1
+assert BalanceObservation.objects.filter(account=acc, origin="automatic").count() == 0
+assert SavingsMovement.objects.filter(account=acc).count() == 0
+acc.refresh_from_db()
+assert acc.archived_at == t0 and acc.version == 2
+''')
+
+
+def test_recurring_flows_postgres_integrity_and_migration_0008(migrated, run_pg):
+    run_pg(migrated, HOLDINGS + r'''
+from django.core.management import call_command
+from finance_tracker.django_app.models import RecurringFlow, RecurringOccurrence, SavingsMovement
+from finance_tracker.django_app.services import create_recurring_flow, record_money_flow
+
+with connection.cursor() as c:
+    c.execute("select conname from pg_constraint where conrelid='django_app_recurringflow'::regclass and contype='f'")
+    flow_fks = {r[0] for r in c.fetchall()}
+    assert "recurring_flow_account_same_owner" in flow_fks
+    c.execute("select conname from pg_constraint where conrelid='django_app_recurringoccurrence'::regclass and contype='f'")
+    occ_fks = {r[0] for r in c.fetchall()}
+    assert {
+        "recurring_occurrence_flow_same_owner",
+        "recurring_occurrence_posting_batch_same_owner",
+        "recurring_occurrence_undo_batch_same_owner",
+    } <= occ_fks
+
+a, b = user("a"), user("b")
+t0 = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+acc_a = create_savings_account(a, name="A1", unit="USD", opening_balance="100.00", submission_key=uuid4(), clock=lambda: t0).account
+acc_a2 = create_savings_account(a, name="A2", unit="USD", opening_balance="50.00", submission_key=uuid4(), clock=lambda: t0).account
+acc_b = create_savings_account(b, name="B1", unit="USD", opening_balance="100.00", submission_key=uuid4(), clock=lambda: t0).account
+gold_a = create_savings_account(a, name="G1", unit="gold", opening_balance="1.0", submission_key=uuid4(), clock=lambda: t0).account
+gold_asset = Asset.objects.get(owner=a, kind="gold", unit="gram", karat=0)
+batch_a_open = UpdateBatch.objects.filter(owner=a).order_by("pk").first()
+batch_b = UpdateBatch.objects.filter(owner=b).first()
+
+# Observation origin check constraints on both BalanceObservation and HoldingObservation.
+raw_fails("observation_known_origin",
+          "INSERT INTO django_app_balanceobservation "
+          "(owner_id, account_id, batch_id, cash_minor, effective_date, recorded_at, supersedes_id, reason, origin) "
+          "VALUES (%s,%s,%s,100,'2026-12-19',now(),NULL,'','bogus')",
+          (a.pk, acc_a.pk, batch_a_open.pk))
+raw_fails("holding_known_origin",
+          "INSERT INTO django_app_holdingobservation "
+          "(owner_id, account_id, asset_id, batch_id, quantity, effective_date, recorded_at, supersedes_id, reason, origin) "
+          "VALUES (%s,%s,%s,%s,1,'2026-12-19',now(),NULL,'','bogus')",
+          (a.pk, gold_a.pk, gold_asset.pk, batch_a_open.pk))
+
+# RecurringFlow composite FK, checks, immutability, no delete/truncate.
+F_INSERT = (
+    "INSERT INTO django_app_recurringflow "
+    "(owner_id, account_id, name, direction, amount, weekday, month_day, start_date, schedule_after, "
+    " stopped_at, version, created_at, submission_key, fingerprint) "
+    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,NULL,%s,now(),%s,repeat('a',64))"
+)
+raw_fails("recurring_flow_account_same_owner", F_INSERT, (a.pk, acc_b.pk, "X", "add", Decimal("10"), 1, None, "2026-12-20", "2026-12-20", 1, uuid4()))
+raw_fails("recurring_flow_known_direction", F_INSERT, (a.pk, acc_a.pk, "X", "transfer", Decimal("10"), 1, None, "2026-12-20", "2026-12-20", 1, uuid4()))
+raw_fails("recurring_flow_amount_positive", F_INSERT, (a.pk, acc_a.pk, "X", "add", Decimal("0"), 1, None, "2026-12-20", "2026-12-20", 1, uuid4()))
+raw_fails("recurring_flow_valid_schedule", F_INSERT, (a.pk, acc_a.pk, "X", "add", Decimal("10"), None, None, "2026-12-20", "2026-12-20", 1, uuid4()))
+raw_fails("recurring_flow_valid_schedule", F_INSERT, (a.pk, acc_a.pk, "X", "add", Decimal("10"), 1, 15, "2026-12-20", "2026-12-20", 1, uuid4()))
+raw_fails("recurring_flow_valid_schedule", F_INSERT, (a.pk, acc_a.pk, "X", "add", Decimal("10"), 8, None, "2026-12-20", "2026-12-20", 1, uuid4()))
+raw_fails("recurring_flow_valid_schedule", F_INSERT, (a.pk, acc_a.pk, "X", "add", Decimal("10"), None, 29, "2026-12-20", "2026-12-20", 1, uuid4()))
+raw_fails("recurring_flow_version_positive", F_INSERT, (a.pk, acc_a.pk, "X", "add", Decimal("10"), 1, None, "2026-12-20", "2026-12-20", 0, uuid4()))
+
+f_week = create_recurring_flow(
+    a, account_id=acc_a.pk, name="Hafta", direction="add", amount="10.00",
+    weekday=1, month_day=None, start_date=date(2026, 12, 14), submission_key=uuid4(), clock=lambda: t0,
+).flow
+f_month = create_recurring_flow(
+    a, account_id=acc_a.pk, name="Ay", direction="add", amount="10.00",
+    weekday=None, month_day=25, start_date=date(2027, 1, 25), submission_key=uuid4(), clock=lambda: t0,
+).flow
+raw_fails("recurring_flow_owner_submission_key", F_INSERT, (a.pk, acc_a.pk, "Dup", "add", Decimal("10"), 1, None, "2026-12-20", "2026-12-20", 1, f_week.submission_key))
+raw_fails("immutable", "UPDATE django_app_recurringflow SET owner_id=%s WHERE id=%s", (b.pk, f_week.pk))
+raw_fails("immutable", "UPDATE django_app_recurringflow SET account_id=%s WHERE id=%s", (acc_a2.pk, f_week.pk))
+raw_fails("immutable", "UPDATE django_app_recurringflow SET submission_key=%s WHERE id=%s", (uuid4(), f_week.pk))
+raw_fails("immutable", "UPDATE django_app_recurringflow SET created_at=now() WHERE id=%s", (f_week.pk,))
+raw_fails("cannot be deleted", "DELETE FROM django_app_recurringflow WHERE id=%s", (f_week.pk,))
+raw_fails("append-only", "TRUNCATE django_app_recurringflow CASCADE")
+
+# Prepare real batches with movements for acc_a and acc_a2 (for posting_batch trigger checks).
+m_a = record_money_flow(a, account_id=acc_a.pk, expected_version=1, direction="add", amount="10.00", submission_key=uuid4(), clock=lambda: t0)
+m_a2 = record_money_flow(a, account_id=acc_a2.pk, expected_version=1, direction="add", amount="10.00", submission_key=uuid4(), clock=lambda: t0)
+m_a_undo_batch = UpdateBatch.objects.create(owner=a, submission_key=uuid4(), fingerprint="b" * 64, recorded_at=t0)
+
+O_INSERT = (
+    "INSERT INTO django_app_recurringoccurrence "
+    "(owner_id, flow_id, due_date, status, failure_code, resolved_at, name, direction, amount, posting_batch_id, undo_batch_id) "
+    "VALUES (%s,%s,%s,%s,%s,now(),%s,%s,%s,%s,%s)"
+)
+# Composite same-owner FKs on occurrence.
+raw_fails("recurring_occurrence_flow_same_owner", O_INSERT, (b.pk, f_week.pk, "2026-12-21", "failed", "excess", "Hafta", "add", Decimal("10"), None, None))
+raw_fails("recurring_occurrence_posting_batch_same_owner", O_INSERT, (a.pk, f_week.pk, "2026-12-21", "posted", "", "Hafta", "add", Decimal("10"), batch_b.pk, None))
+raw_fails("recurring_occurrence_undo_batch_same_owner", O_INSERT, (a.pk, f_week.pk, "2026-12-21", "undone", "", "Hafta", "add", Decimal("10"), m_a.batch.pk, batch_b.pk))
+# Status consistency and domain checks.
+raw_fails("recurring_occurrence_known_status", O_INSERT, (a.pk, f_week.pk, "2026-12-21", "pending", "", "Hafta", "add", Decimal("10"), None, None))
+raw_fails("recurring_occurrence_known_direction", O_INSERT, (a.pk, f_week.pk, "2026-12-21", "failed", "excess", "Hafta", "other", Decimal("10"), None, None))
+raw_fails("recurring_occurrence_amount_positive", O_INSERT, (a.pk, f_week.pk, "2026-12-21", "failed", "excess", "Hafta", "add", Decimal("0"), None, None))
+raw_fails("recurring_occurrence_status_consistency", O_INSERT, (a.pk, f_week.pk, "2026-12-21", "failed", "", "Hafta", "add", Decimal("10"), None, None))
+raw_fails("recurring_occurrence_status_consistency", O_INSERT, (a.pk, f_week.pk, "2026-12-21", "failed", "excess", "Hafta", "add", Decimal("10"), m_a.batch.pk, None))
+raw_fails("recurring_occurrence_status_consistency", O_INSERT, (a.pk, f_week.pk, "2026-12-21", "posted", "", "Hafta", "add", Decimal("10"), None, None))
+raw_fails("recurring_occurrence_status_consistency", O_INSERT, (a.pk, f_week.pk, "2026-12-21", "posted", "excess", "Hafta", "add", Decimal("10"), m_a.batch.pk, None))
+raw_fails("recurring_occurrence_status_consistency", O_INSERT, (a.pk, f_week.pk, "2026-12-21", "posted", "", "Hafta", "add", Decimal("10"), m_a.batch.pk, m_a_undo_batch.pk))
+raw_fails("recurring_occurrence_status_consistency", O_INSERT, (a.pk, f_week.pk, "2026-12-21", "undone", "", "Hafta", "add", Decimal("10"), m_a.batch.pk, None))
+raw_fails("recurring_occurrence_status_consistency", O_INSERT, (a.pk, f_week.pk, "2026-12-21", "undone", "", "Hafta", "add", Decimal("10"), m_a.batch.pk, m_a.batch.pk))
+# INSERT trigger: due_date >= start_date and > schedule_after, matches weekday/month_day, posting_batch holds flow account movement.
+raw_fails("start_date", O_INSERT, (a.pk, f_month.pk, "2026-12-25", "failed", "excess", "Ay", "add", Decimal("10"), None, None))
+raw_fails("schedule_after", O_INSERT, (a.pk, f_week.pk, "2026-12-14", "failed", "excess", "Hafta", "add", Decimal("10"), None, None))
+raw_fails("weekday", O_INSERT, (a.pk, f_week.pk, "2026-12-22", "failed", "excess", "Hafta", "add", Decimal("10"), None, None))
+raw_fails("month_day", O_INSERT, (a.pk, f_month.pk, "2027-01-26", "failed", "excess", "Ay", "add", Decimal("10"), None, None))
+raw_fails("movement of the flow account", O_INSERT, (a.pk, f_week.pk, "2026-12-21", "posted", "", "Hafta", "add", Decimal("10"), batch_a_open.pk, None))
+raw_fails("movement of the flow account", O_INSERT, (a.pk, f_week.pk, "2026-12-21", "posted", "", "Hafta", "add", Decimal("10"), m_a2.batch.pk, None))
+
+# Valid posted occurrence, duplicate (flow, due_date), one posted->undone transition, immutability, no delete/truncate.
+with connection.cursor() as c:
+    c.execute(O_INSERT + " RETURNING id", (a.pk, f_week.pk, "2026-12-21", "posted", "", "Hafta", "add", Decimal("10"), m_a.batch.pk, None))
+    occ_id = c.fetchone()[0]
+    c.execute(O_INSERT + " RETURNING id", (a.pk, f_month.pk, "2027-01-25", "failed", "excess", "Ay", "add", Decimal("10"), None, None))
+    fail_id = c.fetchone()[0]
+raw_fails("recurring_occurrence_flow_due_date", O_INSERT, (a.pk, f_week.pk, "2026-12-21", "failed", "excess", "Hafta", "add", Decimal("10"), None, None))
+raw_fails("append-only", "UPDATE django_app_recurringoccurrence SET name='X' WHERE id=%s", (occ_id,))
+raw_fails("append-only", "UPDATE django_app_recurringoccurrence SET status='posted', failure_code='', posting_batch_id=%s WHERE id=%s", (m_a.batch.pk, fail_id))
+with connection.cursor() as c:
+    c.execute("UPDATE django_app_recurringoccurrence SET status='undone', undo_batch_id=%s WHERE id=%s", (m_a_undo_batch.pk, occ_id))
+raw_fails("append-only", "UPDATE django_app_recurringoccurrence SET status='posted', undo_batch_id=NULL WHERE id=%s", (occ_id,))
+raw_fails("append-only", "DELETE FROM django_app_recurringoccurrence WHERE id=%s", (occ_id,))
+raw_fails("append-only", "TRUNCATE django_app_recurringoccurrence CASCADE")
+
+# Migration 0008 reverses cleanly to 0007 and reapplies.
+call_command("migrate", "django_app", "0007", interactive=False, verbosity=0)
+call_command("migrate", interactive=False, verbosity=0)
+assert BalanceObservation.objects.filter(account=acc_a).first().origin == "owner"
+''')

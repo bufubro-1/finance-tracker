@@ -31,6 +31,13 @@ MOVEMENT_RULE_KINDS = {
     "internal_in": MovementKind.INTERNAL,
     "internal_out": MovementKind.INTERNAL,
 }
+OBSERVATION_ORIGINS = [
+    ("owner", "owner"),
+    ("derived", "derived"),
+    ("automatic", "automatic"),
+]
+RECURRING_DIRECTIONS = ("add", "withdraw")
+RECURRING_OCCURRENCE_STATUSES = ("posted", "failed", "undone")
 
 
 class UserSettings(models.Model):
@@ -95,6 +102,9 @@ class BalanceObservation(models.Model):
         "self", null=True, editable=False, on_delete=models.PROTECT, related_name="successor",
     )
     reason = models.CharField(max_length=200, blank=True)
+    origin = models.CharField(
+        max_length=9, choices=OBSERVATION_ORIGINS, default="owner", db_default="owner", editable=False,
+    )
 
     class Meta:
         constraints = [
@@ -118,6 +128,10 @@ class BalanceObservation(models.Model):
             models.CheckConstraint(
                 condition=models.Q(supersedes__isnull=True) | models.Q(supersedes__lt=models.F("id")),
                 name="observation_supersedes_older",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(origin__in=["owner", "derived", "automatic"]),
+                name="observation_known_origin",
             ),
         ]
 
@@ -164,6 +178,9 @@ class HoldingObservation(models.Model):
         "self", null=True, editable=False, on_delete=models.PROTECT, related_name="successor",
     )
     reason = models.CharField(max_length=200, blank=True)
+    origin = models.CharField(
+        max_length=9, choices=OBSERVATION_ORIGINS, default="owner", db_default="owner", editable=False,
+    )
 
     class Meta:
         constraints = [
@@ -182,6 +199,10 @@ class HoldingObservation(models.Model):
             models.CheckConstraint(
                 condition=models.Q(supersedes__isnull=True) | models.Q(supersedes__lt=models.F("id")),
                 name="holding_supersedes_older",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(origin__in=["owner", "derived", "automatic"]),
+                name="holding_known_origin",
             ),
         ]
 
@@ -226,3 +247,103 @@ class SavingsMovement(models.Model):
     @property
     def rule_kind(self):
         return MOVEMENT_RULE_KINDS[self.kind]
+
+
+class RecurringFlow(models.Model):
+    """Owner-scoped standing weekly or monthly flow definition; holds no balance (BR-026)."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="recurring_flows")
+    name = models.CharField(max_length=100)
+    direction = models.CharField(max_length=8)  # add | withdraw
+    amount = ExactDecimalField(max_digits=38, decimal_places=8)
+    weekday = models.PositiveSmallIntegerField(null=True, blank=True)  # ISO 1..7
+    month_day = models.PositiveSmallIntegerField(null=True, blank=True)  # 1..28
+    start_date = models.DateField()
+    schedule_after = models.DateField()
+    stopped_at = models.DateTimeField(null=True, blank=True, editable=False)
+    version = models.PositiveIntegerField(default=1, editable=False)
+    created_at = models.DateTimeField(editable=False)
+    submission_key = models.UUIDField(editable=False)
+    fingerprint = models.CharField(max_length=64, editable=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "submission_key"], name="recurring_flow_owner_submission_key",
+            ),
+            models.UniqueConstraint(
+                fields=["id", "owner"], name="recurring_flow_id_owner",
+            ),  # composite-FK target
+            models.CheckConstraint(
+                condition=models.Q(direction__in=list(RECURRING_DIRECTIONS)),
+                name="recurring_flow_known_direction",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0),
+                name="recurring_flow_amount_positive",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(weekday__isnull=False, weekday__gte=1, weekday__lte=7, month_day__isnull=True)
+                    | models.Q(weekday__isnull=True, month_day__isnull=False, month_day__gte=1, month_day__lte=28)
+                ),
+                name="recurring_flow_valid_schedule",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(version__gte=1),
+                name="recurring_flow_version_positive",
+            ),
+        ]
+
+
+class RecurringOccurrence(models.Model):
+    """Append-only resolution record for one due date of a recurring flow, except one posted->undone change."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    flow = models.ForeignKey(RecurringFlow, on_delete=models.PROTECT, related_name="occurrences")
+    due_date = models.DateField()
+    status = models.CharField(max_length=8)  # posted | failed | undone
+    failure_code = models.CharField(max_length=32, blank=True, default="")
+    resolved_at = models.DateTimeField(editable=False)
+    name = models.CharField(max_length=100, editable=False)
+    direction = models.CharField(max_length=8, editable=False)
+    amount = ExactDecimalField(max_digits=38, decimal_places=8, editable=False)
+    posting_batch = models.OneToOneField(
+        UpdateBatch, null=True, blank=True, editable=False,
+        on_delete=models.PROTECT, related_name="recurring_posting",
+    )
+    undo_batch = models.OneToOneField(
+        UpdateBatch, null=True, blank=True, editable=False,
+        on_delete=models.PROTECT, related_name="recurring_undo",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["flow", "due_date"], name="recurring_occurrence_flow_due_date",
+            ),
+            models.UniqueConstraint(
+                fields=["id", "owner"], name="recurring_occurrence_id_owner",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=list(RECURRING_OCCURRENCE_STATUSES)),
+                name="recurring_occurrence_known_status",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(direction__in=list(RECURRING_DIRECTIONS)),
+                name="recurring_occurrence_known_direction",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0),
+                name="recurring_occurrence_amount_positive",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    (models.Q(status="failed", posting_batch__isnull=True, undo_batch__isnull=True)
+                     & ~models.Q(failure_code=""))
+                    | models.Q(status="posted", posting_batch__isnull=False, undo_batch__isnull=True, failure_code="")
+                    | (models.Q(status="undone", posting_batch__isnull=False, undo_batch__isnull=False, failure_code="")
+                       & ~models.Q(posting_batch=models.F("undo_batch")))
+                ),
+                name="recurring_occurrence_status_consistency",
+            ),
+        ]

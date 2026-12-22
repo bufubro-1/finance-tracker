@@ -11,7 +11,7 @@ zeros included ("1.500" is not a 2-digit amount). Authority: BR-001/002/005/009/
 """
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import (
     ROUND_HALF_EVEN, Context, Decimal, DivisionByZero, Inexact, InvalidOperation,
     Overflow, Rounded, localcontext,
@@ -197,6 +197,53 @@ def _check_date(value):
     if type(value) is not date:
         raise ValueError("A plain date is required.")
     return value
+
+
+def recurring_due_dates(after, through, *, weekday=None, month_day=None):
+    """Ascending matching dates with after < d <= through (BR-026); never overflows date.max."""
+    _check_date(after)
+    _check_date(through)
+    if (weekday is None) == (month_day is None):
+        raise ValueError("Specify exactly one of weekday or month_day.")
+    if weekday is not None:
+        if type(weekday) is not int or not 1 <= weekday <= 7:
+            raise ValueError("weekday must be an ISO weekday in 1..7.")
+    else:
+        if type(month_day) is not int or not 1 <= month_day <= 28:
+            raise ValueError("month_day must be an integer in 1..28.")
+    if after >= through:
+        return []
+    out = []
+    if weekday is not None:
+        delta = (weekday - after.isoweekday()) % 7 or 7
+        if (through - after).days < delta:
+            return []
+        current = after + timedelta(days=delta)
+        while True:
+            out.append(current)
+            if (through - current).days < 7:
+                break
+            current = current + timedelta(days=7)
+        return out
+    year, month = after.year, after.month
+    if after.day >= month_day:
+        if month == 12:
+            if year == date.max.year:
+                return []
+            year, month = year + 1, 1
+        else:
+            month += 1
+    current = date(year, month, month_day)
+    while current <= through:
+        out.append(current)
+        if month == 12:
+            if year == date.max.year:
+                break
+            year, month = year + 1, 1
+        else:
+            month += 1
+        current = date(year, month, month_day)
+    return out
 
 
 def monthly_opportunities(today, deadline):

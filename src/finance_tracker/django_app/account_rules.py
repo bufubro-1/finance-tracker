@@ -12,6 +12,15 @@ DEFAULT_REPORTING_CURRENCY = "USD"
 DEFAULT_TIMEZONE = "Europe/Istanbul"
 PROTOTYPE_SCALE = 2
 ACCOUNT_UNITS = {"TRY": "TL", "USD": "USD", "EUR": "EUR", "gold": "Gram altın"}
+WEEKDAY_LABELS = {
+    1: "Pazartesi",
+    2: "Salı",
+    3: "Çarşamba",
+    4: "Perşembe",
+    5: "Cuma",
+    6: "Cumartesi",
+    7: "Pazar",
+}
 MAX_MINOR = 2**63 - 1
 MAX_NAME_LENGTH = 100
 MAX_QUANTITY = Decimal("1e30")  # first value that no longer fits NUMERIC(38, 8)
@@ -30,6 +39,17 @@ def clean_account_name(value):
 
 def account_name_key(name):
     return clean_account_name(name).casefold()
+
+
+def clean_flow_name(value):
+    if not isinstance(value, str):
+        raise ValueError("Bir akış adı girin.")
+    name = value.strip()
+    if not name or len(name) > MAX_NAME_LENGTH:
+        raise ValueError("1 ile 100 karakter arasında bir akış adı girin.")
+    if any(unicodedata.category(char).startswith("C") for char in name):
+        raise ValueError("Akış adı kontrol karakteri veya görünmez karakter içeremez.")
+    return name
 
 
 def validate_currency(value):
