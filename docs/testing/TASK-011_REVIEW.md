@@ -29,7 +29,7 @@ No new dependency.
 | Full suite with `FINANCE_TRACKER_REQUIRE_POSTGRES=1` (PostgreSQL 17) | PASSED | 720 passed after the last code change. |
 | Migration check, `git diff --check` | PASSED | The suite runs the migration check. 0013 also ran backward and forward on SQLite and PostgreSQL. No whitespace errors. |
 | Mutations by the orchestrator | PASSED | 11 of 12 caught: overdue boundary, replay, ownership, stale versions, closed goals, lost create race, trigger. The survivor removed the posting of due flows from Hedefler, which shows no balance yet; TASK-029 adds that test. |
-| Browser check | PARTIAL | The implementer checked the pages at 320 px with the longest name and largest amount. The signed-in pass runs with TASK-013, because it changes the same pages. |
+| Browser check | PASSED | Signed in on the loopback prototype with synthetic data, together with [TASK-013](TASK-013_REVIEW.md): 320, 375 and 1024 px, light and dark, without sideways scrolling or console errors. |
 
 The only existing test that changed is the route list in `test_admin.py`, which gained the four routes.
 

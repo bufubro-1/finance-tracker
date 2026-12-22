@@ -6,18 +6,19 @@
 <p class="balance"><span class="currency">{{ currency }}</span> {{ goal.target }}</p>
 <p class="muted">Son tarih: {{ goal.target_date|date:"Y-m-d" }}{% if goal.overdue %} <span class="badge-stale">Süresi geçti</span>{% endif %}</p>
 <p><a class="row-action" href="{% url 'goals' %}">Hedeflere dön</a></p>
-{% include 'prototype/goal_card.html' with progress_only=True %}
 {% if saved %}<div class="success-state" role="status">Değişiklikler kaydedildi.</div>{% endif %}
+{% include 'prototype/goal_card.html' with progress_only=True %}
 {% if goal.is_closed %}
 {% if form.errors or accounts_error %}<div class="form-errors" role="alert" tabindex="-1"><p>Kapatılmış hedef düzenlenemez.</p></div>{% endif %}
 <p class="muted">Bu hedef kapatıldı; düzenlenemez ve yeniden açılamaz.</p>
 {% else %}
 <section class="creation-panel" id="hesaplar" aria-labelledby="accounts-heading">
   <h2 id="accounts-heading">Hesapları bağla</h2>
-  {% if accounts_error %}<div class="form-errors" role="alert" tabindex="-1"><p>{{ accounts_error }}</p>{% if reopen %}<p><a class="row-action" href="{% url 'goal_detail' goal.id %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
+  {% if accounts_error %}<div class="form-errors" id="hesap-hatasi" role="alert" tabindex="-1"><p>{{ accounts_error }}</p>{% if reopen %}<p><a class="row-action" href="{% url 'goal_detail' goal.id %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
   <p class="muted">Hesap tüm değeriyle sayılır ve aynı anda tek bir hedefe bağlanabilir. Paranız kilitlenmez.</p>
   {% if account_options %}
-  <form method="post" action="{% url 'set_goal_accounts' goal.id %}" class="account-form">
+  {# The fragment leads to an id that only a refused page has: the browser keeps it over the redirect of a saved form. #}
+  <form method="post" action="{% url 'set_goal_accounts' goal.id %}#hesap-hatasi" class="account-form">
     {% csrf_token %}
     <input type="hidden" name="expected_version" value="{{ accounts_version }}">
     <fieldset class="account-options">
@@ -50,9 +51,9 @@
 <section class="creation-panel" aria-label="Hedefi kapat">
   <details class="overview-table"{% if close_error %} open{% endif %}>
     <summary>Hedefi kapat</summary>
-    {% if close_error %}<div class="form-errors" role="alert" tabindex="-1"><p>{{ close_error }}</p>{% if reopen %}<p><a class="row-action" href="{% url 'goal_detail' goal.id %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
+    {% if close_error %}<div class="form-errors" id="kapatma-hatasi" role="alert" tabindex="-1"><p>{{ close_error }}</p>{% if reopen %}<p><a class="row-action" href="{% url 'goal_detail' goal.id %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
     <p class="muted">Kapatılan hedef düzenlenemez ve yeniden açılamaz. Bağlı hesaplar serbest kalır; hesaplarınız ve bakiyeleriniz değişmez.</p>
-    <form method="post" action="{% url 'close_goal' goal.id %}">
+    <form method="post" action="{% url 'close_goal' goal.id %}#kapatma-hatasi">
       {% csrf_token %}
       <input type="hidden" name="expected_version" value="{{ goal.version }}">
       <button class="logout-button" type="submit">Hedefi kapat</button>

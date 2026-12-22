@@ -182,7 +182,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-019.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Gap 1.00 over three opportunities rounds upward to 0.34 at scale 2; funded gives zero; overdue underfunded gives overdue, not division by zero; incomplete valuation qualifies the result.
-- **Status:** Planned — Not Executed as a whole case; not accepted. Scoped subset exercised by [TASK-002](TASK-002_REVIEW.md): pure `indicative_monthly_saving` only (0.34 ceiling, funded, overdue, deadline today, qualified); no goals, accounts or UI.
+- **Status:** Exercised by [TASK-002](TASK-002_REVIEW.md) (pure rule) and [TASK-013](TASK-013_REVIEW.md) (goals, accounts and pages); owner acceptance pending.
 
 ### TC-020 — Savings explanations
 

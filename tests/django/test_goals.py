@@ -1,4 +1,5 @@
-"""TASK-011 and TASK-029: savings goals, linked accounts, progress and pages (TC-012/016/018/071, SQLite)."""
+"""TASK-011, TASK-029 and TASK-013: savings goals, linked accounts, progress, monthly saving and pages
+(TC-012/016/018/019/071, SQLite)."""
 
 SETUP = r'''
 import re, secrets
@@ -753,4 +754,121 @@ def visit(name, path):
     assert points and points[-1] == 125000, (path, points)
 visit("list", "/hedefler/")
 visit("detail", "/hedefler/{}/")
+''')
+
+
+SAVING = r'''
+def saving(item, clock=CLOCK):
+    return shown(item, "status", "monthly", "months", clock=clock)
+def overdue(item, clock=CLOCK):
+    return next(entry for entry in listed(clock=clock)["active"] if entry["id"] == item.pk)["overdue"]
+'''
+
+
+def test_monthly_saving_rounds_up_over_the_months_left(run_django, migrated_prototype):
+    run_django(SETUP + SAVING + r'''
+acc = account(); item = goal(target="1001.00", target_date=date(2027, 2, 1)).goal
+assert progress(item) == {"linked": False}  # nothing linked, so nothing to suggest
+link(item, acc)
+assert saving(item) == ("plan", "0.34", 3) and shown(item, "remaining") == ("1.00",)  # 1.00 over three months
+item = edit(item, version=2, target="1001.00", target_date=date(2026, 12, 20))
+assert saving(item) == ("plan", "1.00", 1) and not overdue(item)  # a deadline today still leaves this month
+archive(acc)  # all archived is a known zero, so the suggestion covers the whole target
+assert saving(item) == ("plan", "1,001.00", 1) and shown(item, "archived") == (["Ana"],)
+''')
+
+
+def test_monthly_saving_follows_the_owners_local_day(run_django, migrated_prototype):
+    run_django(SETUP + SAVING + r'''
+acc = account(); item = goal(target="1001.00", target_date=date(2027, 1, 1)).goal
+link(item, acc)
+# 21:30 UTC on 31 December is already 1 January in Istanbul: one month fewer.
+assert saving(item, at(2026, 12, 31, 20, 59)) == ("plan", "0.50", 2)
+assert saving(item, at(2026, 12, 31, 21, 30)) == ("plan", "1.00", 1)
+assert saving(item, at(2027, 1, 1, 20, 59)) == ("plan", "1.00", 1) and not overdue(item, at(2027, 1, 1, 20, 59))
+assert saving(item, at(2027, 1, 1, 21, 30)) == ("overdue", None, None) and overdue(item, at(2027, 1, 1, 21, 30))
+''')
+
+
+def test_a_funded_goal_is_never_overdue(run_django, migrated_prototype):
+    run_django(SETUP + SAVING + r'''
+acc = account(); item = goal(target="1000.00", target_date=date(2026, 12, 19)).goal
+assert overdue(item)  # nothing linked: the late date is all that is known
+link(item, acc)
+assert saving(item)[0] == "funded" and not overdue(item)
+flow(acc, "withdraw", "0.01")
+assert saving(item) == ("overdue", None, None) and overdue(item) and shown(item, "remaining") == ("0.01",)
+item = edit(item, version=2, target="999.99", target_date=date(2027, 6, 1))
+assert saving(item)[0] == "funded" and not overdue(item)
+''')
+
+
+def test_no_monthly_saving_without_a_known_value_or_an_open_goal(run_django, migrated_prototype):
+    run_django(SETUP + SAVING + r'''
+limit = "92233720368547758.07"
+euro, big, more = account(name="Euro", unit="EUR", amount="10"), account(name="Bir", amount=limit), account(name="İki")
+item = goal(target=limit, target_date=date(2020, 1, 1)).goal
+link(item, euro); assert shown(item, "percent", "status") == (None, None) and overdue(item)
+link(item, big, more); assert shown(item, "overflow", "status") == (True, None)
+close_goal(owner, goal_id=item.pk, expected_version=3, clock=CLOCK)
+entry, = listed()["closed"]
+assert entry["progress"] is None and not entry["overdue"]
+''')
+
+
+def test_pages_show_the_monthly_saving_and_what_qualifies_it(run_django, migrated_prototype):
+    run_django(WEB + r'''
+from unittest.mock import patch
+cash, euro, gold = account(), account(name="Euro", unit="EUR", amount="10"), account(name="Altın", unit="gold", amount="1")
+item = goal(target="1001.00", target_date=date(2027, 2, 1)).goal
+PLAN, NOTE = "Aylık önerilen birikim: USD 0.34 · 3 ay", "Yalnızca göstergedir; gelirinizi ve yatırım getirisini hesaba katmaz."
+FUNDED, LATE, LEFT = "Hedefe ulaşıldı", "Süresi geçti", "Kalan: USD"
+MISSING, OLD = "Eksik değerlerle hesaplandı", "Eski fiyatlarla hesaplandı"
+def check(yes, no):
+    for path in ("/", "/hedefler/", f"/hedefler/{item.pk}/"):
+        with patch("finance_tracker.django_app.views.utc_now", CLOCK):
+            html = page(path)
+        text = " ".join(re.sub(r"<[^>]+>", "", html.split("<main", 1)[1]).split())
+        for fact in yes:
+            assert text.count(fact) == 1, (path, fact, text)
+        for fact in no:
+            assert fact not in text, (path, fact, text)
+def change(target, day):
+    edit(item, version=row(item.pk)["version"], target=target, target_date=day)
+SUGGESTION = "Aylık önerilen birikim"
+check(["Hesap bağlayın"], [SUGGESTION, NOTE, FUNDED, LATE, MISSING, OLD])
+link(item, cash); check([PLAN, NOTE, LEFT + " 1.00"], [FUNDED, LATE, MISSING, OLD])
+link(item, cash, euro); check([PLAN, NOTE, MISSING], [OLD])
+latest = price(euro, "0.01", date(2026, 12, 1))
+change("1001.10", date(2027, 2, 1)); check([PLAN, NOTE, OLD], [MISSING])
+link(item, cash, euro, gold); check([PLAN, NOTE, OLD, MISSING], [FUNDED])
+change("1001.10", date(2026, 12, 19))
+check(["Süresi geçti · kalan USD 1.00", "USD 1.00", OLD, MISSING], [SUGGESTION, NOTE, FUNDED, LEFT])
+change("1000.00", date(2026, 12, 19))
+check([FUNDED, OLD, MISSING], [SUGGESTION, NOTE, LATE, LEFT])
+link(item, cash); check([FUNDED], [SUGGESTION, NOTE, LATE, LEFT, OLD, MISSING])
+link(item, euro); check([LATE + " · kalan USD 999.90", OLD], [MISSING, LEFT])
+close_goal(owner, goal_id=item.pk, expected_version=row(item.pk)["version"], clock=CLOCK)
+for path in ("/hedefler/", f"/hedefler/{item.pk}/"):
+    html = page(path)
+    assert not any(fact in html for fact in (SUGGESTION, NOTE, FUNDED, LATE))
+''')
+
+
+def test_a_refused_form_leads_to_its_message_and_a_saved_one_to_the_top(run_django, migrated_prototype):
+    run_django(WEB + r'''
+account(); item = goal().goal
+detail = f"/hedefler/{item.pk}/"
+def section(html, action):
+    """The section with this form, and the fragment its action leads to."""
+    found, = [part for part in re.findall(r"<section.*?</section>", html, re.S) if f'action="{action}#' in part]
+    return found, re.search(rf'action="{action}#([^"]+)"', found)[1]
+for action, done in ((detail + "hesaplar/", detail + "?saved=1"), (detail + "kapat/", "/hedefler/?closed=1")):
+    refused, target = section(posted(action, {}), action)
+    assert re.search(rf'id="{target}"[^>]*role="alert"', refused), action
+    # The browser keeps the fragment over the redirect. The saved page has no such id, so it opens at its message on top.
+    html = page(done)
+    assert 'role="status"' in html and f'id="{target}"' not in html and f'id="{target}"' not in page(detail), action
+html = page(detail + "?saved=1")  # above the progress block, which fills a small first screen
+assert html.index("Değişiklikler kaydedildi.") < html.index('class="goal-progress"')
 ''')

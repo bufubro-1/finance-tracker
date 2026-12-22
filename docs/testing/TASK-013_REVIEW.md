@@ -1,0 +1,47 @@
+# TASK-013 review — Indicative saving projections
+
+Status: **In Review. Independent technical review Approve in round 1. Owner acceptance is pending in the joint review under [DEC-053](../DECISION_LOG.md#dec-053-goal-placement-archived-links-and-joint-review).**
+
+## Scope
+
+- Task: [TASK-013](../planning/BACKLOG.md), planned `v0.25.0`, FR-019.
+- Branch `feat/TASK-013-saving-projections`, baseline `ef64bc8`, on top of [TASK-029](TASK-029_REVIEW.md).
+- Pipeline under DEC-053: Claude orchestrator; implementer Claude Opus subagent; reviewer a fresh read-only Claude Sonnet subagent.
+
+## Change summary
+
+| Area | Change |
+|---|---|
+| Suggestion | A goal with linked accounts shows **Aylık önerilen birikim** and the number of months, on Genel Bakış, Hedefler and the goal page. The amount is the remaining value divided by the months including this one and the deadline month, rounded up to the minor unit. The rule is the one accepted with [TASK-002](TASK-002_REVIEW.md). |
+| Meaning | A sentence says that the figure is only indicative and ignores income and investment returns. |
+| Reached | **Hedefe ulaşıldı** without an amount. A reached goal is not called overdue, also after its date. |
+| Overdue | **Süresi geçti** with the remaining amount and no monthly figure. |
+| Qualified | Missing values and old prices each have their own note. |
+| No suggestion | Without linked accounts, when no value is known, above the supported limit, and for closed goals. |
+| Forms | A refused account or close form now leads to its message without JavaScript, and the saved message stands above the progress. |
+| Records | CURRENT_ARCHITECTURE, TC-019, BACKLOG, package version 0.25.0. |
+
+No schema change and no new dependency. Nothing is stored; the figure is computed when a page is read.
+
+## Evidence
+
+| Check | Result | Details |
+|---|---|---|
+| Full suite with `FINANCE_TRACKER_REQUIRE_POSTGRES=1` (PostgreSQL 17) | PASSED | 761 passed. |
+| Migration check, `git diff --check` | PASSED | No model change; the suite runs the migration check. No whitespace errors. |
+| Mutations by the orchestrator | PASSED | 9 of 9 caught: reached goals, remaining amount, local day, rounding, both notes, the indicative sentence, overdue goals and the form fragment. |
+| Browser check | PASSED | Signed in on the loopback prototype with synthetic data and the price provider off: reached, running, overdue, incomplete and unlinked goals at 320, 375 and 1024 px, light and dark, without sideways scrolling or console errors. Releasing and linking an account, a withdrawal that lowers the progress, archiving and closing worked on the pages. |
+
+No existing assertion changed.
+
+## Review rounds
+
+| Round | Reviewer | Outcome |
+|---|---|---|
+| 1 | Independent review | **Approve** with Minor findings, listed under Limitations. |
+
+## Limitations
+
+- When the linked amounts together pass the supported limit, the progress is unknown and a late goal keeps **Süresi geçti**, although it is reached.
+- The rule reports whether its input was complete, but the pages read the two reasons directly, and no test checks that flag.
+- A refused **Hedefi düzenle** form opens at the top of the page.

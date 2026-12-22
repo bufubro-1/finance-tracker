@@ -20,8 +20,18 @@
     <progress max="1000" value="{{ progress.tenths }}" aria-label="{{ goal.name }} ilerlemesi" aria-valuetext="{{ progress.percent }}"></progress>
     <p><strong>{{ progress.percent }}</strong>{% if progress.incomplete %} · Bilinen değerlerle{% endif %}</p>
     <p>Bağlı hesaplar: {{ currency }} {{ progress.known }}</p>
-    <p>Kalan: {{ currency }} {{ progress.remaining }}</p>
+    {% if progress.status == 'funded' %}
+    <p><strong>Hedefe ulaşıldı</strong></p>
     {% if progress.excess %}<p>Hedefin üzerinde: {{ currency }} {{ progress.excess }}</p>{% endif %}
+    {% elif progress.status == 'overdue' %}
+    <p>Süresi geçti · kalan {{ currency }} {{ progress.remaining }}</p>
+    {% else %}
+    <p>Kalan: {{ currency }} {{ progress.remaining }}</p>
+    <p>Aylık önerilen birikim: {{ currency }} {{ progress.monthly }} · {{ progress.months }} ay</p>
+    <p class="muted">Yalnızca göstergedir; gelirinizi ve yatırım getirisini hesaba katmaz.</p>
+    {% endif %}
+    {% if progress.incomplete %}<p class="muted">Eksik değerlerle hesaplandı</p>{% endif %}
+    {% if progress.stale %}<p class="muted">Eski fiyatlarla hesaplandı</p>{% endif %}
     {% endif %}
     {% if progress.stale %}<p><span class="badge-stale">Eski fiyat</span></p>{% endif %}
     {% if progress.archived %}<p class="muted">Arşivde, sayılmıyor: {{ progress.archived|join:", " }}</p>{% endif %}

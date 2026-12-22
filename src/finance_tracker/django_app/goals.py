@@ -7,7 +7,7 @@ from uuid import UUID
 
 from django.db import IntegrityError, OperationalError, transaction
 
-from finance_tracker.finance_rules import goal_progress
+from finance_tracker.finance_rules import goal_progress, indicative_monthly_saving
 
 from .account_rules import clean_goal_name, format_minor
 from .models import Account, Goal, GoalAccountLink, UserSettings
@@ -211,18 +211,23 @@ def _progress(goal, links, overview):
             archived.append(link.account.name)
         else:
             parts.append(None)  # changed after the overview was read, so unknown and not zero
-    facts = {"linked": True, "percent": None, "overflow": False, "stale": stale, "archived": archived}
+    facts = {"linked": True, "percent": None, "overflow": False, "stale": stale, "archived": archived, "status": None}
     if parts and all(part is None for part in parts):
         return facts
     try:
         result = goal_progress(goal.target_minor, parts)
     except ValueError:
         return facts | {"overflow": True}
+    saving = indicative_monthly_saving(
+        goal.target_minor, result.known_minor, overview["today"], goal.target_date,
+        valuation_complete=result.unknown_count == 0 and not stale,
+    )
     return facts | {
         "percent": f"%{Decimal(result.tenths).scaleb(-1)}", "tenths": result.tenths,
         "known": format_minor(result.known_minor), "remaining": format_minor(result.remaining_minor),
         "excess": format_minor(result.excess_minor) if result.excess_minor else None,
-        "incomplete": result.unknown_count > 0,
+        "incomplete": result.unknown_count > 0, "status": saving.status.value, "months": saving.opportunities,
+        "monthly": None if saving.amount_minor is None else format_minor(saving.amount_minor),
     }
 
 
@@ -238,13 +243,14 @@ def goal_list(owner, *, overview):
     for goal in goals:
         is_closed = goal.closed_at is not None
         own = links.get(goal.pk, [])
+        progress = None if is_closed else _progress(goal, own, overview)
         (closed if is_closed else active).append({
             "id": goal.pk, "name": goal.name, "target": format_minor(goal.target_minor),
             "target_date": goal.target_date, "is_closed": is_closed,
-            "overdue": not is_closed and goal.target_date < overview["today"],
+            "overdue": not is_closed and goal.target_date < overview["today"] and progress.get("status") != "funded",
             "version": goal.version,
             "accounts": [{"id": link.account_id, "name": link.account.name} for link in own],
-            "progress": None if is_closed else _progress(goal, own, overview),
+            "progress": progress,
         })
     return {"active": active, "closed": closed}
 

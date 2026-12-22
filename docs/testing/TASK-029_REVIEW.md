@@ -32,7 +32,7 @@ No new dependency.
 | Concurrency on PostgreSQL | PASSED | Two goals race for one account: one wins, the other gets a normal error. Closing against linking leaves no open link. |
 | Backup and restore | PASSED | The recovery fixture now holds a goal with a linked account per owner, so the existing round trip covers both tables. |
 | Mutations by the orchestrator | PASSED | 17 of 18 caught: closing, archive, unknown and old values, ownership, replay, stale versions, taken accounts, overflow, rounding, refused forms. The survivor changes nothing: it drops a second owner filter that the goal, the account and the foreign keys already enforce. |
-| Browser check | PARTIAL | The implementer checked the pages at 320 px in both themes with the longest names and largest amounts. The signed-in pass runs with TASK-013. |
+| Browser check | PASSED | Signed in on the loopback prototype with synthetic data, together with [TASK-013](TASK-013_REVIEW.md): 320, 375 and 1024 px, light and dark, without sideways scrolling or console errors. |
 
 No existing assertion changed. The route lists in `test_admin.py` gained one route.
 
