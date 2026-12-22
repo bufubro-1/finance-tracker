@@ -92,9 +92,10 @@
   </section>
   {% endif %}
   <section class="hub-card" aria-labelledby="goal-card-heading">
-    <header><h2 id="goal-card-heading">Hedefler</h2><a href="{% url 'goals' %}">{% if goals.active|length > 4 %}Tümü ({{ goals.active|length }})<span class="sr-only"> hedef</span>{% else %}Hedefler{% endif %}<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></a></header>
+    <header><h2 id="goal-card-heading">Hedefler</h2><a href="{% url 'goals' %}">{% if goals.active|length > nearest_goals|length %}Tümü ({{ goals.active|length }})<span class="sr-only"> hedef</span>{% else %}Hedefler{% endif %}<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></a></header>
     {% if goals.active %}
-    <ul class="goal-bars">{% for goal in goals.active|slice:":4" %}{% include 'prototype/goal_row.html' %}{% endfor %}</ul>
+    <ul class="goal-bars">{% for goal in nearest_goals %}{% include 'prototype/goal_row.html' %}{% endfor %}</ul>
+    {% if has_suggestion %}<p class="muted">Yalnızca göstergedir; gelirinizi ve yatırım getirisini hesaba katmaz.</p>{% endif %}
     {% else %}
     <p class="muted">Etkin hedef yok.</p>
     {% endif %}

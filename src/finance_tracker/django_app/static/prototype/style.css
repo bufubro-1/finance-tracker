@@ -147,9 +147,9 @@ main:has(> .hub) { max-width: 120rem; padding-top: 1rem; }
   .door-text { flex: 1; }
   .door-text strong { font-size: 1.1rem; }
 }
-.hub-notes { display: grid; gap: .5rem; }
+.hub-notes { display: flex; flex-wrap: wrap; gap: .5rem; }
 .hub-notes:not(:has(p)) { display: none; }
-.hub-notes p { padding: .5rem 1rem; border-radius: var(--ft-radius-sm); background: var(--ft-warn-bg); color: var(--ft-warn-text); font-size: .9rem; }
+.hub-notes p { flex: 1 1 auto; padding: .5rem 1rem; border-radius: var(--ft-radius-sm); background: var(--ft-warn-bg); color: var(--ft-warn-text); font-size: .9rem; }
 .hub-notes a { color: inherit; font-weight: 600; }
 .hub-notes .badge-stale { margin-left: 0; padding-left: 0; }
 .hub-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 1rem; }
@@ -168,7 +168,7 @@ main:has(> .hub) { max-width: 120rem; padding-top: 1rem; }
 /* A full list uses the height of its neighbours; a short one stays together at the top. */
 @media (min-width: 1360px) { :is(.account-bars, .goal-bars):has(> :nth-child(4)) { flex: 1; align-content: space-between; } }
 :is(.account-bars, .goal-bars) li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: .15rem; line-height: 1.45; }
-.account-bars + p { margin-top: .4rem; }
+:is(.account-bars, .goal-bars) + p { margin-top: .4rem; font-size: .82rem; }
 .bar-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 .75rem; }
 :is(.account-bars, .goal-bars) small { font-size: .82rem; color: var(--ft-muted); }
 .hub .hub-card progress { height: 10px; margin: 0; border: 0; }

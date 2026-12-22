@@ -49,7 +49,7 @@ from .services import (
     utc_now, wealth_chart,
 )
 
-HUB_ACCOUNTS = 5  # the main screen shows the largest ones and links to the rest
+HUB_ACCOUNTS, HUB_GOALS = 5, 4  # the main screen shows the largest accounts and nearest goals and links to the rest
 
 
 @never_cache
@@ -183,9 +183,11 @@ def dashboard(request):
     overview = recorded_accounts(request.user, clock=utc_now)
     cards = {card["id"]: card for card in overview["accounts"]}
     largest = sorted(overview["account_slices"], key=lambda item: item["minor"], reverse=True)[:HUB_ACCOUNTS]
+    goals = goal_list(request.user, overview=overview)
     return render(request, "prototype/dashboard.html", {
         "active_page": "dashboard", "history": wealth_chart(request.user),
-        "goals": goal_list(request.user, overview=overview), **overview,
+        "goals": goals, "nearest_goals": goals["active"][:HUB_GOALS], **overview,
+        "has_suggestion": any(goal["progress"].get("status") == "plan" for goal in goals["active"][:HUB_GOALS]),
         "largest_accounts": [item | {"unit_balance": cards[item["id"]]["unit_balance"]} for item in largest],
         "unvalued_count": len(cards) - len(overview["account_slices"]),
         "needs_prices": any(not card["is_reporting"] for card in cards.values()),

@@ -911,9 +911,11 @@ limit = "92233720368547758.07"
 cash, euro = account(), account(name="Euro", unit="EUR", amount="10")
 item = goal(name="<b>Ev</b>", target="1001.00", target_date=date(2027, 2, 1)).goal
 detail = f"/hedefler/{item.pk}/"
+INDICATIVE = "Yalnızca göstergedir; gelirinizi ve yatırım getirisini hesaba katmaz."
 def only():
-    (href, text, bar), = hub()[1]
+    _, ((href, text, bar),), whole = hub()
     assert href == detail and text.startswith("<b>Ev</b> "), (href, text)
+    assert whole.count(INDICATIVE) == ("Aylık öneri" in text), whole  # said once, and only beside a suggestion
     return text.removeprefix("<b>Ev</b> "), bar
 def change(target, day):
     edit(item, version=row(item.pk)["version"], target=target, target_date=day, name="<b>Ev</b>")
@@ -947,14 +949,15 @@ assert only() == (f"Süresi geçti %0.0 Kalan USD 1,001.00 · {NOTE} Hedef USD 1
 
 def test_hub_shows_the_four_nearest_goals(run_django, migrated_prototype):
     run_django(HUB + r'''
-account(); account(other)
+cash = account(); account(other)
 goal(other, name="YABANCI")
 head, rows, text = hub()
 assert rows == [] and "Etkin hedef yok" in text and head == "Hedefler"
 made = {day: goal(name=f"Hedef {day}", target_date=date(2027, 1, day)).goal for day in (4, 2, 3, 1)}
 head, rows, text = hub()
 assert [row[0] for row in rows] == [f"/hedefler/{made[day].pk}/" for day in (1, 2, 3, 4)] and head == "Hedefler"
-goal(name="Son", target_date=date(2028, 1, 1))
+link(goal(name="Son", target="2000.00", target_date=date(2028, 1, 1)).goal, cash)  # its suggestion is not on this page
 head, rows, text = hub()
+assert "göstergedir" not in text
 assert len(rows) == 4 and head == "Tümü (5) hedef" and "Son" not in text and "YABANCI" not in text
 ''')
