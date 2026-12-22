@@ -227,7 +227,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-008A — Manual prices and current wealth
 
-- **Type / priority / status:** Executable leaf / Must / In Progress.
+- **Type / priority / status:** Executable leaf / Must / Ready for owner review. See the [TASK-008A review](../testing/TASK-008A_REVIEW.md).
 - **WBS / estimate:** 3.1.1 / 6 h, focused tests and notes included.
 - **Dependencies:** TASK-004B, TASK-002.
 - **Related requirements:** FR-005, FR-011, FR-012, FR-050, NFR-012; applicable tests in RTM.
@@ -259,7 +259,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 - **Dependencies:** TASK-008B, TASK-028.
 - **Related requirements:** FR-011, FR-015, FR-039, FR-044, FR-050; applicable tests in RTM.
 - **Acceptance criteria:** Freeze coherent snapshot values and provenance, not a transaction-ledger reconstruction; missing past data stays missing; comparable interval residual only with valid completeness assertion and source revisions.
-- **Decision gates:** None. How automatic postings dated in the past appear in history is settled at preparation.
+- **Decision gates:** None. Two points are settled at preparation: how automatic postings dated in the past appear in history, and how movements in another unit count as contributions, since TASK-008A prices holdings but does not convert movements.
 
 ### TASK-011 — Goal lifecycle
 

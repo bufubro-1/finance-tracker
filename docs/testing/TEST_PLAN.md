@@ -70,7 +70,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-005.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Future, nonfinite or invalid prices fail; historical valuations never use a price effective after the valuation date.
-- **Status:** Planned — Not Executed.
+- **Status:** Executed for [TASK-008A](TASK-008A_REVIEW.md) — Passed; owner acceptance pending.
 
 ### TC-006 — Holding transactions
 
@@ -118,7 +118,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-011.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Unpriced holdings make totals incomplete; carrying a value forward does not refresh it; missing values never become assumed zero.
-- **Status:** Planned — Not Executed.
+- **Status:** Executed for [TASK-008A](TASK-008A_REVIEW.md) — Passed; owner acceptance pending.
 
 ### TC-012 — Tracked wealth totals
 
@@ -126,7 +126,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-012.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Cash 1000 plus 10 units priced at 20 equals 1200; goal links add nothing; liabilities are explicitly excluded; incomplete totals are qualified.
-- **Status:** Planned — Not Executed as a whole case; not accepted. Scoped subset exercised by [TASK-002](TASK-002_REVIEW.md): pure `total_wealth`/`holding_value_minor` rules only (cash 1000 + 10×20 = 1200, missing never zero, qualified totals); no persistence, ownership, goal links or UI.
+- **Status:** Executed for [TASK-008A](TASK-008A_REVIEW.md) except goal links, which wait for TASK-029 — Passed; owner acceptance pending. The pure rules were exercised by [TASK-002](TASK-002_REVIEW.md).
 
 ### TC-013 — Monthly cash-flow reporting
 
@@ -606,7 +606,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-050, FR-011.
 - **Setup and steps:** Carry forward observations, view pages, confirm profile unchanged, omit prices and generate snapshot/report.
 - **Expected result:** Independent dates and missing/stale flags persist; only explicit review refreshes review time.
-- **Status:** Planned — Not Executed.
+- **Status:** Executed for [TASK-008A](TASK-008A_REVIEW.md) for prices and holdings; the profile and snapshot/report steps wait for their tasks — Passed; owner acceptance pending.
 
 ### TC-073 — Sanitized health
 
