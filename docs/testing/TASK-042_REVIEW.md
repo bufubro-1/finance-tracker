@@ -1,6 +1,6 @@
 # TASK-042 review — Automatic recurring flows
 
-Status: **Ready for owner review; independent review Approve in round 2. The owner reviews TASK-042, TASK-043 and TASK-008A together at the end, under DEC-049. Not merged, pushed or tagged.**
+Status: **Accepted by the owner on 2026-12-22 in the joint review under DEC-049; independent review Approve in round 2.**
 
 ## Scope
 
