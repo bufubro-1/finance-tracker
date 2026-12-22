@@ -631,36 +631,50 @@ link(item, big, more); assert shown(item, "percent", "overflow") == (None, True)
 for path in ("/", "/hedefler/", f"/hedefler/{item.pk}/"):
     html = page(path)
     assert "desteklenen sınırı aşıyor" in html and "<progress" not in html, path
+# An old price is named although there is no percent it could qualify.
+euro = account(name="Euro", unit="EUR", amount="10"); price(euro, "20", date(2026, 12, 1))
+link(item, big, euro); assert shown(item, "percent", "overflow", "stale") == (None, True, True)
+for path in ("/hedefler/", f"/hedefler/{item.pk}/"):
+    section = re.search(r'<div class="goal-progress">.*?</div>', page(path), re.S)[0]
+    assert section.count('<span class="badge-stale">Eski fiyat</span>') == 1 and "hesaplandı" not in section, path
 ''')
 
 
 def test_progress_is_the_same_on_every_page_with_its_text(run_django, migrated_prototype):
     run_django(WEB + r'''
 cash, euro, stored = account(), account(name="Euro", unit="EUR", amount="10"), account(name="Eski kumbara")
-item = goal(name="<b>Ev</b>", target="3000.00").goal
+item = goal(name="<b>Ev</b>", target="3000.50").goal
 detail = f"/hedefler/{item.pk}/"
 def texts():
     for path in ("/hedefler/", detail):
         html = page(path)
         section = re.search(r'<div class="goal-progress">.*?</div>', html, re.S)[0]
         yield section, " ".join(re.sub(r"<[^>]+>", "", section).split())
+def facts():
+    """The rows of the goal's card on Hedefler."""
+    return re.findall(r"<dt>(.*?)</dt><dd>(.*?)</dd>", re.search(r'<dl class="goal-facts">.*?</dl>', page("/hedefler/"), re.S)[0])
+TARGET = ("Hedef", "USD 3,000.50")
+assert facts() == [TARGET]
 for section, text in texts():
     assert "Hesap bağlayın" in text and "<progress" not in section and f'href="{detail}#hesaplar"' in section
 link(item, euro)
 for section, text in texts():
     assert "değeri bilinmiyor" in text and "<progress" not in section and "0.00" not in text and "%" not in text
+assert facts() == [TARGET, ("Hesaplar", "Euro")]
 link(item, cash, euro, stored); archive(stored)
+assert facts() == [("Biriken", "USD 1,000.00"), TARGET, ("Hesaplar", "Ana, Eski kumbara, Euro")]
 for section, text in texts():
     bar = re.search(r"<progress[^>]*>", section)[0]
     assert 'max="1000"' in bar and 'value="333"' in bar and 'aria-label="&lt;b&gt;Ev&lt;/b&gt; ilerlemesi"' in bar
-    for fact in ("%33.3", "USD 1,000.00", "USD 2,000.00", "Bilinen değerlerle", "Eski kumbara"):
+    for fact in ("%33.3", "USD 1,000.00", "USD 2,000.50", "Bilinen değerlerle", "Eski kumbara"):
         assert fact in text, (fact, text)
     assert "sayılmıyor" in text and "Eski fiyat" not in text and "Hedefin üzerinde" not in text
 price(euro, "250", date(2026, 12, 1))
 for section, text in texts():
-    assert "%100.0" in text and "Hedefin üzerinde: USD 500.00" in text and "Eski fiyat" in text
+    assert "%100.0" in text and "Hedefin üzerinde: USD 499.50" in text and "Eski fiyat" in text
     assert "Bilinen değerlerle" not in text
 close_goal(owner, goal_id=item.pk, expected_version=3)
+assert facts() == [TARGET]
 for path in ("/hedefler/", detail):
     html = page(path)
     assert "goal-progress" not in html and "Hesap bağlayın" not in html and 'name="accounts"' not in html
@@ -905,11 +919,11 @@ def change(target, day):
     edit(item, version=row(item.pk)["version"], target=target, target_date=day, name="<b>Ev</b>")
 assert only() == ("Hesap bağlayın Hedef USD 1,001.00", [])
 link(item, euro); assert only() == ("Bilinmiyor Bağlı hesapların değeri bilinmiyor Hedef USD 1,001.00", [])
-link(item, cash); assert only() == ("%99.9 Ayda USD 0.34 · 3 ay Hedef USD 1,001.00", ["999"])
+link(item, cash); assert only() == ("%99.9 Aylık öneri USD 0.34 · 3 ay Hedef USD 1,001.00", ["999"])
 link(item, cash, euro)
-assert only() == ("%99.9 Ayda USD 0.34 · 3 ay · Bilinen değerlerle Hedef USD 1,001.00", ["999"])
+assert only() == ("%99.9 Aylık öneri USD 0.34 · 3 ay · Bilinen değerlerle Hedef USD 1,001.00", ["999"])
 price(euro, "0.01", date(2026, 12, 1)); change("1001.10", date(2027, 2, 1))
-assert only() == ("Eski fiyat %99.9 Ayda USD 0.34 · 3 ay Hedef USD 1,001.10", ["999"])
+assert only() == ("Eski fiyat %99.9 Aylık öneri USD 0.34 · 3 ay Hedef USD 1,001.10", ["999"])
 change("1001.10", date(2026, 12, 19))
 assert only() == ("Süresi geçti Eski fiyat %99.9 Kalan USD 1.00 Hedef USD 1,001.10", ["999"])
 change("1000.00", date(2026, 12, 19)); link(item, cash)
@@ -917,6 +931,17 @@ assert only() == ("%100.0 Hedefe ulaşıldı Hedef USD 1,000.00", ["1000"])
 link(item); assert only() == ("Süresi geçti Hesap bağlayın Hedef USD 1,000.00", [])  # late although nothing is linked
 change(limit, date(2027, 2, 1)); link(item, account(name="Bir", amount=limit), account(name="İki", amount="0.01"))
 assert only() == (f"Bilinmiyor Bağlı hesapların toplamı desteklenen sınırı aşıyor Hedef USD 92,233,720,368,547,758.07", [])
+# An archived account is not counted, and the row says so in every state.
+NOTE = "Arşivdeki hesap sayılmıyor"
+old, gold = account(name="Eski", amount="700"), account(name="Altın", unit="gold", amount="1")
+change("1001.00", date(2027, 2, 1)); link(item, old, cash); archive(old)
+assert only() == (f"%99.9 Aylık öneri USD 0.34 · 3 ay · {NOTE} Hedef USD 1,001.00", ["999"])
+link(item, old, cash, gold)
+assert only() == (f"%99.9 Aylık öneri USD 0.34 · 3 ay · Bilinen değerlerle · {NOTE} Hedef USD 1,001.00", ["999"])
+link(item, old, gold); assert only() == (f"Bilinmiyor Bağlı hesapların değeri bilinmiyor · {NOTE} Hedef USD 1,001.00", [])
+link(item, old); assert only() == (f"%0.0 Aylık öneri USD 333.67 · 3 ay · {NOTE} Hedef USD 1,001.00", ["0"])
+change("1001.00", date(2026, 12, 19))
+assert only() == (f"Süresi geçti %0.0 Kalan USD 1,001.00 · {NOTE} Hedef USD 1,001.00", ["0"])
 ''')
 
 

@@ -59,6 +59,11 @@ for path in USER_LINKS:
     assert re.findall(r'<a href="([^"]*)" aria-current="page"', html) == [path], path
     assert '<nav class="app-nav" aria-label="Ana gezinme">' in html and "user-shell" in html
     assert "/yonetim/" not in html, path
+    # The skip link lands behind the brand, theme and sign-out controls; on the main screen those are inside main.
+    target = re.search(r'<a class="skip-link" href="#([^"]*)"', html)[1]
+    assert target == ("hub-content" if path == "/" else "content"), (path, target)
+    assert len(re.findall(rf'id="{target}" tabindex="-1"', html)) == 1, path
+    assert html.index('action="/logout/"') < html.index(f'id="{target}"') < html.index("<h2" if path == "/" else "<h1"), path
 for name in ("admin_members", "admin_invitations", "admin_health", "admin_keys"):
     html = as_admin.get(reverse(name)).content.decode()
     links = one_nav(html)
@@ -142,12 +147,16 @@ def figures():
     return dict(band(page("/hedefler/"))[1])
 assert figures() == {"Etkin": "0", "Ulaşılan": "0"}
 cash, euro, more = account(), account(name="Euro", unit="EUR", amount="10"), account(name="Diğer")
+lira, gold = account(name="Lira", unit="TRY", amount="10"), account(name="Altın", unit="gold", amount="1")
+# Hesaplar marks each card with the fixed colour of its type, also without a price.
+assert dict(reversed(pair) for pair in re.findall(r'asset-mark sw-(\w+)".*?<h3>([^<]*)</h3>', page("/accounts/"), re.S)) == {"Euro": "eur", cash.name: "usd", "Diğer": "usd", "Lira": "try", "Altın": "gold"}
 reached, unknown, plan = goal(target="1000.00").goal, goal(name="Bilinmez", target="0.01").goal, goal(name="Yol", target="1000.01").goal
-goal(name="Bağsız")
-link(reached, cash); link(unknown, euro); link(plan, more)
-assert figures() == {"Etkin": "4", "Ulaşılan": "1"}  # an unknown value has not reached anything
+late = goal(name="Geç", target="1000.01", target_date=date(2026, 12, 19)).goal; goal(name="Bağsız")
+link(reached, cash); link(unknown, euro); link(plan, more); link(late, account(name="Az"))
+assert progress(late)["status"] == "overdue"
+assert figures() == {"Etkin": "5", "Ulaşılan": "1"}  # neither an unknown value nor a past deadline has reached anything
 close_goal(owner, goal_id=reached.pk, expected_version=2)
-assert figures() == {"Etkin": "3", "Ulaşılan": "0"}
+assert figures() == {"Etkin": "4", "Ulaşılan": "0"}
 ''')
 
 

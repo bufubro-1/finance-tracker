@@ -392,6 +392,10 @@ html, _ = dashboard()
 assert [text.split(" USD")[0] for text, _ in bars(html)] == [f"Hesap {n}" for n in (6, 5, 4, 3, 2)] and "Tümü (6)" in link(html)
 assert [bar[:2] for _, bar in bars(html)] == [(600, n * 100) for n in (6, 5, 4, 3, 2)]
 assert len(re.findall(r'<th scope="row">', html)) == 6 and "6 kayıtlı deneme hesabı." in html
+# The note counts accounts without a value, not the ones that only have no bar.
+assert "hesabın değeri bilinmiyor" not in card(html, "by-account-heading")
+make(owner, "Altın", "1", "gold")
+assert "1 hesabın değeri bilinmiyor." in card(dashboard()[0], "by-account-heading")
 # The bottom bar of a phone has this link, so the band repeats it on wide screens only.
 assert 'class="button wide-only" href="/accounts/create/"' in html
 ''')

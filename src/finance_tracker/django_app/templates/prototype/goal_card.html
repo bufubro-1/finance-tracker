@@ -5,43 +5,35 @@
     <h3>{{ goal.name }}{% if goal.overdue %} <span class="badge-stale">Süresi geçti</span>{% endif %}</h3>
     <p class="muted">Son tarih: {{ goal.target_date|date:"Y-m-d" }}</p>
   </div>
-{% endif %}{% if goal.progress %}
-  <div class="goal-progress">
-    {% with progress=goal.progress %}
-    {% if not progress.linked %}
-    <p><a class="row-action" href="{% url 'goal_detail' goal.id %}#hesaplar">Hesap bağlayın<span class="sr-only">: {{ goal.name }}</span></a></p>
-    {% elif progress.overflow %}
-    <p>İlerleme bilinmiyor: bağlı hesapların toplamı desteklenen sınırı aşıyor.</p>
-    {% elif progress.percent == None %}
-    <p>İlerleme bilinmiyor: bağlı hesapların değeri bilinmiyor.</p>
-    {% else %}
+{% endif %}{% with progress=goal.progress %}
+  {% if progress %}<div class="goal-progress">{% endif %}
+    {% if progress.percent %}
     <strong class="goal-percent">{{ progress.percent }}</strong>
     <progress max="1000" value="{{ progress.tenths }}" aria-label="{{ goal.name }} ilerlemesi" aria-valuetext="{{ progress.percent }}"></progress>
-    <dl class="goal-facts">
-      <dt>Biriken</dt><dd>{{ currency }} {{ progress.known }}</dd>
+    {% elif progress.overflow %}
+    <p>İlerleme bilinmiyor: bağlı hesapların toplamı desteklenen sınırı aşıyor.</p>
+    {% elif progress.linked %}
+    <p>İlerleme bilinmiyor: bağlı hesapların değeri bilinmiyor.</p>
+    {% elif progress %}
+    <p><a class="row-action" href="{% url 'goal_detail' goal.id %}#hesaplar">Hesap bağlayın<span class="sr-only">: {{ goal.name }}</span></a></p>
+    {% endif %}
+    {% if goal.accounts or not progress_only %}<dl class="goal-facts">
+      {% if progress.percent %}<dt>Biriken</dt><dd>{{ currency }} {{ progress.known }}</dd>{% endif %}
       {% if not progress_only %}<dt>Hedef</dt><dd>{{ currency }} {{ goal.target }}</dd>{% endif %}
-      <dt>Hesaplar</dt><dd>{% for account in goal.accounts %}{{ account.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
-    </dl>
+      {% if goal.accounts %}<dt>Hesaplar</dt><dd>{% for account in goal.accounts %}{{ account.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+    </dl>{% endif %}
     {% if progress.status == 'funded' %}
     <p><strong>Hedefe ulaşıldı</strong>{% if progress.excess %} · Hedefin üzerinde: {{ currency }} {{ progress.excess }}{% endif %}</p>
     {% elif progress.status == 'overdue' %}
     <p>Süresi geçti · kalan {{ currency }} {{ progress.remaining }}</p>
-    {% else %}
+    {% elif progress.status == 'plan' %}
     <p>Kalan: {{ currency }} {{ progress.remaining }} · Aylık önerilen birikim: {{ currency }} {{ progress.monthly }} · {{ progress.months }} ay</p>
     <p class="muted">Yalnızca göstergedir; gelirinizi ve yatırım getirisini hesaba katmaz.</p>
     {% endif %}
     {% if progress.incomplete %}<p class="muted">Bilinen değerlerle · Eksik değerlerle hesaplandı</p>{% endif %}
-    {% if progress.stale %}<p class="muted"><span class="badge-stale">Eski fiyat</span> Eski fiyatlarla hesaplandı</p>{% endif %}
-    {% endif %}
-    {% if progress.stale and not progress.percent %}<p><span class="badge-stale">Eski fiyat</span></p>{% endif %}
+    {% if progress.stale %}<p class="muted"><span class="badge-stale">Eski fiyat</span>{% if progress.percent %} Eski fiyatlarla hesaplandı{% endif %}</p>{% endif %}
     {% if progress.archived %}<p class="muted">Arşivde, sayılmıyor: {{ progress.archived|join:", " }}</p>{% endif %}
-    {% endwith %}
-  </div>
-{% endif %}{% if not progress_only %}
-  {# Without a known percent the block above has no figures. #}
-  {% if not goal.progress.percent %}<dl class="goal-facts">
-    <dt>Hedef</dt><dd>{{ currency }} {{ goal.target }}</dd>
-    {% if goal.accounts %}<dt>Hesaplar</dt><dd>{% for account in goal.accounts %}{{ account.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
-  </dl>{% endif %}
+  {% if progress %}</div>{% endif %}
+{% endwith %}{% if not progress_only %}
   <p class="goal-more"><a class="row-action" href="{% url 'goal_detail' goal.id %}">Ayrıntı<span class="sr-only">: {{ goal.name }}</span><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></a></p>
 </li>{% endif %}

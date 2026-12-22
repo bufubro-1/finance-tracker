@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="{% static 'prototype/style.css' %}">
 </head>
 <body>
-  <a class="skip-link" href="#content">İçeriğe geç</a>
+  <a class="skip-link" href="#{% block skip_target %}content{% endblock %}">İçeriğe geç</a>
   <div class="development-banner">Yerel geliştirme prototipi · Yalnızca örnek veriler · Kişisel bilgi girmeyin</div>
   <div class="app-shell{% if not admin_nav and user.is_authenticated and not user.is_staff and not user.is_superuser %} user-shell{% endif %}">
     {% if admin_nav %}

@@ -1,6 +1,8 @@
 {% extends 'prototype/base.html' %}
 {% load static %}
 {% block title %}Ana ekran{% endblock %}
+{# The top bar is inside main here, so the skip link must land behind it. #}
+{% block skip_target %}hub-content{% endblock %}
 {% block topbar %}{% endblock %}
 {% block content %}
 <div class="hub">
@@ -8,7 +10,7 @@
 <section class="band" data-bs-theme="dark" aria-label="Toplam ve geçmiş">
   {% include 'prototype/topbar.html' %}
   <h1 class="sr-only">Ana ekran</h1>
-  <div class="band-total">
+  <div class="band-total" id="hub-content" tabindex="-1">
     {% if accounts %}
     <h2 id="balance-heading">{% if total_complete %}Toplam kayıtlı bakiye{% else %}Bilinen kayıtlı ara toplam · Eksik{% endif %}</h2>
     {% if not currency %}
