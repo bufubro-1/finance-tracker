@@ -53,11 +53,12 @@ FINANCIAL = {
     "undo_money_flow", "rename_account", "archive_account",
     "create_recurring_flow", "edit_recurring_flow", "stop_recurring_flow",
     "notifications", "mark_notifications_read", "mark_notification_read",
+    "prices", "record_price",
 }
 ADMIN = {"admin_members", "admin_suspend", "admin_reactivate", "admin_invitations",
          "admin_revoke", "admin_health", "admin_keys", "admin_step_up", "admin_remove_key"}
 def path_for(name):
-    kwargs = {"token": "x", "uidb64": "MQ", "pk": member.pk, "flow_pk": 1}
+    kwargs = {"token": "x", "uidb64": "MQ", "pk": member.pk, "flow_pk": 1, "asset_pk": 1}
     pattern = next(p for p in get_resolver().url_patterns if p.name == name)
     return reverse(name, kwargs={key: kwargs[key] for key in pattern.pattern.converters})
 '''
@@ -84,7 +85,7 @@ for name in ADMIN:
         assert client.post(path_for(name)).status_code == 403, name
 for name in FINANCIAL:
     if name in {"rename_account", "archive_account", "undo_money_flow", "stop_recurring_flow",
-                "mark_notifications_read", "mark_notification_read"}:
+                "mark_notifications_read", "mark_notification_read", "record_price"}:
         assert as_admin.get(path_for(name)).status_code == 405, name
         assert as_admin.post(path_for(name), {}).status_code == 403, name
     else:

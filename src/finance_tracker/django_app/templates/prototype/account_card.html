@@ -4,8 +4,8 @@
     <h3>{{ name }}</h3>
     <p class="muted">{% if updated or automatic_date %}{% if balance != None %}Nakit bakiyesi{% else %}Güncel bakiye{% endif %}{% else %}Açılış bakiyesi{% endif %}{% if effective_date %} · {{ effective_date|date:'Y-m-d' }}{% endif %}{% if automatic_date %} · otomatik işlem {{ automatic_date|date:'Y-m-d' }}{% endif %}</p>
     {% if balance != None and holdings %}<ul class="holding-list" aria-label="{{ name }} varlıkları">{% for holding in holdings %}<li>{{ holding }}</li>{% endfor %}</ul>
-    <p class="muted">Varlıkların değeri henüz bilinmiyor.</p>{% elif holdings %}<p class="muted">Değeri henüz bilinmiyor.</p>{% endif %}
+    <p class="muted">Varlıkların değeri henüz bilinmiyor.</p>{% elif holdings and value == None and not price_overflow %}<p class="muted">Değeri henüz bilinmiyor.</p>{% endif %}
     {% if id %}<p><a class="row-action" href="{% url 'account_detail' id %}">Hesap ayrıntıları<span class="sr-only">: {{ name }}</span></a></p>{% endif %}
   </div>
-  {% if balance != None %}<p class="balance"><span class="currency">{{ currency }}</span> {{ balance }}</p>{% elif unit_balance != None %}<p class="balance">{{ unit_balance }}</p>{% else %}<p class="muted">Açılış bakiyesi mevcut değil</p>{% endif %}
+  {% if balance != None %}<p class="balance"><span class="currency">{{ currency }}</span> {{ balance }}</p>{% elif unit_balance != None %}<div class="account-valuation"><p class="balance">{{ unit_balance }}</p>{% if value != None %}<p class="muted">≈ {{ currency }} {{ value }}{% if price_date %} · {{ price_date|date:'Y-m-d' }}{% endif %}{% if stale %} <span class="badge-stale">Eski fiyat</span>{% endif %}</p>{% elif price_overflow %}<p class="muted">Değer desteklenen sınırı aşıyor</p>{% else %}<p class="muted">Fiyat girilmedi</p>{% endif %}</div>{% else %}<p class="muted">Açılış bakiyesi mevcut değil</p>{% endif %}
 </li>

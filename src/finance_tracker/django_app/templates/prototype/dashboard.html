@@ -12,7 +12,7 @@
     <canvas id="overview-chart" role="img" aria-label="{{ chart_summary }}"></canvas>
     {% if currency %}
     <div class="donut-center">
-      {% if chart.slices %}
+      {% if chart.slices and total_balance != None %}
       <span class="donut-currency">{{ currency }}</span>
       <span class="donut-total{% if total_balance|length > 15 %} total-xl{% elif total_balance|length > 9 %} total-lg{% endif %}">{{ total_balance }}</span>
       {% else %}
@@ -22,12 +22,15 @@
     {% endif %}
   </div>
   {% if not currency %}<p>Para birimi desteklenmediği için toplam gösterilemiyor.</p>{% endif %}
+  {% if total_overflow %}<p role="status">Toplam tutar desteklenen sınırı aşıyor; hesap değerleri aşağıda ayrı ayrı gösterilir.</p>{% endif %}
+  {% if has_value_overflow %}<p role="status">Bazı hesapların değeri desteklenen sınırı aştığı için bilinmiyor olarak gösterilir.</p>{% endif %}
   {% if chart.unknown %}<p class="unknown-note"><span class="swatch sw-unknown" aria-hidden="true"></span>Değer bilinmiyor — boyut temsilidir (kesikli dış yay; pay değil, toplama dahil değil)</p>{% endif %}
   <p>{{ account_count }} kayıtlı deneme hesabı.</p>
-  <p class="muted">Yalnızca kayıtlı nakit bakiyelerini içerir; döviz ve altın varlıkları henüz değerlenmez. Bu tutar yeni birikim veya yatırım getirisi değildir. Borçlar dahil değildir.</p>
-  {% if unpriced_holdings %}<p role="status">Fiyatı girilmemiş varlıklar: {{ unpriced_holdings|join:", " }} — fiyat girilince toplama eklenecek.</p>{% endif %}
+  <p class="muted">Kayıtlı nakit bakiyeleri ile fiyatı girilmiş döviz ve altın varlıklarını içerir. Bu tutar yeni birikim veya yatırım getirisi değildir. Borçlar dahil değildir.</p>
+  {% if stale_prices %}<p class="stale-note" role="status"><span class="badge-stale">Eski fiyat</span> {% for item in stale_prices %}{{ item.label }} ({{ item.effective_date|date:"Y-m-d" }}){% if not forloop.last %}, {% endif %}{% endfor %} — 7 günden eski fiyatlarla hesaplandı. <a href="{% url 'prices' %}">Fiyatları güncelle</a></p>{% endif %}
+  {% if unpriced_holdings %}<p role="status">Fiyatı girilmemiş varlıklar: {{ unpriced_holdings|join:", " }} — fiyat girilince toplama eklenecek. <a href="{% url 'prices' %}">Fiyatlar</a></p>{% endif %}
   {% if not cash_complete %}<p role="status">Bazı nakit bilgileri eksik veya desteklenmiyor. Bilinmeyen değerler sıfır kabul edilmez.</p>{% endif %}
-  <p><a class="button" href="{% url 'create_account' %}">Hesap oluştur</a></p>
+  <div class="overview-actions"><a class="button" href="{% url 'create_account' %}">Hesap oluştur</a><a class="row-action" href="{% url 'prices' %}">Fiyatlar</a></div>
   <details class="overview-table">
     <summary>Hesapları tablo olarak göster</summary>
     <div class="table-scroll">
@@ -38,7 +41,7 @@
         {% for account in accounts %}
           <tr>
             <th scope="row"><span class="swatch {% if account.swatch %}sw-{{ account.swatch }}{% else %}sw-unknown{% endif %}" aria-hidden="true"></span><a href="{% url 'account_detail' account.id %}">{{ account.name }}</a></th>
-            <td class="num">{% if account.balance != None %}{{ account.currency }} {{ account.balance }}{% elif account.unit_balance != None %}{{ account.unit_balance }}<br><small>değer bilinmiyor</small>{% else %}değer bilinmiyor{% endif %}{% if account.balance != None and account.holdings %}<br><small>Değeri bilinmeyen: {{ account.holdings|join:", " }}</small>{% endif %}</td>
+            <td class="num">{% if account.balance != None %}{{ account.currency }} {{ account.balance }}{% elif account.unit_balance != None and account.value != None %}{{ account.unit_balance }}<br><small>≈ {{ account.currency }} {{ account.value }}{% if account.price_date %} · {{ account.price_date|date:"Y-m-d" }}{% endif %}{% if account.stale %} <span class="badge-stale">Eski fiyat</span>{% endif %}</small>{% elif account.unit_balance != None %}{{ account.unit_balance }}<br><small>değer bilinmiyor</small>{% else %}değer bilinmiyor{% endif %}{% if account.balance != None and account.holdings %}<br><small>Değeri bilinmeyen: {{ account.holdings|join:", " }}</small>{% endif %}</td>
           </tr>
         {% endfor %}
         </tbody>

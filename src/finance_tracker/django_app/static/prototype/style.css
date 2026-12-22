@@ -163,4 +163,11 @@ p { max-width: 65ch; overflow-wrap: anywhere; }
 .notifications-header form { margin: 0; }
 .notification-unread { border-left: 4px solid var(--ft-primary); }
 .badge-unread { display: inline-block; padding: .1rem .55rem; font-size: .78rem; font-weight: 700; line-height: 1.4; white-space: nowrap; border-radius: 99px; background: var(--ft-primary); color: var(--ft-on-primary); vertical-align: middle; }
+.badge-stale { display: inline-block; padding: .1rem .55rem; margin-left: .35rem; font-size: .78rem; font-weight: 700; line-height: 1.4; white-space: nowrap; border-radius: 99px; background: var(--ft-warn-bg); color: var(--ft-warn-text); vertical-align: middle; }
+.stale-note { padding: .75rem 1rem; margin: .75rem 0; border-radius: var(--ft-radius-sm); background: var(--ft-warn-bg); color: var(--ft-warn-text); font-size: .9rem; }
+.stale-note a { color: inherit; font-weight: 600; }
+.overview-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem 1rem; margin: 1rem 0; }
+.account-valuation { text-align: right; }
+.account-valuation p { margin: 0; }
+.price-cards { display: grid; gap: 1.25rem; max-width: 40rem; }
 .pagination-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem 1rem; margin-top: 1rem; }

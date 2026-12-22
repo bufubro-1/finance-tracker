@@ -4,7 +4,10 @@
 <p class="eyebrow">{{ account.kind_label }} hesabı · Birim: {{ account.unit_label }}{% if is_archived %} · Arşivlendi{% endif %}</p>
 <h1>{{ account.name }}</h1>
 <p class="balance">{% if account.balance != None %}<span class="currency">{{ account.currency }}</span> {{ account.balance }}{% elif account.unit_balance != None %}{{ account.unit_balance }}{% else %}Bilinmiyor{% endif %}</p>
-<p><a href="{% url 'accounts' %}">Hesaplara dön</a></p>
+{% if not account.is_reporting and account.unit_balance != None %}
+{% if account.value != None %}<p class="muted">≈ {{ account.reporting_currency }} {{ account.value }}{% if account.price_date %} · {{ account.price_date|date:"Y-m-d" }}{% endif %}{% if account.stale %} <span class="badge-stale">Eski fiyat</span>{% endif %}</p>{% elif account.price_overflow %}<p class="muted">Değer desteklenen sınırı aşıyor (bilinmiyor).</p>{% else %}<p class="muted">Değer bilinmiyor (fiyat girilmedi).</p>{% endif %}
+{% endif %}
+<p class="inline-actions"><a href="{% url 'accounts' %}">Hesaplara dön</a>{% if not account.is_reporting %}<a class="row-action" href="{% url 'prices' %}">Fiyatlar</a>{% endif %}</p>
 {% if saved %}<div class="success-state" role="status">Deneme hesabınız kaydedildi.</div>{% endif %}
 {% if added %}<div class="success-state" role="status">Para ekleme işlemi kaydedildi.</div>{% endif %}
 {% if withdrawn %}<div class="success-state" role="status">Para çekme işlemi kaydedildi.</div>{% endif %}

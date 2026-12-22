@@ -18,20 +18,22 @@ from .account_rules import (
 )
 from .forms import (
     AccountArchiveForm, AccountCreationForm, AccountRenameForm,
-    MoneyFlowForm, MoneyFlowUndoForm, OnboardingForm,
+    MoneyFlowForm, MoneyFlowUndoForm, OnboardingForm, PriceForm,
     RecurringFlowForm, RecurringFlowStopForm,
 )
 from .identity import services as identity
 from .identity.forms import InvitationForm, NewPasswordForm, VerifiedPasswordResetForm
 from .mfa_views import start_pending
-from .models import Account, RecurringFlow, SavingsMovement, UserSettings
+from .models import Account, Asset, RecurringFlow, SavingsMovement, UserSettings
 from .services import (
     EXCESS_WITHDRAWAL_MESSAGE, CreationError, CurrencyLockedError, UpdateError,
     _amount_to_minor, account_detail_summary, account_history, account_recurring_flows,
     complete_onboarding, create_recurring_flow as create_recurring_flow_service,
     create_savings_account, mark_notification_read as mark_notification_read_service,
     mark_notifications_read as mark_notifications_read_service,
-    notification_list, owner_today, record_money_flow as record_money_flow_service,
+    notification_list, owner_today, price_list,
+    record_money_flow as record_money_flow_service,
+    record_price as record_price_service,
     recorded_accounts, rename_account as rename_account_service,
     require_owner, set_account_archived, set_reporting_currency,
     stop_recurring_flow as stop_recurring_flow_service,
@@ -169,7 +171,7 @@ def onboarding(request):
 @login_required
 def dashboard(request):
     return render(request, "prototype/dashboard.html", {
-        "active_page": "dashboard", **recorded_accounts(request.user),
+        "active_page": "dashboard", **recorded_accounts(request.user, clock=utc_now),
     })
 
 
@@ -177,7 +179,7 @@ def dashboard(request):
 @require_safe
 @login_required
 def accounts(request):
-    context = {"active_page": "accounts", **recorded_accounts(request.user)}
+    context = {"active_page": "accounts", **recorded_accounts(request.user, clock=utc_now)}
     # Only acknowledge a saved object owned by this session; never echo query-string names.
     active_ids = {str(card["id"]) for card in context["accounts"]}
     archived_ids = {str(item["id"]) for item in context["archived"]}
@@ -211,7 +213,7 @@ def _render_account_page(
     reopen=False, undo_error=None, undo_reopen=False,
     recurring_error=None, recurring_reopen=False,
 ):
-    summary = account_detail_summary(request.user, account.pk)
+    summary = account_detail_summary(request.user, account.pk, clock=utc_now)
     is_archived = summary["is_archived"]
     if not is_archived:
         if flow_form is None and summary["value_known"]:
@@ -571,3 +573,106 @@ def mark_notification_read(request, pk):
         if error.code == "busy":
             busy = True
     return _notifications_redirect(request, busy=busy)
+
+
+def _render_prices_page(
+    request, *, bound_asset_id=None, bound_form=None, reopen_asset_id=None, page_error=None,
+):
+    data = price_list(request.user, clock=utc_now)
+    currency = data["currency"]
+    today = data["today"]
+    saved_raw = request.GET.get("saved", "") if request.method == "GET" else ""
+    cards = []
+    for item in data["prices"]:
+        asset_id = item["asset_id"]
+        if bound_asset_id == asset_id and bound_form is not None:
+            form = bound_form
+        else:
+            form = PriceForm(
+                currency=currency,
+                max_date=today,
+                auto_id=f"id_asset_{asset_id}_%s",
+                initial={
+                    "effective_date": today,
+                    "expected_latest_id": item["latest_id"],
+                    "submission_key": uuid4(),
+                },
+            )
+        cards.append({
+            **item,
+            "form": form,
+            "saved": saved_raw == str(asset_id),
+            "reopen": reopen_asset_id == asset_id,
+        })
+    return render(request, "prototype/prices.html", {
+        "active_page": "prices",
+        "cards": cards,
+        "currency": currency,
+        "today": today,
+        "page_error": page_error,
+    })
+
+
+@never_cache
+@require_safe
+@login_required
+def prices(request):
+    require_owner(request.user)
+    return _render_prices_page(request)
+
+
+@never_cache
+@login_required
+@require_POST
+def record_price(request, asset_pk):
+    require_owner(request.user)
+    asset = get_object_or_404(Asset, pk=asset_pk, owner=request.user)
+    preferences = UserSettings.objects.filter(owner=request.user).first()
+    currency = (
+        preferences.reporting_currency
+        if preferences and preferences.reporting_currency in SUPPORTED_CURRENCIES
+        and preferences.minor_unit_scale == PROTOTYPE_SCALE
+        else None
+    )
+    today = owner_today(preferences, utc_now())
+    form = PriceForm(
+        request.POST,
+        currency=currency,
+        max_date=today,
+        auto_id=f"id_asset_{asset.pk}_%s",
+    )
+    reopen_asset_id = None
+    page_error = None
+    if form.is_valid():
+        try:
+            record_price_service(
+                request.user,
+                asset_id=asset.pk,
+                expected_latest_id=form.cleaned_data["expected_latest_id"],
+                unit_price=form.cleaned_data["unit_price"],
+                effective_date=form.cleaned_data["effective_date"],
+                submission_key=form.cleaned_data["submission_key"],
+                clock=utc_now,
+            )
+        except UpdateError as error:
+            if error.code == "not_found":
+                raise Http404
+            if error.code == "stale":
+                form.add_error(None, str(error))
+                reopen_asset_id = asset.pk
+            elif "tarih" in str(error).lower() and "aynı fiyat" not in str(error).lower():
+                form.add_error("effective_date", str(error))
+            elif "raporlama para birimi" in str(error).lower():
+                page_error = str(error)
+                form.add_error(None, str(error))
+            else:
+                form.add_error("unit_price", str(error))
+        else:
+            return redirect(f"{reverse('prices')}?saved={asset.pk}")
+    return _render_prices_page(
+        request,
+        bound_asset_id=asset.pk,
+        bound_form=form,
+        reopen_asset_id=reopen_asset_id,
+        page_error=page_error,
+    )

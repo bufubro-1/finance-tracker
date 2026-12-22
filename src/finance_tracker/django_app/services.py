@@ -15,21 +15,22 @@ from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import Max, Prefetch
 
 from .account_rules import (
-    ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, DEFAULT_TIMEZONE, MAX_MINOR, PROTOTYPE_SCALE,
-    SUPPORTED_CURRENCIES, WEEKDAY_LABELS, account_name_key, clean_account_name,
+    ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, DEFAULT_TIMEZONE, MAX_MINOR, MAX_QUANTITY,
+    PROTOTYPE_SCALE, SUPPORTED_CURRENCIES, WEEKDAY_LABELS, account_name_key, clean_account_name,
     clean_flow_name, format_minor, parse_opening_balance, parse_quantity, quantity_text,
     validate_currency, validate_unit,
 )
 from finance_tracker.finance_rules import (
-    attribute_change, currency_scale, local_date, net_external_contributions,
-    parse_money_minor, recurring_due_dates,
+    attribute_change, currency_scale, holding_value_minor, is_price_stale, local_date,
+    net_external_contributions, parse_decimal, parse_money_minor, recurring_due_dates,
+    total_wealth,
 )
 
 from .models import (
-    ACCOUNT_KINDS, ASSET_CURRENCIES,
+    ACCOUNT_KINDS, ASSET_CURRENCIES, GOLD_UNITS,
     INTERNAL_MOVEMENT_KINDS, MOVEMENT_KINDS, MOVEMENT_RULE_KINDS,
     Account, Asset, BalanceObservation, HoldingObservation,
-    Notification, RecurringFlow, RecurringOccurrence, SavingsMovement,
+    Notification, PriceObservation, RecurringFlow, RecurringOccurrence, SavingsMovement,
     UpdateBatch, UserSettings,
 )
 
@@ -1471,26 +1472,202 @@ class CurrencyLockedError(ValueError):
     pass
 
 
+def _has_financial_records(owner):
+    return (
+        Account.objects.filter(owner=owner).exists()
+        or PriceObservation.objects.filter(owner=owner).exists()
+    )
+
+
 def set_reporting_currency(owner, currency):
-    """FR-002: allowed only before the owner has an account (PostgreSQL trigger enforces it too)."""
+    """FR-002: allowed only before the owner has an account or price (PostgreSQL trigger enforces it too)."""
     require_owner(owner)
     currency = validate_currency(currency)
     scale = currency_scale(currency)
-    locked = CurrencyLockedError("Hesap oluşturulduktan sonra para birimi değiştirilemez.")
+    locked = CurrencyLockedError("Hesap veya fiyat kaydedildikten sonra para birimi değiştirilemez.")
     with transaction.atomic():
-        # A missing row must not be re-created with another currency once accounts exist.
-        if not UserSettings.objects.filter(owner=owner).exists() and Account.objects.filter(owner=owner).exists():
+        # A missing row must not be re-created with another currency once financial records exist.
+        if not UserSettings.objects.filter(owner=owner).exists() and _has_financial_records(owner):
             raise locked
         # get_or_create absorbs concurrent first use (and an uncommitted first-account settings row).
         UserSettings.objects.get_or_create(owner=owner, defaults={"reporting_currency": currency, "minor_unit_scale": scale})
         preferences = UserSettings.objects.select_for_update().get(owner=owner)
         if (preferences.reporting_currency, preferences.minor_unit_scale) == (currency, scale):
             return preferences
-        if Account.objects.filter(owner=owner).exists():  # re-checked on the locked row
+        if _has_financial_records(owner):  # re-checked on the locked row
             raise locked
         preferences.reporting_currency, preferences.minor_unit_scale = currency, scale
         preferences.save()
         return preferences
+
+
+STALE_PRICE_MESSAGE = (
+    "Bu varlığın fiyatı başka bir güncellemeyle değişti. "
+    "Sayfayı aşağıdaki bağlantıyla yeniden açıp tekrar deneyin."
+)
+PRICE_CORRECTION_REASON = "Fiyat düzeltmesi"
+
+
+@dataclass(frozen=True)
+class PriceResult:
+    batch: UpdateBatch
+    price: PriceObservation
+    created: bool
+
+
+def _price_unit_label(asset):
+    if asset.kind == "currency":
+        return f"1 {asset.currency}"
+    if asset.unit == "gram" and not asset.karat:
+        return "1 gram altın"
+    return f"1 {GOLD_UNITS[asset.unit]}" + (f" ({asset.karat} ayar)" if asset.karat else "")
+
+
+def _price_replay(batch, fingerprint):
+    if batch.fingerprint != fingerprint:
+        raise UpdateError("Bu gönderim daha önce farklı bilgilerle kullanıldı. Formu yeniden açın.", "key_conflict")
+    return PriceResult(batch, batch.prices.select_related("asset").first(), False)
+
+
+def price_list(owner, *, clock=utc_now):
+    """Owner-scoped list of non-reporting assets that have any holding observation, with latest eligible price."""
+    require_owner(owner)
+    instant = _aware_utc(clock)
+    with transaction.atomic():
+        preferences = UserSettings.objects.filter(owner=owner).first()
+        today = owner_today(preferences, instant)
+        currency_ok = preferences is not None and (
+            preferences.reporting_currency in SUPPORTED_CURRENCIES
+            and preferences.minor_unit_scale == PROTOTYPE_SCALE
+        )
+        reporting_currency = preferences.reporting_currency if currency_ok else None
+        assets_qs = Asset.objects.filter(owner=owner, observations__owner=owner).distinct()
+        if reporting_currency:
+            assets_qs = assets_qs.exclude(kind="currency", currency=reporting_currency, unit="", karat=0)
+        assets = sorted(assets_qs, key=lambda a: (a.kind, a.currency, a.unit, a.karat, a.pk))
+        asset_ids = [a.pk for a in assets]
+        latest_ids = {}
+        current_by_asset = {}
+        if asset_ids:
+            latest_ids = dict(
+                PriceObservation.objects.filter(owner=owner, asset_id__in=asset_ids)
+                .values("asset_id")
+                .annotate(max_id=Max("pk"))
+                .values_list("asset_id", "max_id")
+            )
+            eligible = PriceObservation.objects.filter(
+                owner=owner, asset_id__in=asset_ids, successor__isnull=True, effective_date__lte=today,
+            ).order_by("-effective_date", "-recorded_at", "-pk")
+            for row in eligible:
+                current_by_asset.setdefault(row.asset_id, row)
+    rows = []
+    for asset in assets:
+        current = current_by_asset.get(asset.pk)
+        unit_label = _price_unit_label(asset)
+        rows.append({
+            "asset_id": asset.pk,
+            "label": unit_label,
+            "asset_label": asset.label,
+            "question": f"{unit_label} kaç {reporting_currency}?" if reporting_currency else unit_label,
+            "price": quantity_text(current.unit_price) if current is not None else None,
+            "effective_date": current.effective_date if current is not None else None,
+            "stale": is_price_stale(current.effective_date, today) if current is not None else False,
+            "latest_id": latest_ids.get(asset.pk, 0),
+        })
+    return {"prices": rows, "currency": reporting_currency, "today": today}
+
+
+def record_price(
+    owner, *, asset_id, expected_latest_id, unit_price, effective_date, submission_key, clock=utc_now,
+):
+    """FR-005 / DEC-049: record a dated positive exact unit price or same-date correction."""
+    require_owner(owner)
+    if type(asset_id) is not int or asset_id < 1:
+        raise UpdateError("Varlık bulunamadı.", "not_found")
+    if type(expected_latest_id) is not int or expected_latest_id < 0:
+        raise UpdateError("Fiyat bilgileri geçersiz.")
+    if type(effective_date) is not date:
+        raise UpdateError("Geçerli bir tarih girin.")
+    try:
+        key = UUID(str(submission_key))
+    except (ValueError, TypeError, AttributeError):
+        raise UpdateError("Fiyat bilgileri geçersiz.") from None
+    try:
+        price = parse_decimal(unit_price)
+        if price <= 0 or price >= MAX_QUANTITY:
+            raise ValueError("out of range")
+    except ValueError:
+        raise UpdateError(
+            "Sıfırdan büyük geçerli bir fiyat girin (ondalık için nokta kullanın, en fazla 8 ondalık basamak)."
+        ) from None
+    fingerprint = _fingerprint({
+        "kind": "price_observation",
+        "asset": asset_id,
+        "expected_latest_id": expected_latest_id,
+        "unit_price": quantity_text(price),
+        "effective_date": effective_date.isoformat(),
+    })
+    try:
+        with transaction.atomic():
+            instant = _aware_utc(clock)
+            preferences = UserSettings.objects.select_for_update().filter(owner=owner).first()
+            asset = Asset.objects.select_for_update().filter(owner=owner, pk=asset_id).first()
+            if asset is None:
+                raise UpdateError("Varlık bulunamadı.", "not_found")
+            existing = UpdateBatch.objects.filter(owner=owner, submission_key=key).first()
+            if existing:
+                return _price_replay(existing, fingerprint)
+            if (preferences is None
+                    or preferences.reporting_currency not in SUPPORTED_CURRENCIES
+                    or preferences.minor_unit_scale != PROTOTYPE_SCALE):
+                raise UpdateError("Mevcut para birimi ayarları desteklenmiyor. Fiyat kaydedilmedi.")
+            if asset.kind == "currency" and asset.currency == preferences.reporting_currency:
+                raise UpdateError("Raporlama para birimi için fiyat girilemez.")
+            today = owner_today(preferences, instant)
+            if effective_date > today:
+                raise UpdateError("Fiyat tarihi gelecekte olamaz.")
+            current_latest_id = (
+                PriceObservation.objects.filter(owner=owner, asset=asset)
+                .aggregate(max_id=Max("pk"))["max_id"]
+                or 0
+            )
+            if current_latest_id != expected_latest_id:
+                raise UpdateError(STALE_PRICE_MESSAGE, "stale")
+            tip = PriceObservation.objects.filter(
+                owner=owner, asset=asset, effective_date=effective_date, successor__isnull=True,
+            ).first()
+            if tip is not None and tip.unit_price == price:
+                raise UpdateError("Bu tarih için aynı fiyat zaten kayıtlı.")
+            reason = PRICE_CORRECTION_REASON if tip is not None else ""
+            batch = UpdateBatch.objects.create(
+                owner=owner, submission_key=key, fingerprint=fingerprint, recorded_at=instant,
+            )
+            observation = PriceObservation.objects.create(
+                owner=owner, asset=asset, batch=batch, unit_price=price,
+                effective_date=effective_date, recorded_at=instant,
+                supersedes=tip, reason=reason,
+            )
+            return PriceResult(batch, observation, True)
+    except IntegrityError:
+        existing = UpdateBatch.objects.filter(owner=owner, submission_key=key).first()
+        if existing:
+            return _price_replay(existing, fingerprint)
+        raise
+    except OperationalError as error:
+        _busy_or_raise(error)
+
+
+def _value_holding(quantity, price_row, scale, today):
+    """Exact holding value via finance_rules.holding_value_minor; returns (minor, price_date, stale, overflow)."""
+    if quantity == 0:
+        return 0, None, False, False
+    if price_row is None:
+        return None, None, False, False
+    try:
+        minor = holding_value_minor(quantity, price_row.unit_price, scale)
+    except ValueError:
+        return None, price_row.effective_date, False, True
+    return minor, price_row.effective_date, is_price_stale(price_row.effective_date, today), False
 
 
 def rename_account(owner, *, account_id, expected_version, name):
@@ -1718,6 +1895,11 @@ def account_detail_summary(owner, account_id, *, clock=utc_now):
         is_reporting = currency_ok and account.unit == reporting_currency
         balance = None
         unit_balance = None
+        minor = None
+        value = None
+        price_date = None
+        stale = False
+        price_overflow = False
         effective_date = None
         automatic_date = None
         newest_first = ("-effective_date", "-recorded_at", "-pk")
@@ -1729,7 +1911,9 @@ def account_detail_summary(owner, account_id, *, clock=utc_now):
                 account=account, effective_date__lte=today,
             ).exclude(origin="automatic").order_by(*newest_first).first()
             if current is not None:
+                minor = current.cash_minor
                 balance = format_minor(current.cash_minor)
+                value = balance
                 automatic_date = current.effective_date if current.origin == "automatic" else None
             if review is not None:
                 effective_date = review.effective_date
@@ -1744,6 +1928,17 @@ def account_detail_summary(owner, account_id, *, clock=utc_now):
             if current is not None:
                 unit_balance = f"{quantity_text(current.quantity)} {current.asset.label}"
                 automatic_date = current.effective_date if current.origin == "automatic" else None
+                price_row = (
+                    PriceObservation.objects.filter(
+                        owner=owner, asset=asset, successor__isnull=True, effective_date__lte=today,
+                    ).order_by(*newest_first).first()
+                    if current.quantity > 0
+                    else None
+                )
+                minor, price_date, stale, price_overflow = _value_holding(
+                    current.quantity, price_row, preferences.minor_unit_scale, today,
+                )
+                value = format_minor(minor) if minor is not None else None
             if review is not None:
                 effective_date = review.effective_date
         return {
@@ -1756,8 +1951,14 @@ def account_detail_summary(owner, account_id, *, clock=utc_now):
             "is_archived": account.archived_at is not None,
             "is_reporting": is_reporting,
             "currency": reporting_currency if is_reporting else None,
+            "reporting_currency": reporting_currency,
             "balance": balance,
             "unit_balance": unit_balance,
+            "minor": minor,
+            "value": value,
+            "price_date": price_date,
+            "stale": stale,
+            "price_overflow": price_overflow,
             "value_known": balance is not None or unit_balance is not None,
             "effective_date": effective_date,
             "automatic_date": automatic_date,
@@ -1765,7 +1966,7 @@ def account_detail_summary(owner, account_id, *, clock=utc_now):
 
 
 def recorded_accounts(owner, *, clock=utc_now):
-    """One owner-scoped query set supplies both cards and the exact subtotal."""
+    """One owner-scoped query set supplies cards, valuation and the exact wealth total."""
     require_owner(owner)
     _resolve_for_read(owner, clock=clock)
     with transaction.atomic():
@@ -1786,6 +1987,9 @@ def recorded_accounts(owner, *, clock=utc_now):
                      queryset=HoldingObservation.objects.filter(effective_date__lte=today)
                      .exclude(origin="automatic").select_related("asset").order_by(*newest_first)),
         ))
+        price_rows = list(
+            PriceObservation.objects.filter(owner=owner, **eligible).order_by(*newest_first)
+        )
         archived = [
             {
                 "id": account.pk, "name": account.name,
@@ -1795,17 +1999,23 @@ def recorded_accounts(owner, *, clock=utc_now):
             }
             for account in Account.objects.filter(owner=owner, archived_at__isnull=False)
         ]
+    latest_prices = {}
+    for row in price_rows:
+        latest_prices.setdefault(row.asset_id, row)
     currency_ok = preferences is not None and (
         preferences.reporting_currency in SUPPORTED_CURRENCIES
         and preferences.minor_unit_scale == PROTOTYPE_SCALE
     )
     reporting_currency = preferences.reporting_currency if currency_ok else None
-    total = 0
-    unknown = 0
+    scale = preferences.minor_unit_scale if currency_ok else None
+    account_values = []
     unknown_cash = 0
+    has_value_overflow = False
+    has_valued_holdings = False
     cards = []
     slices = []
-    holding_totals = {}
+    unpriced_totals = {}
+    stale_assets = {}
     with localcontext() as context:
         context.prec = 80
         for account in accounts:
@@ -1813,9 +2023,12 @@ def recorded_accounts(owner, *, clock=utc_now):
             latest = {}
             for row in account.holding_records:
                 latest.setdefault(row.asset_id, row)
-            # BR-002: an open position has no price yet, so the account's value is unknown, never zero.
             held = sorted((row for row in latest.values() if row.quantity != 0),
                           key=lambda r: (r.asset.kind, r.asset.currency, r.asset.unit, r.asset.karat))
+            val_minor = None
+            price_date = None
+            stale = False
+            price_overflow = False
             if is_reporting:
                 known = bool(account.opening_records)
                 observation = account.opening_records[0] if known else None
@@ -1828,17 +2041,19 @@ def recorded_accounts(owner, *, clock=utc_now):
                     else None
                 )
                 updated = review_obs is not None and review_obs.recorded_at != account.created_at
-                if known:
-                    total += observation.cash_minor
-                else:
+                if known and not held:
+                    val_minor = observation.cash_minor
+                elif not known:
                     unknown_cash += 1
-                unknown += bool(held) or not known
+                for row in held:
+                    key = (row.asset.kind, row.asset.currency, row.asset.unit, row.asset.karat)
+                    asset, qty = unpriced_totals.get(key, (row.asset, Decimal(0)))
+                    unpriced_totals[key] = (asset, qty + row.quantity)
             else:
                 known = False
                 observation = None
                 if not currency_ok:
                     unknown_cash += 1
-                    unknown += 1
                     unit_balance = None
                     effective_date = None
                     automatic_date = None
@@ -1855,6 +2070,21 @@ def recorded_accounts(owner, *, clock=utc_now):
                     if primary is not None:
                         unit_balance = f"{quantity_text(primary.quantity)} {primary.asset.label}"
                         automatic_date = primary.effective_date if primary.origin == "automatic" else None
+                        price_row = latest_prices.get(primary.asset_id) if primary.quantity > 0 else None
+                        val_minor, price_date, stale, price_overflow = _value_holding(
+                            primary.quantity, price_row, scale, today,
+                        )
+                        if primary.quantity > 0 and price_row is None:
+                            key = (primary.asset.kind, primary.asset.currency, primary.asset.unit, primary.asset.karat)
+                            asset, qty = unpriced_totals.get(key, (primary.asset, Decimal(0)))
+                            unpriced_totals[key] = (asset, qty + primary.quantity)
+                        elif price_overflow:
+                            has_value_overflow = True
+                        elif val_minor is not None and price_date is not None:
+                            has_valued_holdings = True
+                            if stale:
+                                key = (primary.asset.kind, primary.asset.currency, primary.asset.unit, primary.asset.karat)
+                                stale_assets.setdefault(key, (primary.asset, price_row))
                     else:
                         unit_balance = None
                         automatic_date = None
@@ -1864,11 +2094,8 @@ def recorded_accounts(owner, *, clock=utc_now):
                     else:
                         effective_date = None
                         updated = False
-                    unknown += bool(held) or primary is None
-            for row in held:
-                key = (row.asset.kind, row.asset.currency, row.asset.unit, row.asset.karat)
-                asset, qty = holding_totals.get(key, (row.asset, Decimal(0)))
-                holding_totals[key] = (asset, qty + row.quantity)
+            account_values.append(val_minor)
+            val_text = format_minor(val_minor) if val_minor is not None else None
             card = {
                 "id": account.pk, "name": account.name,
                 "unit": account.unit, "unit_label": ACCOUNT_UNITS[account.unit],
@@ -1876,7 +2103,11 @@ def recorded_accounts(owner, *, clock=utc_now):
                 "currency": reporting_currency if currency_ok else "Desteklenmeyen para birimi",
                 "balance": format_minor(observation.cash_minor) if known else None,
                 "unit_balance": unit_balance,
-                "minor": observation.cash_minor if known else None,
+                "value": val_text,
+                "minor": val_minor,
+                "price_date": price_date,
+                "stale": stale,
+                "price_overflow": price_overflow,
                 "effective_date": effective_date,
                 "automatic_date": automatic_date,
                 "swatch": None,
@@ -1884,23 +2115,47 @@ def recorded_accounts(owner, *, clock=utc_now):
                 "updated": updated,
                 "holdings": [f"{quantity_text(row.quantity)} {row.asset.label}" for row in held],
             }
-            if known:
+            if val_minor is not None:
                 # Swatches cycle through six chart colours; the table and tooltip tell accounts apart.
                 card["swatch"] = len(slices) % 6 + 1
-                slices.append({"name": account.name, "minor": card["minor"], "text": f"{reporting_currency} {card['balance']}"})
+                slices.append({"name": account.name, "minor": val_minor, "text": f"{reporting_currency} {val_text}"})
             cards.append(card)
+    total_overflow = False
+    try:
+        wealth = total_wealth(account_values)
+    except ValueError:
+        total_overflow = True
+        total_balance = None
+        unknown = sum(1 for v in account_values if v is None)
+        total_complete = False
+    else:
+        total_balance = format_minor(wealth.known_minor)
+        unknown = wealth.unknown_count
+        total_complete = wealth.complete
     unpriced_holdings = [
         f"{quantity_text(qty)} {asset.label}"
-        for _, (asset, qty) in sorted(holding_totals.items())
+        for _, (asset, qty) in sorted(unpriced_totals.items())
+    ]
+    stale_prices = [
+        {
+            "asset_id": asset.pk,
+            "label": _price_unit_label(asset),
+            "asset_label": asset.label,
+            "effective_date": price_row.effective_date,
+        }
+        for _, (asset, price_row) in sorted(stale_assets.items())
     ]
     # Display strings come from the server; the browser only uses the integers for arc size (BR-011).
     summary = "; ".join(f"{item['name']} {item['text']}" for item in slices) or "Bilinen bakiye yok"
     if unknown:
         summary += f"; {unknown} hesap için değer bilinmiyor (dış kesikli yay, pay değil)"
     return {
-        "accounts": cards, "account_count": len(cards), "total_balance": format_minor(total),
-        "total_complete": not unknown, "cash_complete": not unknown_cash,
-        "unpriced_holdings": unpriced_holdings, "currency": reporting_currency,
+        "accounts": cards, "account_count": len(cards), "total_balance": total_balance,
+        "total_complete": total_complete, "total_overflow": total_overflow,
+        "has_value_overflow": has_value_overflow, "has_valued_holdings": has_valued_holdings,
+        "cash_complete": not unknown_cash,
+        "unpriced_holdings": unpriced_holdings, "stale_prices": stale_prices,
+        "currency": reporting_currency,
         "chart": {"slices": slices, "unknown": unknown}, "chart_summary": f"Hesaba göre dağılım: {summary}",
         "archived": archived,
     }
