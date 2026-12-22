@@ -38,6 +38,7 @@ OBSERVATION_ORIGINS = [
 ]
 RECURRING_DIRECTIONS = ("add", "withdraw")
 RECURRING_OCCURRENCE_STATUSES = ("posted", "failed", "undone")
+NOTIFICATION_KINDS = ("recurring_posted", "recurring_failed")
 
 
 class UserSettings(models.Model):
@@ -345,5 +346,35 @@ class RecurringOccurrence(models.Model):
                        & ~models.Q(posting_batch=models.F("undo_batch")))
                 ),
                 name="recurring_occurrence_status_consistency",
+            ),
+        ]
+
+
+class Notification(models.Model):
+    """Owner-scoped in-app notification for one recurring occurrence; append-only except read_at once."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    kind = models.CharField(max_length=24, editable=False)  # recurring_posted | recurring_failed
+    occurrence = models.OneToOneField(
+        RecurringOccurrence, on_delete=models.PROTECT, related_name="notification", editable=False,
+    )
+    created_at = models.DateTimeField(editable=False)
+    read_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(kind__in=list(NOTIFICATION_KINDS)),
+                name="notification_known_kind",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["owner", "id"],
+                condition=models.Q(read_at__isnull=True),
+                name="notification_owner_unread_idx",
+            ),
+            models.Index(
+                fields=["owner", "-id"],
+                name="notification_owner_newest_idx",
             ),
         ]

@@ -25,6 +25,7 @@ TEMPLATES = [{
         "django.template.context_processors.request",
         "django.contrib.auth.context_processors.auth",
         "finance_tracker.django_app.admin_views.navigation",
+        "finance_tracker.django_app.context_processors.notifications",
     ]},
 }]
 AUTH_USER_MODEL = "identity.User"

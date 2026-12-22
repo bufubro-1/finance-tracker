@@ -987,3 +987,103 @@ call_command("migrate", "django_app", "0007", interactive=False, verbosity=0)
 call_command("migrate", interactive=False, verbosity=0)
 assert BalanceObservation.objects.filter(account=acc_a).first().origin == "owner"
 ''')
+
+
+def test_notifications_postgres_integrity_concurrency_and_migration_0009(migrated, run_pg):
+    run_pg(migrated, RACE + r'''
+from django.core.management import call_command
+from finance_tracker.django_app.models import Notification, RecurringOccurrence
+from finance_tracker.django_app.services import (
+    create_recurring_flow, mark_notification_read, resolve_due_occurrences,
+)
+
+with connection.cursor() as c:
+    c.execute("select conname from pg_constraint where conrelid='django_app_notification'::regclass and contype='f'")
+    notif_fks = {r[0] for r in c.fetchall()}
+    assert "notification_occurrence_same_owner" in notif_fks
+
+a, b = user("a"), user("b")
+t0 = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+t1 = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+t2 = datetime(2026, 12, 28, 12, 0, tzinfo=timezone.utc)
+acc_a = create_savings_account(a, name="NA", unit="USD", opening_balance="100.00", submission_key=uuid4(), clock=lambda: t0).account
+flow_a = create_recurring_flow(
+    a, account_id=acc_a.pk, name="Aylık", direction="add", amount="25.00",
+    weekday=1, month_day=None, start_date=date(2026, 12, 20), submission_key=uuid4(), clock=lambda: t0,
+).flow
+flow_fail = create_recurring_flow(
+    a, account_id=acc_a.pk, name="Fazla", direction="withdraw", amount="500.00",
+    weekday=1, month_day=None, start_date=date(2026, 12, 20), submission_key=uuid4(), clock=lambda: t0,
+).flow
+
+# Concurrent resolution by two threads produces exactly one notification per occurrence.
+out = race([
+    lambda: resolve_due_occurrences(a, clock=lambda: t1),
+    lambda: resolve_due_occurrences(a, clock=lambda: t1),
+])
+assert all(not isinstance(r, Exception) for r in out), out
+occ_posted = RecurringOccurrence.objects.get(flow=flow_a, due_date=date(2026, 12, 21))
+occ_failed = RecurringOccurrence.objects.get(flow=flow_fail, due_date=date(2026, 12, 21))
+assert Notification.objects.filter(owner=a).count() == 2
+n_posted = Notification.objects.get(occurrence=occ_posted)
+n_failed = Notification.objects.get(occurrence=occ_failed)
+assert n_posted.kind == "recurring_posted" and n_failed.kind == "recurring_failed"
+
+# Raw SQL rejections (PG order: BEFORE triggers -> CHECK -> UNIQUE -> FK).
+N_INSERT = (
+    "INSERT INTO django_app_notification (owner_id, kind, occurrence_id, created_at, read_at) "
+    "VALUES (%s, %s, %s, now(), NULL)"
+)
+# Unknown kind -> CHECK constraint rejects before UNIQUE/FK.
+raw_fails("notification_known_kind", N_INSERT, (a.pk, "other_kind", occ_posted.pk))
+# Second notification for same occurrence -> UNIQUE constraint rejects before FK.
+raw_fails("occurrence_id", N_INSERT, (a.pk, "recurring_posted", occ_posted.pk))
+
+# Create two raw occurrences (posted & failed) without notifications to test kind-vs-status trigger and composite FK.
+from finance_tracker.django_app.services import record_money_flow
+acc_a.refresh_from_db()
+m_raw = record_money_flow(a, account_id=acc_a.pk, expected_version=acc_a.version, direction="add", amount="1.00", submission_key=uuid4(), clock=lambda: t1)
+with connection.cursor() as c:
+    c.execute(
+        "INSERT INTO django_app_recurringoccurrence "
+        "(owner_id, flow_id, due_date, status, failure_code, resolved_at, name, direction, amount, posting_batch_id, undo_batch_id) "
+        "VALUES (%s,%s,'2026-12-28','posted','',now(),'Aylık','add',25,%s,NULL) RETURNING id",
+        (a.pk, flow_a.pk, m_raw.batch.pk),
+    )
+    raw_posted_id = c.fetchone()[0]
+    c.execute(
+        "INSERT INTO django_app_recurringoccurrence "
+        "(owner_id, flow_id, due_date, status, failure_code, resolved_at, name, direction, amount, posting_batch_id, undo_batch_id) "
+        "VALUES (%s,%s,'2026-12-28','failed','excess',now(),'Fazla','withdraw',500,NULL,NULL) RETURNING id",
+        (a.pk, flow_fail.pk),
+    )
+    raw_failed_id = c.fetchone()[0]
+
+# Foreign-owner occurrence without a notification -> composite FK rejects (trigger passes on owner mismatch, UNIQUE passes).
+raw_fails("notification_occurrence_same_owner", N_INSERT, (b.pk, "recurring_posted", raw_posted_id))
+# Kind-vs-status mismatch -> BEFORE INSERT trigger rejects.
+raw_fails("notification kind must match occurrence status", N_INSERT, (a.pk, "recurring_failed", raw_posted_id))
+raw_fails("notification kind must match occurrence status", N_INSERT, (a.pk, "recurring_posted", raw_failed_id))
+
+# Append-only except setting read_at NULL -> non-null once; immutable fields; no DELETE/TRUNCATE.
+raw_fails("append-only", "UPDATE django_app_notification SET kind='recurring_failed', read_at=now() WHERE id=%s", (n_posted.pk,))
+raw_fails("append-only", "UPDATE django_app_notification SET owner_id=%s, read_at=now() WHERE id=%s", (b.pk, n_posted.pk))
+raw_fails("append-only", "UPDATE django_app_notification SET occurrence_id=%s, read_at=now() WHERE id=%s", (raw_posted_id, n_posted.pk))
+raw_fails("append-only", "UPDATE django_app_notification SET created_at=now(), read_at=now() WHERE id=%s", (n_posted.pk,))
+raw_fails("append-only", "UPDATE django_app_notification SET read_at=NULL WHERE id=%s", (n_posted.pk,))
+mark_notification_read(a, n_posted.pk, clock=lambda: t2)
+raw_fails("append-only", "UPDATE django_app_notification SET read_at=now() WHERE id=%s", (n_posted.pk,))
+raw_fails("append-only", "UPDATE django_app_notification SET read_at=NULL WHERE id=%s", (n_posted.pk,))
+raw_fails("append-only", "DELETE FROM django_app_notification WHERE id=%s", (n_posted.pk,))
+raw_fails("append-only", "TRUNCATE django_app_notification CASCADE")
+
+# Migration 0009 reverses cleanly to 0008 and reapplies.
+call_command("migrate", "django_app", "0008", interactive=False, verbosity=0)
+with connection.cursor() as c:
+    c.execute("select count(*) from pg_proc where proname in ('ft_notification_insert', 'ft_notification_append_only', 'ft_append_only')")
+    assert c.fetchone()[0] == 1  # only ft_append_only from 0002 stays
+call_command("migrate", interactive=False, verbosity=0)
+with connection.cursor() as c:
+    c.execute("select count(*) from pg_proc where proname in ('ft_notification_insert', 'ft_notification_append_only')")
+    assert c.fetchone()[0] == 2
+''')

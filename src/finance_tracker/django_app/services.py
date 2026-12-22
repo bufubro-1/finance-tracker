@@ -10,6 +10,7 @@ from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import Max, Prefetch
 
@@ -28,7 +29,7 @@ from .models import (
     ACCOUNT_KINDS, ASSET_CURRENCIES,
     INTERNAL_MOVEMENT_KINDS, MOVEMENT_KINDS, MOVEMENT_RULE_KINDS,
     Account, Asset, BalanceObservation, HoldingObservation,
-    RecurringFlow, RecurringOccurrence, SavingsMovement,
+    Notification, RecurringFlow, RecurringOccurrence, SavingsMovement,
     UpdateBatch, UserSettings,
 )
 
@@ -801,8 +802,141 @@ def resolve_due_occurrences(owner, *, clock=utc_now):
                             direction=flow.direction, amount=amount_decimal,
                             posting_batch=batch, undo_batch=None,
                         )
+                    Notification.objects.create(
+                        owner=owner,
+                        kind="recurring_failed" if occ.status == "failed" else "recurring_posted",
+                        occurrence=occ,
+                        created_at=instant,
+                    )
                     resolved.append(occ)
         return resolved
+    except OperationalError as error:
+        _busy_or_raise(error)
+
+
+NOTIFICATION_PAGE_SIZE = 50
+NOTIFICATION_RESULT_LABELS = {
+    "recurring_posted": "Otomatik olarak işlendi.",
+    "recurring_failed": "Otomatik işlem gerçekleştirilemedi.",
+}
+
+
+def unread_notification_count(owner):
+    """Owner-scoped unread notification count in one COUNT query."""
+    require_owner(owner)
+    try:
+        return Notification.objects.filter(owner=owner, read_at__isnull=True).count()
+    except OperationalError as error:
+        _busy_or_raise(error)
+
+
+def notification_list(owner, *, page=1, clock=utc_now):
+    """Owner-scoped paginated notifications, newest first; resolves due occurrences first."""
+    require_owner(owner)
+    _resolve_for_read(owner, clock=clock)
+    try:
+        with transaction.atomic():
+            preferences = UserSettings.objects.filter(owner=owner).first()
+            zone = ZoneInfo(_owner_zone_name(preferences))
+            qs = (
+                Notification.objects.filter(owner=owner)
+                .select_related("occurrence", "occurrence__flow__account")
+                .order_by("-pk")
+            )
+            paginator = Paginator(qs, NOTIFICATION_PAGE_SIZE)
+            try:
+                page_num = int(page)
+            except (TypeError, ValueError):
+                page_num = 1
+            if page_num < 1:
+                page_num = 1
+            elif page_num > paginator.num_pages:
+                page_num = paginator.num_pages
+            page_obj = paginator.page(page_num)
+            rows = list(page_obj.object_list)
+            latest_id = max((row.pk for row in rows), default=None)
+            has_unread = (
+                latest_id is not None
+                and Notification.objects.filter(
+                    owner=owner, read_at__isnull=True, pk__lte=latest_id,
+                ).exists()
+            )
+    except OperationalError as error:
+        _busy_or_raise(error)
+    items = []
+    for notif in rows:
+        occ = notif.occurrence
+        account = occ.flow.account
+        is_failed = notif.kind == "recurring_failed"
+        items.append({
+            "id": notif.pk,
+            "kind": notif.kind,
+            "is_read": notif.read_at is not None,
+            "read_at": notif.read_at,
+            "created_at": notif.created_at,
+            "created_local": notif.created_at.astimezone(zone).strftime("%Y-%m-%d %H:%M"),
+            "account_id": account.pk,
+            "account_name": account.name,
+            "flow_name": occ.name,
+            "direction": occ.direction,
+            "direction_label": RECURRING_DIRECTION_LABELS[occ.direction],
+            "amount": occ.amount,
+            "amount_display": _format_flow_amount(account.unit, occ.amount),
+            "unit_label": ACCOUNT_UNITS[account.unit],
+            "due_date": occ.due_date,
+            "result_text": NOTIFICATION_RESULT_LABELS[notif.kind],
+            "failure_reason": FAILURE_REASON_LABELS.get(occ.failure_code, "İşlenemedi.") if is_failed else "",
+            "is_undone": occ.status == "undone",
+        })
+    return {
+        "notifications": items,
+        "page": page_obj.number,
+        "num_pages": paginator.num_pages,
+        "has_previous": page_obj.has_previous(),
+        "has_next": page_obj.has_next(),
+        "previous_page": page_obj.previous_page_number() if page_obj.has_previous() else None,
+        "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
+        "total_count": paginator.count,
+        "latest_id": latest_id,
+        "has_unread": has_unread,
+    }
+
+
+def mark_notification_read(owner, notification_id, *, clock=utc_now):
+    """Mark one owned notification read; foreign/missing -> not_found; already read -> unchanged."""
+    require_owner(owner)
+    if type(notification_id) is not int or notification_id < 1:
+        raise UpdateError("Bildirim bulunamadı.", "not_found")
+    try:
+        with transaction.atomic():
+            instant = _aware_utc(clock)
+            notif = Notification.objects.select_for_update().filter(
+                owner=owner, pk=notification_id,
+            ).first()
+            if notif is None:
+                raise UpdateError("Bildirim bulunamadı.", "not_found")
+            if notif.read_at is not None:
+                return notif
+            Notification.objects.filter(
+                pk=notif.pk, owner=owner, read_at__isnull=True,
+            ).update(read_at=instant)
+            notif.refresh_from_db()
+            return notif
+    except OperationalError as error:
+        _busy_or_raise(error)
+
+
+def mark_notifications_read(owner, *, up_to_id, clock=utc_now):
+    """Mark the owner's unread notifications up to up_to_id as read; returns count updated."""
+    require_owner(owner)
+    if type(up_to_id) is not int or up_to_id < 1:
+        raise UpdateError("Geçersiz bildirim bilgisi.", "invalid")
+    try:
+        with transaction.atomic():
+            instant = _aware_utc(clock)
+            return Notification.objects.filter(
+                owner=owner, read_at__isnull=True, pk__lte=up_to_id,
+            ).update(read_at=instant)
     except OperationalError as error:
         _busy_or_raise(error)
 
