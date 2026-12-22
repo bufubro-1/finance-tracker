@@ -495,7 +495,7 @@ The system shall fetch dated reference prices for the held MVP assets from the a
 
 - **Priority / release:** Must / MVP
 - **Rationale:** Keep values current without manual entry.
-- **Acceptance criteria:** Prices refresh when a page opens and the last attempt is older than 30 minutes, or when the User asks. A request contains only currency codes and dates. A failed, slow or invalid answer saves nothing and leaves the page working on saved prices. Each price shows its source. A fetched price replaces a manual one of the same date and keeps it in the history. The provider is off by default.
+- **Acceptance criteria:** Prices refresh when a page opens and the last attempt is older than 30 minutes, or when the User asks. A request contains only currency codes and dates. A failed, slow or invalid answer saves nothing and leaves the page working on saved prices. Fiyatlar shows the source of each price. A fetched price replaces a manual one of the same date and keeps it in the history. The provider is off by default.
 - **Dependencies:** FR-005.
 - **Trace:** TASK-010; US-008; UC-007; TC-079.
 - **Source:** DEC-052; BR-013, BR-027.

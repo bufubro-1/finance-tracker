@@ -46,6 +46,7 @@ urlpatterns = [
     path("bildirimler/okundu/", views.mark_notifications_read, name="mark_notifications_read"),
     path("bildirimler/<int:pk>/okundu/", views.mark_notification_read, name="mark_notification_read"),
     path("fiyatlar/", views.prices, name="prices"),
+    path("fiyatlar/guncelle/", views.refresh_prices, name="refresh_prices"),
     path("fiyatlar/<int:asset_pk>/", views.record_price, name="record_price"),
     path("yonetim/", admin_views.members, name="admin_members"),
     path("yonetim/uyeler/<int:pk>/askiya-al/", admin_views.suspend, name="admin_suspend"),

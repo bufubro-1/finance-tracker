@@ -1196,3 +1196,138 @@ with connection.cursor() as c:
     c.execute("select to_regclass('django_app_priceobservation')")
     assert c.fetchone()[0] is not None
 ''')
+
+
+FETCH = RACE + r'''
+import time
+from datetime import timedelta
+from django.test import override_settings
+from finance_tracker.django_app.models import Asset, PriceObservation
+from finance_tracker.django_app.services import record_price, refresh_prices
+override_settings(PRICE_PROVIDER="frankfurter").enable()
+FETCH_RATES = "finance_tracker.django_app.price_provider.fetch_rates"
+a = user("a")
+set_reporting_currency(a, "TRY")
+account(a, "Euro", "10.00", "EUR")
+eur = Asset.objects.get(owner=a, currency="EUR")
+def prices():
+    return list(PriceObservation.objects.filter(owner=a).order_by("pk").values_list("unit_price", "source", "reason"))
+def round_times():
+    row = UserSettings.objects.get(owner=a)
+    return row.prices_checked_at, row.prices_succeeded_at
+def blocked():
+    with connection.cursor() as c:
+        c.execute("select pg_stat_clear_snapshot()")  # a transaction otherwise keeps its first view of activity
+        c.execute("select count(*) from pg_stat_activity where datname=current_database() and wait_event_type='Lock'")
+        return c.fetchone()[0]
+'''
+
+
+def test_two_refreshes_that_claim_at_the_same_moment_make_one_round(migrated, run_pg):
+    run_pg(migrated, FETCH + r'''
+calls = []
+def fetch(base, quote, start, end):
+    calls.append(connection.in_atomic_block)
+    return {TODAY: Decimal("45")}
+with patch(FETCH_RATES, fetch):
+    # Both have read the settings and wait on the claim when the row is released.
+    with transaction.atomic():
+        UserSettings.objects.select_for_update().get(owner=a)
+        threads = [in_thread(lambda: refresh_prices(a, clock=clock)) for _ in range(2)]
+        deadline = time.time() + 15
+        while blocked() < 2:
+            assert time.time() < deadline, [box for _, box in threads]
+            time.sleep(0.05)
+    [thread.join(30) for thread, _ in threads]
+assert calls == [False], calls
+assert sorted(box["value"] for _, box in threads) == ["recent", "saved"], threads
+assert prices() == [(Decimal("45"), "api", "")] and round_times() == (NOW, NOW)
+''')
+
+
+def test_no_lock_is_held_during_the_call_and_the_fetched_price_wins(migrated, run_pg):
+    run_pg(migrated, FETCH + r'''
+started, release, calls = threading.Event(), threading.Event(), []
+def fetch(base, quote, start, end):
+    calls.append(connection.in_atomic_block)
+    started.set()
+    assert release.wait(30)
+    return {TODAY: Decimal("45")}
+with patch(FETCH_RATES, fetch):
+    thread, box = in_thread(lambda: refresh_prices(a, clock=clock))
+    assert started.wait(15)
+    # While the call is still open: another tab makes no call, and a manual price for the same date is accepted.
+    assert refresh_prices(a, clock=clock) == "recent"
+    with connection.cursor() as c:
+        c.execute("SET lock_timeout = '3s'")
+    record_price(a, asset_id=eur.pk, expected_latest_id=0, unit_price="44", effective_date=TODAY,
+                 submission_key=uuid4(), clock=clock)
+    release.set(); thread.join(30)
+assert box["value"] == "saved" and calls == [False], (box, calls)
+assert prices() == [(Decimal("44"), "manual", ""), (Decimal("45"), "api", "API fiyatı")]
+assert round_times() == (NOW, NOW)
+''')
+
+
+def test_a_round_that_was_overtaken_waits_for_the_lock_and_then_writes_nothing(migrated, run_pg):
+    run_pg(migrated, FETCH + r'''
+newer = NOW + timedelta(seconds=61)
+started, release, answers = threading.Event(), threading.Event(), {}
+def fetch(base, quote, start, end):
+    if threading.current_thread() is not threading.main_thread():
+        started.set()
+        assert release.wait(30)
+        return {TODAY: Decimal("45")}
+    return {TODAY: Decimal("46")}
+with patch(FETCH_RATES, fetch):
+    thread, box = in_thread(lambda: refresh_prices(a, clock=clock))
+    assert started.wait(15)
+    # The newer round has claimed and holds the asset lock; the older one must look again after it gets the lock.
+    with transaction.atomic():
+        Asset.objects.select_for_update().get(pk=eur.pk)
+        release.set()
+        deadline = time.time() + 15
+        while not blocked():
+            assert time.time() < deadline, box
+            time.sleep(0.05)
+        assert UserSettings.objects.filter(owner=a).update(prices_checked_at=newer) == 1
+    thread.join(30)
+assert box["value"] == "recent" and prices() == [] and round_times() == (newer, None), box
+with patch(FETCH_RATES, return_value={TODAY: Decimal("46")}):
+    assert refresh_prices(a, clock=lambda: newer + timedelta(hours=1)) == "saved"
+assert prices() == [(Decimal("46"), "api", "")]
+''')
+
+
+def test_price_source_integrity_and_migration_0011_with_rows(migrated, run_pg):
+    run_pg(migrated, FETCH + r'''
+from django.core.management import call_command
+record_price(a, asset_id=eur.pk, expected_latest_id=0, unit_price="44.12345678", effective_date=TODAY,
+             submission_key=uuid4(), clock=clock)
+with patch(FETCH_RATES, return_value={TODAY: Decimal("45")}):
+    assert refresh_prices(a, clock=clock) == "saved"
+batch = PriceObservation.objects.filter(owner=a).first().batch
+SOURCE_INSERT = ("INSERT INTO django_app_priceobservation "
+                 "(owner_id, asset_id, batch_id, unit_price, effective_date, recorded_at, reason, source) "
+                 "VALUES (%s,%s,%s,1,%s,now(),'',%s)")
+raw_fails("price_known_source", SOURCE_INSERT, (a.pk, eur.pk, batch.pk, "2026-12-01", "other"))
+def columns():
+    with connection.cursor() as c:
+        c.execute("select id, unit_price, effective_date, recorded_at, supersedes_id, reason "
+                  "from django_app_priceobservation order by id")
+        return c.fetchall()
+def append_only():
+    raw_fails("append-only", "UPDATE django_app_priceobservation SET reason='x'")
+    raw_fails("append-only", "DELETE FROM django_app_priceobservation")
+    raw_fails("append-only", "TRUNCATE django_app_priceobservation CASCADE")
+before = columns()
+append_only()
+call_command("migrate", "django_app", "0010", interactive=False, verbosity=0)
+assert columns() == before
+append_only()
+call_command("migrate", interactive=False, verbosity=0)
+assert columns() == before
+append_only()
+# Rows written before 0011 count as manual, and so does an insert that names no source.
+assert {source for _, source, _ in prices()} == {"manual"} and round_times() == (None, None)
+''')

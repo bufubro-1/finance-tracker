@@ -186,5 +186,9 @@ p { max-width: 65ch; overflow-wrap: anywhere; }
 .overview-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem 1rem; margin: 1rem 0; }
 .account-valuation { text-align: right; }
 .account-valuation p { margin: 0; }
+.price-refresh { max-width: 40rem; margin-bottom: 1.25rem; }
+.price-refresh .muted { margin: 0; }
+.price-refresh > .muted { margin-top: .5rem; }
+.price-refresh [role="status"] { margin: 0 0 1rem; }
 .price-cards { display: grid; gap: 1.25rem; max-width: 40rem; }
 .pagination-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem 1rem; margin-top: 1rem; }

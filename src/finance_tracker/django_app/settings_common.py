@@ -4,6 +4,7 @@ DEBUG = False
 # DEC-034: each entrypoint names its own WebAuthn relying party; the system check refuses these blanks.
 WEBAUTHN_RP_ID = ""
 WEBAUTHN_ORIGIN = ""
+PRICE_PROVIDER = ""  # DEC-052: no price is fetched unless an entrypoint names the provider.
 INSTALLED_APPS = [
     "django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions",
     "django.contrib.staticfiles", "finance_tracker.django_app.identity",

@@ -6,15 +6,17 @@ from decimal import Decimal, localcontext
 import hashlib
 import json
 import unicodedata
-from uuid import UUID, uuid5
+from uuid import UUID, uuid4, uuid5
 from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import IntegrityError, OperationalError, transaction
-from django.db.models import Exists, F, Max, OuterRef, Prefetch, Window
+from django.db.models import Exists, F, Max, OuterRef, Prefetch, Q, Window
 from django.db.models.functions import RowNumber
 
+from . import price_provider
 from .account_rules import (
     ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, DEFAULT_TIMEZONE, MAX_MINOR, MAX_QUANTITY,
     PROTOTYPE_SCALE, SUPPORTED_CURRENCIES, WEEKDAY_LABELS, account_name_key, clean_account_name,
@@ -29,7 +31,7 @@ from finance_tracker.finance_rules import (
 
 from .models import (
     ACCOUNT_KINDS, ASSET_CURRENCIES, GOLD_UNITS,
-    INTERNAL_MOVEMENT_KINDS, MOVEMENT_KINDS, MOVEMENT_RULE_KINDS,
+    INTERNAL_MOVEMENT_KINDS, MOVEMENT_KINDS, MOVEMENT_RULE_KINDS, PRICE_SOURCES,
     Account, Asset, BalanceObservation, HoldingObservation,
     Notification, PriceObservation, RecurringFlow, RecurringOccurrence, SavingsMovement,
     UpdateBatch, UserSettings,
@@ -251,7 +253,7 @@ def complete_onboarding(owner, *, reporting_currency, amounts, submission_key, c
 
 
 class UpdateError(ValueError):
-    """code: invalid | not_found | stale | archived | duplicate | key_conflict | reason_required | busy."""
+    """code: invalid | not_found | stale | archived | duplicate | key_conflict | reason_required | busy | api_price."""
     def __init__(self, message, code="invalid"):
         super().__init__(message)
         self.code = code
@@ -951,6 +953,12 @@ def _resolve_for_read(owner, *, clock=utc_now):
             raise
 
 
+def prepare_read(owner, *, clock=utc_now):
+    """What a page visit brings up to date before its reads: due flows (BR-026), then prices (FR-055)."""
+    _resolve_for_read(owner, clock=clock)
+    refresh_prices(owner, clock=clock)
+
+
 def _flow_replay(existing, fingerprint):
     if existing.fingerprint != fingerprint:
         raise UpdateError("Bu gönderim daha önce farklı bilgilerle kullanıldı. Formu yeniden açın.", "key_conflict")
@@ -1500,6 +1508,9 @@ STALE_PRICE_MESSAGE = (
     "Sayfayı aşağıdaki bağlantıyla yeniden açıp tekrar deneyin."
 )
 PRICE_CORRECTION_REASON = "Fiyat düzeltmesi"
+FETCHED_PRICE_REASON = "API fiyatı"
+PRICE_REFRESH_INTERVAL = timedelta(minutes=30)
+PRICE_FORCE_INTERVAL = timedelta(seconds=60)
 PRICE_HISTORY_LIMIT = 50
 
 
@@ -1534,6 +1545,14 @@ def _priceable_assets(owner, reporting_currency, *, for_update=False):
     return qs
 
 
+def _supported_currency(preferences):
+    """The reporting currency, or None when the stored settings are missing or outside the MVP."""
+    if (preferences is not None and preferences.reporting_currency in SUPPORTED_CURRENCIES
+            and preferences.minor_unit_scale == PROTOTYPE_SCALE):
+        return preferences.reporting_currency
+    return None
+
+
 def price_list(owner, *, clock=utc_now):
     """Owner-scoped non-reporting assets with any holding observation: latest eligible price and newest history."""
     require_owner(owner)
@@ -1541,11 +1560,8 @@ def price_list(owner, *, clock=utc_now):
     with transaction.atomic():
         preferences = UserSettings.objects.filter(owner=owner).first()
         today = owner_today(preferences, instant)
-        currency_ok = preferences is not None and (
-            preferences.reporting_currency in SUPPORTED_CURRENCIES
-            and preferences.minor_unit_scale == PROTOTYPE_SCALE
-        )
-        reporting_currency = preferences.reporting_currency if currency_ok else None
+        zone = ZoneInfo(_owner_zone_name(preferences))
+        reporting_currency = _supported_currency(preferences)
         assets = sorted(
             _priceable_assets(owner, reporting_currency),
             key=lambda a: (a.kind, a.currency, a.unit, a.karat, a.pk),
@@ -1566,7 +1582,6 @@ def price_list(owner, *, clock=utc_now):
             ).order_by("-effective_date", "-recorded_at", "-pk")
             for row in eligible:
                 current_by_asset.setdefault(row.asset_id, row)
-            zone = ZoneInfo(_owner_zone_name(preferences))
             # One row above the limit per asset tells whether older prices were left out.
             for row in PriceObservation.objects.filter(owner=owner, asset_id__in=asset_ids).annotate(
                 replaced_by=F("successor__pk"), replaced_reason=F("successor__reason"),
@@ -1577,6 +1592,7 @@ def price_list(owner, *, clock=utc_now):
                 history_by_asset.setdefault(row.asset_id, []).append({
                     "effective_date": row.effective_date,
                     "price": quantity_text(row.unit_price),
+                    "source": PRICE_SOURCES[row.source],
                     "recorded_local": row.recorded_at.astimezone(zone).strftime("%Y-%m-%d %H:%M"),
                     "status": "Düzeltildi" if superseded else "Etkin",
                     # The reason is stored on the correcting row; show it on the price it replaced too.
@@ -1594,12 +1610,41 @@ def price_list(owner, *, clock=utc_now):
             "question": f"{unit_label} kaç {reporting_currency}?" if reporting_currency else unit_label,
             "price": quantity_text(current.unit_price) if current is not None else None,
             "effective_date": current.effective_date if current is not None else None,
+            "source": PRICE_SOURCES[current.source] if current is not None else None,
             "stale": is_price_stale(current.effective_date, today) if current is not None else False,
+            "fetched_today": current is not None and current.source == "api" and current.effective_date == today,
             "latest_id": latest_ids.get(asset.pk, 0),
             "history": history[:PRICE_HISTORY_LIMIT],
             "history_truncated": len(history) > PRICE_HISTORY_LIMIT,
         })
-    return {"prices": rows, "currency": reporting_currency, "today": today}
+    checked_at = preferences.prices_checked_at if preferences is not None else None
+    return {
+        "prices": rows, "currency": reporting_currency, "today": today,
+        "fetchable": reporting_currency is not None and any(_provider_base(asset) for asset in assets),
+        "checked_local": checked_at.astimezone(zone).strftime("%Y-%m-%d %H:%M") if checked_at is not None else None,
+    }
+
+
+def _locked_price_tip(owner, reporting_currency, asset_id, day):
+    """Lock one priceable asset, then read its active price of one date; (None, None) without the asset."""
+    asset = _priceable_assets(owner, reporting_currency, for_update=True).filter(pk=asset_id).first()
+    if asset is None:
+        return None, None
+    return asset, PriceObservation.objects.filter(
+        owner=owner, asset=asset, effective_date=day, successor__isnull=True,
+    ).first()
+
+
+def _append_price(owner, asset, tip, *, price, day, source, reason, submission_key, fingerprint, instant):
+    """Write one price under the asset lock; it replaces the active price of that date, if there is one."""
+    batch = UpdateBatch.objects.create(
+        owner=owner, submission_key=submission_key, fingerprint=fingerprint, recorded_at=instant,
+    )
+    observation = PriceObservation.objects.create(
+        owner=owner, asset=asset, batch=batch, unit_price=price, effective_date=day, recorded_at=instant,
+        supersedes=tip, reason=reason if tip is not None else "", source=source,
+    )
+    return PriceResult(batch, observation, True)
 
 
 def record_price(
@@ -1636,14 +1681,8 @@ def record_price(
         with transaction.atomic():
             instant = _aware_utc(clock)
             preferences = UserSettings.objects.filter(owner=owner).first()
-            reporting_currency = (
-                preferences.reporting_currency
-                if preferences is not None
-                and preferences.reporting_currency in SUPPORTED_CURRENCIES
-                and preferences.minor_unit_scale == PROTOTYPE_SCALE
-                else None
-            )
-            asset = _priceable_assets(owner, reporting_currency, for_update=True).filter(pk=asset_id).first()
+            reporting_currency = _supported_currency(preferences)
+            asset, tip = _locked_price_tip(owner, reporting_currency, asset_id, effective_date)
             if asset is None:
                 raise UpdateError("Varlık bulunamadı.", "not_found")
             existing = UpdateBatch.objects.filter(owner=owner, submission_key=key).first()
@@ -1654,6 +1693,9 @@ def record_price(
             today = owner_today(preferences, instant)
             if effective_date > today:
                 raise UpdateError("Fiyat tarihi gelecekte olamaz.")
+            # Before the staleness check: reopening the page would not make this date editable.
+            if tip is not None and tip.source == "api":
+                raise UpdateError("Bu tarih için API fiyatı kayıtlı; elle fiyat girilemez.", "api_price")
             current_latest_id = (
                 PriceObservation.objects.filter(owner=owner, asset=asset)
                 .aggregate(max_id=Max("pk"))["max_id"]
@@ -1661,21 +1703,12 @@ def record_price(
             )
             if current_latest_id != expected_latest_id:
                 raise UpdateError(STALE_PRICE_MESSAGE, "stale")
-            tip = PriceObservation.objects.filter(
-                owner=owner, asset=asset, effective_date=effective_date, successor__isnull=True,
-            ).first()
             if tip is not None and tip.unit_price == price:
                 raise UpdateError("Bu tarih için aynı fiyat zaten kayıtlı.")
-            reason = PRICE_CORRECTION_REASON if tip is not None else ""
-            batch = UpdateBatch.objects.create(
-                owner=owner, submission_key=key, fingerprint=fingerprint, recorded_at=instant,
+            return _append_price(
+                owner, asset, tip, price=price, day=effective_date, source="manual",
+                reason=PRICE_CORRECTION_REASON, submission_key=key, fingerprint=fingerprint, instant=instant,
             )
-            observation = PriceObservation.objects.create(
-                owner=owner, asset=asset, batch=batch, unit_price=price,
-                effective_date=effective_date, recorded_at=instant,
-                supersedes=tip, reason=reason,
-            )
-            return PriceResult(batch, observation, True)
     except IntegrityError:
         existing = UpdateBatch.objects.filter(owner=owner, submission_key=key).first()
         if existing:
@@ -1683,6 +1716,117 @@ def record_price(
         raise
     except OperationalError as error:
         _busy_or_raise(error)
+
+
+def _provider_base(asset):
+    """Provider code of an MVP asset; None without a provider price, such as a gold coin."""
+    if _asset_matches_unit(asset, "gold"):
+        return price_provider.GOLD
+    return asset.currency if _asset_matches_unit(asset, asset.currency) else None
+
+
+def _price_dates_needed(owner, today):
+    return [today]
+
+
+def _save_fetched_price(owner, reporting_currency, asset_id, day, price, *, round_at, clock):
+    """BR-027: append one fetched price; True written, False already active, None when a newer round has begun."""
+    with transaction.atomic():
+        asset, tip = _locked_price_tip(owner, reporting_currency, asset_id, day)
+        # Under the lock: a newer round saves after this one, so a stalled answer cannot replace its price.
+        if not UserSettings.objects.filter(owner=owner, prices_checked_at=round_at).exists():
+            return None
+        if asset is None or (tip is not None and tip.source == "api" and tip.unit_price == price):
+            return False
+        fingerprint = _fingerprint({
+            "kind": "fetched_price",
+            "asset": asset.pk,
+            "unit_price": quantity_text(price),
+            "effective_date": day.isoformat(),
+        })
+        # The lock and the active price above prevent repeats, so the key only has to be unique.
+        _append_price(
+            owner, asset, tip, price=price, day=day, source="api", reason=FETCHED_PRICE_REASON,
+            submission_key=uuid4(), fingerprint=fingerprint, instant=_aware_utc(clock),
+        )
+        return True
+
+
+def refresh_prices(owner, *, force=False, clock=utc_now):
+    """FR-055: one price round per owner and interval; provider faults and a busy database never raise.
+
+    Returns "failed" (a call or save failed, though earlier prices are kept, or an asset got no usable
+    row and nothing was saved), "saved", "current" (every asset answered, nothing new), "recent" (no
+    round inside the interval, or a newer one overtook this one) or None (nothing to fetch).
+    Must run outside a transaction: the claim has to be committed before the network call.
+    """
+    require_owner(owner)
+    if not settings.PRICE_PROVIDER:
+        return None
+    instant = _aware_utc(clock)
+    try:
+        own_settings = UserSettings.objects.filter(owner=owner)
+        preferences = own_settings.first()
+        reporting_currency = _supported_currency(preferences)
+        if reporting_currency is None:
+            return None
+        assets = [
+            (asset, base) for asset in _priceable_assets(owner, reporting_currency).order_by("kind", "currency", "pk")
+            if (base := _provider_base(asset)) is not None
+        ]
+        if not assets:
+            return None
+        due = instant - (PRICE_FORCE_INTERVAL if force else PRICE_REFRESH_INTERVAL)
+        # One conditional UPDATE: of two tabs only one gets the round, and a failed round waits as well.
+        # A stamp further ahead than another tab could have made it means the clock was corrected backwards.
+        if not own_settings.filter(
+            Q(prices_checked_at__isnull=True) | Q(prices_checked_at__lte=due)
+            | Q(prices_checked_at__gt=instant + PRICE_FORCE_INTERVAL),
+        ).update(prices_checked_at=instant):
+            return "recent"
+        today = owner_today(preferences, instant)
+        needed = _price_dates_needed(owner, today)
+        start = min(*needed, today - timedelta(days=6))
+        fetched = []
+        complete = True
+        for asset, base in assets:
+            try:
+                rates = price_provider.fetch_rates(base, reporting_currency, start, today)
+                prices = {day: price_provider.unit_price(asset.kind, rate)
+                          for day, rate in rates.items() if day <= today}
+            except price_provider.PriceProviderError:
+                complete = False
+                break
+            fetched.append((asset, prices))
+        to_save = []
+        for asset, prices in fetched:
+            days = set(needed) & prices.keys()
+            if prices and today not in prices:
+                days.add(max(prices))  # before today's publication: the newest row, under its own date
+            to_save += [(asset.pk, day, prices[day]) for day in sorted(days)]
+        saved = overtaken = False
+        for asset_id, day, price in to_save:
+            written = _save_fetched_price(
+                owner, reporting_currency, asset_id, day, price, round_at=instant, clock=clock,
+            )
+            if written is None:
+                overtaken = True
+                break
+            saved |= written
+        if not complete:
+            return "failed"
+        # A valid empty answer counts here: the provider has nothing for those dates.
+        if not own_settings.filter(prices_checked_at=instant).update(prices_succeeded_at=instant):
+            overtaken = True
+        if saved:
+            return "saved"
+        if overtaken:
+            return "recent"
+        return "current" if all(prices for _, prices in fetched) else "failed"
+    except OperationalError as error:
+        if "locked" not in str(error).lower():
+            raise
+        return "failed"
 
 
 def _value_holding(quantity, price_row, scale, today):

@@ -16,6 +16,7 @@ from .fields import ExactDecimalField
 
 ACCOUNT_KINDS = {"savings": "Birikim", "investment": "Yatırım"}
 ASSET_CURRENCIES = SUPPORTED_CURRENCIES
+PRICE_SOURCES = {"manual": "Elle", "api": "API"}
 GOLD_UNITS = {"gram": "Gram altın", "ceyrek": "çeyrek altın", "yarim": "yarım altın", "tam": "tam altın"}
 COIN_KARATS = (14, 18, 22, 24)  # DEC-044; gram gold has no karat (0)
 MOVEMENT_KINDS = {
@@ -46,6 +47,9 @@ class UserSettings(models.Model):
     reporting_currency = models.CharField(max_length=3)
     minor_unit_scale = models.PositiveSmallIntegerField()
     timezone = models.CharField(max_length=64, default=DEFAULT_TIMEZONE, db_default=DEFAULT_TIMEZONE)
+    # Last price round, and last one in which every call succeeded (FR-055); equal after a good round.
+    prices_checked_at = models.DateTimeField(null=True, editable=False)
+    prices_succeeded_at = models.DateTimeField(null=True, editable=False)
 
     class Meta:
         constraints = [models.CheckConstraint(
@@ -209,7 +213,7 @@ class HoldingObservation(models.Model):
 
 
 class PriceObservation(models.Model):
-    """Append-only dated manual unit price in owner's reporting currency (FR-005)."""
+    """Append-only dated unit price, manual or fetched, in owner's reporting currency (FR-005, FR-055)."""
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     asset = models.ForeignKey(Asset, on_delete=models.PROTECT, related_name="prices")
     batch = models.ForeignKey(UpdateBatch, on_delete=models.PROTECT, related_name="prices")
@@ -220,10 +224,12 @@ class PriceObservation(models.Model):
         "self", null=True, editable=False, on_delete=models.PROTECT, related_name="successor",
     )
     reason = models.CharField(max_length=200, blank=True)
+    source = models.CharField(max_length=6, default="manual", db_default="manual", editable=False)  # PRICE_SOURCES
 
     class Meta:
         constraints = [
             models.CheckConstraint(condition=models.Q(unit_price__gt=0), name="price_unit_price_positive"),
+            models.CheckConstraint(condition=models.Q(source__in=list(PRICE_SOURCES)), name="price_known_source"),
             models.UniqueConstraint(
                 fields=["asset", "effective_date"], condition=models.Q(supersedes__isnull=True),
                 name="price_one_root_per_date",

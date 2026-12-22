@@ -779,16 +779,16 @@ save(other, asset_for(other, "gold"), "777.77", TODAY)
 
 page = signed_in(owner).get("/fiyatlar/").content.decode()
 assert history(page, gold) == ([
-    ["2026-12-20 Kayıt: 2026-12-20 13:00", "USD 86.5", "Etkin Fiyat düzeltmesi"],
-    ["2026-12-20 Kayıt: 2026-12-20 12:00", "USD 85", "Düzeltildi Fiyat düzeltmesi"],
-    ["2026-12-19 Kayıt: 2026-12-20 00:30", "USD 80.12345678", "Etkin"],
-    ["2026-12-01 Kayıt: 2026-12-20 14:00", "USD 79", "Etkin"],
+    ["2026-12-20 Kayıt: 2026-12-20 13:00", "USD 86.5 Elle", "Etkin Fiyat düzeltmesi"],
+    ["2026-12-20 Kayıt: 2026-12-20 12:00", "USD 85 Elle", "Düzeltildi Fiyat düzeltmesi"],
+    ["2026-12-19 Kayıt: 2026-12-20 00:30", "USD 80.12345678 Elle", "Etkin"],
+    ["2026-12-01 Kayıt: 2026-12-20 14:00", "USD 79 Elle", "Etkin"],
 ], False)
-assert history(page, eur) == ([["2026-12-20 Kayıt: 2026-12-20 15:00", "USD 1.1", "Etkin"]], False)
+assert history(page, eur) == ([["2026-12-20 Kayıt: 2026-12-20 15:00", "USD 1.1 Elle", "Etkin"]], False)
 assert history(page, try_) is None  # no price yet: the card already says so
 assert "777.77" not in page and "<details open" not in page
 other_page = signed_in(other).get("/fiyatlar/").content.decode()
-assert [row[1] for row in history(other_page, asset_for(other, "gold"))[0]] == ["USD 777.77"] and "86.5" not in other_page
+assert [row[1] for row in history(other_page, asset_for(other, "gold"))[0]] == ["USD 777.77 Elle"] and "86.5" not in other_page
 
 # A stored reason is shown as text, never as markup.
 PriceObservation.objects.filter(owner=owner, asset=eur).update(reason="<b>x</b>")
@@ -812,8 +812,8 @@ save(owner, gold, "150", first + timedelta(days=50))
 page = signed_in(owner).get("/fiyatlar/").content.decode()
 rows, note = history(page, gold)
 assert len(rows) == 50 and note
-assert (rows[0][0][:10], rows[0][1]) == ("2026-11-20", "USD 150") and rows[-1][0][:10] == "2026-10-02"
-assert history(page, eur) == ([["2026-12-20 Kayıt: 2026-12-20 15:00", "USD 1.1", "Etkin"]], False)
+assert (rows[0][0][:10], rows[0][1]) == ("2026-11-20", "USD 150 Elle") and rows[-1][0][:10] == "2026-10-02"
+assert history(page, eur) == ([["2026-12-20 Kayıt: 2026-12-20 15:00", "USD 1.1 Elle", "Etkin"]], False)
 with CaptureQueriesContext(connection) as after:
     price_list(owner, clock=clock)
 assert len(after) == len(before), (len(before), len(after))
@@ -827,5 +827,5 @@ save(u, edge, "11", first, at(2026, 12, 20, 11, 0))  # recorded with an earlier 
 for number in range(1, 50):
     save(u, edge, "12", first + timedelta(days=number))
 rows, note = history(signed_in(u).get("/fiyatlar/").content.decode(), edge)
-assert note and rows[-1] == ["2026-10-01 Kayıt: 2026-12-20 15:00", "USD 10", "Düzeltildi Fiyat düzeltmesi"]
+assert note and rows[-1] == ["2026-10-01 Kayıt: 2026-12-20 15:00", "USD 10 Elle", "Düzeltildi Fiyat düzeltmesi"]
 ''')

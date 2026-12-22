@@ -31,10 +31,10 @@ from .services import (
     complete_onboarding, create_recurring_flow as create_recurring_flow_service,
     create_savings_account, mark_notification_read as mark_notification_read_service,
     mark_notifications_read as mark_notifications_read_service,
-    notification_list, owner_today, price_list,
+    notification_list, owner_today, prepare_read, price_list,
     record_money_flow as record_money_flow_service,
     record_price as record_price_service,
-    recorded_accounts, rename_account as rename_account_service,
+    recorded_accounts, refresh_prices as refresh_prices_service, rename_account as rename_account_service,
     require_owner, set_account_archived, set_reporting_currency,
     stop_recurring_flow as stop_recurring_flow_service,
     undo_money_flow as undo_money_flow_service,
@@ -170,6 +170,7 @@ def onboarding(request):
 @require_safe
 @login_required
 def dashboard(request):
+    prepare_read(request.user, clock=utc_now)
     group = "account" if request.GET.get("dagilim") == "hesap" else "type"
     return render(request, "prototype/dashboard.html", {
         "active_page": "dashboard", **recorded_accounts(request.user, group=group, clock=utc_now),
@@ -180,6 +181,7 @@ def dashboard(request):
 @require_safe
 @login_required
 def accounts(request):
+    prepare_read(request.user, clock=utc_now)
     context = {"active_page": "accounts", **recorded_accounts(request.user, clock=utc_now)}
     # Only acknowledge a saved object owned by this session; never echo query-string names.
     active_ids = {str(card["id"]) for card in context["accounts"]}
@@ -272,6 +274,7 @@ def account_detail(request, pk):
     require_owner(request.user)
     account = get_object_or_404(Account, pk=pk, owner=request.user)
     if request.method == "GET":
+        prepare_read(request.user, clock=utc_now)
         return _render_account_page(request, account)
     form = MoneyFlowForm(request.POST, unit=account.unit)
     reopen = False
@@ -576,6 +579,14 @@ def mark_notification_read(request, pk):
     return _notifications_redirect(request, busy=busy)
 
 
+PRICE_REFRESH_TEXTS = {
+    "saved": "Fiyatlar güncellendi.",
+    "current": "Fiyatlar zaten güncel.",
+    "recent": "Fiyatlar az önce kontrol edildi.",
+    "failed": "Fiyatlar şu anda alınamadı; kayıtlı fiyatlar gösteriliyor.",
+}
+
+
 def _render_prices_page(
     request, *, bound_asset_id=None, bound_form=None, reopen_asset_id=None,
 ):
@@ -610,6 +621,9 @@ def _render_prices_page(
         "cards": cards,
         "currency": currency,
         "today": today,
+        "show_refresh": bool(settings.PRICE_PROVIDER) and data["fetchable"],
+        "checked_local": data["checked_local"],
+        "refresh_text": PRICE_REFRESH_TEXTS.get(request.GET.get("refresh")) if request.method == "GET" else None,
     })
 
 
@@ -617,8 +631,16 @@ def _render_prices_page(
 @require_safe
 @login_required
 def prices(request):
-    require_owner(request.user)
+    prepare_read(request.user, clock=utc_now)
     return _render_prices_page(request)
+
+
+@never_cache
+@login_required
+@require_POST
+def refresh_prices(request):
+    result = refresh_prices_service(request.user, force=True, clock=utc_now)
+    return redirect(reverse("prices") + (f"?refresh={result}" if result else ""))
 
 
 @never_cache
