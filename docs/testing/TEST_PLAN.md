@@ -142,7 +142,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-014.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Distribution sums to that subtotal; unknown values appear separately; empty or zero-value portfolios show guidance rather than invented percentages.
-- **Status:** Exercised by [TASK-008B](TASK-008B_REVIEW.md); owner acceptance pending.
+- **Status:** Exercised by [TASK-008B](TASK-008B_REVIEW.md); owner accepted 2026-12-22.
 
 ### TC-015 — Historical wealth
 
@@ -150,7 +150,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-015.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** No current balance is backfilled into an earlier date; missing history remains missing; corrections may create a new snapshot revision, not overwrite an accepted snapshot.
-- **Status:** Exercised by [TASK-010](TASK-010_REVIEW.md); owner acceptance pending.
+- **Status:** Exercised by [TASK-010](TASK-010_REVIEW.md); owner accepted 2026-12-22.
 
 ### TC-016 — Savings goals
 
@@ -262,7 +262,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-029.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Operator procedure verifies a backup independently; ordinary Users and application Admin cannot download a whole-system backup.
-- **Status:** Exercised with synthetic data on PostgreSQL 17 by [TASK-007A](TASK-007A_REVIEW.md); owner acceptance pending. Schedule, off-device copy and retention belong to TASK-020.
+- **Status:** Exercised with synthetic data on PostgreSQL 17 by [TASK-007A](TASK-007A_REVIEW.md); owner accepted 2026-12-22. Schedule, off-device copy and retention belong to TASK-020.
 
 ### TC-030 — Validated operator restore
 
@@ -270,7 +270,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-030.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Invalid candidates leave live data intact; stop writers, verify restored ownership/figures, invalidate sessions and pause outbound jobs before reviewed resumption.
-- **Status:** Exercised by [TASK-007A](TASK-007A_REVIEW.md), except paused outbound jobs: none exist before TASK-032 and TASK-033, so only recurring flows are shown not to post twice. Owner acceptance pending.
+- **Status:** Exercised by [TASK-007A](TASK-007A_REVIEW.md), except paused outbound jobs: none exist before TASK-032 and TASK-033, so only recurring flows are shown not to post twice. Owner accepted 2026-12-22.
 
 ### TC-031 — Private CSV export
 
@@ -302,7 +302,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-030, NFR-011.
 - **Setup and steps:** Restore corrupt and unsupported candidates into an isolated rehearsal environment.
 - **Expected result:** Live records and ownership remain intact; candidate is rejected before replacement.
-- **Status:** Exercised by [TASK-007A](TASK-007A_REVIEW.md) on a disposable PostgreSQL 17; owner acceptance pending.
+- **Status:** Exercised by [TASK-007A](TASK-007A_REVIEW.md) on a disposable PostgreSQL 17; owner accepted 2026-12-22.
 
 ### TC-035 — Decimal valuation and rounding
 
@@ -518,7 +518,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-039.
 - **Setup and steps:** Compare valid endpoints with complete movements, then omit flows, change scope, stale a price, revise a source and provide an unknown-value in-kind contribution.
 - **Expected result:** Only complete comparable data yields supported residual 200 in the 10000/11200/1000 example; other cases show unknown, never automatic profit/return.
-- **Status:** Exercised by [TASK-010](TASK-010_REVIEW.md); owner acceptance pending.
+- **Status:** Exercised by [TASK-010](TASK-010_REVIEW.md); owner accepted 2026-12-22.
 
 ### TC-062 — Optional profile estimates
 
@@ -582,7 +582,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-015, FR-044.
 - **Setup and steps:** Freeze endpoints/report while another session revises observations; request a date before any observation.
 - **Expected result:** One coherent source version; saved values stay unchanged; no future data backfilled; source changes invalidate completeness assertion.
-- **Status:** Exercised by [TASK-010](TASK-010_REVIEW.md) for snapshots; owner acceptance pending. The report steps wait for TASK-031.
+- **Status:** Exercised by [TASK-010](TASK-010_REVIEW.md) for snapshots; owner accepted 2026-12-22. The report steps wait for TASK-031.
 
 ### TC-070 — CI controls
 
@@ -606,7 +606,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-050, FR-011.
 - **Setup and steps:** Carry forward observations, view pages, confirm profile unchanged, omit prices and generate snapshot/report.
 - **Expected result:** Independent dates and missing/stale flags persist; only explicit review refreshes review time.
-- **Status:** Executed for [TASK-008A](TASK-008A_REVIEW.md) for prices and holdings — Passed; owner accepted 2026-12-22. Snapshots exercised by [TASK-010](TASK-010_REVIEW.md); owner acceptance pending. The profile and report steps wait for their tasks.
+- **Status:** Executed for [TASK-008A](TASK-008A_REVIEW.md) for prices and holdings — Passed; owner accepted 2026-12-22. Snapshots exercised by [TASK-010](TASK-010_REVIEW.md); owner accepted 2026-12-22. The profile and report steps wait for their tasks.
 
 ### TC-073 — Sanitized health
 
@@ -662,7 +662,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-055, FR-005.
 - **Setup and steps:** With a fake provider and fixed clocks, open pages before and after 30 minutes, ask for a refresh, return changed, equal, invalid, late and missing rates, and enter a manual price for a fetched date.
 - **Expected result:** One round per interval; only valid rates of the exact date are saved, with their source; a fetched price supersedes a manual one; failures leave pages working on saved prices; requests carry only currency codes and dates.
-- **Status:** Exercised by [TASK-010](TASK-010_REVIEW.md); owner acceptance pending.
+- **Status:** Exercised by [TASK-010](TASK-010_REVIEW.md); owner accepted 2026-12-22.
 
 ## Verification and regressions
 

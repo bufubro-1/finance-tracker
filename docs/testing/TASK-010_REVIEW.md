@@ -1,6 +1,6 @@
 # TASK-010 review — Fetched prices and wealth history
 
-Status: **In Review. Independent technical review Approve for part a in round 2 and for part b in round 2. Owner acceptance is pending in the joint review under [DEC-051](../DECISION_LOG.md#dec-051-recovery-distribution-and-history-preparation-choices).**
+Status: **Accepted by the owner on 2026-12-22 in the joint review under [DEC-051](../DECISION_LOG.md#dec-051-recovery-distribution-and-history-preparation-choices); independent technical review Approve for part a in round 2 and for part b in round 2.**
 
 ## Scope
 

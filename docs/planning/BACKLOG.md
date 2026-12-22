@@ -236,7 +236,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-007A — Essential PostgreSQL backup and restore
 
-- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.20.0`). See the [TASK-007A review](../testing/TASK-007A_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.20.0`); integration evidence follows the merge. See the [TASK-007A review](../testing/TASK-007A_REVIEW.md).
 - **WBS / estimate:** 2.4.1 / 10 h, focused tests and notes included.
 - **Dependencies:** TASK-003, TASK-008A.
 - **Related requirements:** FR-029, FR-030, NFR-011; applicable tests in RTM.
@@ -245,7 +245,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-008B — Valuation revisions and distribution
 
-- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.21.0`). See the [TASK-008B review](../testing/TASK-008B_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.21.0`); integration evidence follows the merge. See the [TASK-008B review](../testing/TASK-008B_REVIEW.md).
 - **WBS / estimate:** 3.1.2 / 2 h, focused tests and notes included.
 - **Dependencies:** TASK-008A, TASK-028.
 - **Related requirements:** FR-005, FR-011, FR-012, FR-014, FR-049; applicable tests in RTM.
@@ -254,7 +254,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-010 — Historical wealth snapshots
 
-- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.22.0`). See the [TASK-010 review](../testing/TASK-010_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.22.0`); integration evidence follows the merge. See the [TASK-010 review](../testing/TASK-010_REVIEW.md).
 - **WBS / estimate:** 3.3 / 14 h (6 h before DEC-052), focused tests and notes included.
 - **Dependencies:** TASK-008B, TASK-028.
 - **Related requirements:** FR-005, FR-011, FR-015, FR-039, FR-044, FR-050, FR-055; applicable tests in RTM.
