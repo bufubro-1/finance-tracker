@@ -1,5 +1,7 @@
 """Owner-scoped synthetic openings, updates, movement annotations, onboarding and reads; no external integration writes."""
 
+from calendar import monthrange
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, localcontext
@@ -12,9 +14,9 @@ from zoneinfo import ZoneInfo
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db import IntegrityError, OperationalError, transaction
-from django.db.models import Exists, F, Max, OuterRef, Prefetch, Q, Window
-from django.db.models.functions import RowNumber
+from django.db import IntegrityError, OperationalError, connection, transaction
+from django.db.models import Count, Exists, F, Max, OuterRef, Prefetch, Q, Window
+from django.db.models.functions import Coalesce, RowNumber
 
 from . import price_provider
 from .account_rules import (
@@ -24,7 +26,8 @@ from .account_rules import (
     validate_currency, validate_unit,
 )
 from finance_tracker.finance_rules import (
-    attribute_change, currency_scale, distribution_shares, holding_value_minor, is_price_stale, local_date,
+    STALE_PRICE_DAYS, Attribution, AttributionStatus, attribute_change, currency_scale, distribution_shares,
+    holding_value_minor, is_price_stale, local_date,
     net_external_contributions, parse_decimal, parse_money_minor, recurring_due_dates,
     total_wealth,
 )
@@ -32,9 +35,9 @@ from finance_tracker.finance_rules import (
 from .models import (
     ACCOUNT_KINDS, ASSET_CURRENCIES, GOLD_UNITS,
     INTERNAL_MOVEMENT_KINDS, MOVEMENT_KINDS, MOVEMENT_RULE_KINDS, PRICE_SOURCES,
-    Account, Asset, BalanceObservation, HoldingObservation,
-    Notification, PriceObservation, RecurringFlow, RecurringOccurrence, SavingsMovement,
-    UpdateBatch, UserSettings,
+    Account, Asset, BalanceObservation, HoldingObservation, MovementConfirmation,
+    Notification, PriceObservation, RecurringFlow, RecurringOccurrence, SavingsMovement, SnapshotLine,
+    UpdateBatch, UserSettings, WealthSnapshot,
 )
 
 
@@ -526,6 +529,7 @@ def record_balance_update(owner, *, changes, submission_key, clock=utc_now):
 
 
 MONEY_FLOW_DIRECTIONS = ("add", "withdraw")
+UNDO_REASON = "Geri al"
 EXCESS_WITHDRAWAL_MESSAGE = "Çekilecek tutar bakiyeden büyük olamaz."
 FLOW_MOVEMENT_LABELS = {
     "contribution": "Para eklendi",
@@ -946,17 +950,22 @@ def mark_notifications_read(owner, *, up_to_id, clock=utc_now):
 
 
 def _resolve_for_read(owner, *, clock=utc_now):
+    """False when the database was busy, so balances may still miss a due flow."""
     try:
         resolve_due_occurrences(owner, clock=clock)
     except UpdateError as error:
         if error.code != "busy":
             raise
+        return False
+    return True
 
 
 def prepare_read(owner, *, clock=utc_now):
-    """What a page visit brings up to date before its reads: due flows (BR-026), then prices (FR-055)."""
-    _resolve_for_read(owner, clock=clock)
+    """What a page visit brings up to date before its reads: due flows (BR-026), prices (FR-055), history (FR-015)."""
+    resolved = _resolve_for_read(owner, clock=clock)
     refresh_prices(owner, clock=clock)
+    if resolved:
+        capture_snapshots(owner, clock=clock)
 
 
 def _flow_replay(existing, fingerprint):
@@ -1364,13 +1373,13 @@ def undo_money_flow(owner, *, movement_id, expected_version, submission_key, clo
                     observation = BalanceObservation.objects.create(
                         owner=owner, account=account, batch=batch, cash_minor=new_minor,
                         effective_date=today, recorded_at=instant,
-                        supersedes=tip, reason="Geri al", origin="derived",
+                        supersedes=tip, reason=UNDO_REASON, origin="derived",
                     )
                 else:
                     observation = HoldingObservation.objects.create(
                         owner=owner, account=account, asset=asset, batch=batch, quantity=new_quantity,
                         effective_date=today, recorded_at=instant,
-                        supersedes=tip, reason="Geri al", origin="derived",
+                        supersedes=tip, reason=UNDO_REASON, origin="derived",
                     )
             if occurrence is not None:
                 occurrence.status = "undone"
@@ -1445,36 +1454,64 @@ def _amount_to_minor(amount, scale):
         return int(integral)
 
 
+def _is_counted(movement):
+    return movement.withdrawn_at is None and movement.kind not in INTERNAL_MOVEMENT_KINDS
+
+
+def _interval_movements(owner, start, end):
+    """Every movement of (start, end], undone ones too; a counted one with the price in effect on its date, or None."""
+    movements = list(SavingsMovement.objects.filter(
+        owner=owner, effective_date__gt=start, effective_date__lte=end,
+    ).select_related("account").order_by("pk"))
+    prices = {}
+    if movements:
+        for row in PriceObservation.objects.filter(
+            owner=owner, successor__isnull=True, effective_date__lte=end,
+        ).select_related("asset").order_by("-effective_date", "-recorded_at", "-pk"):
+            unit = next((unit for unit in ACCOUNT_UNITS if _asset_matches_unit(row.asset, unit)), None)
+            prices.setdefault(unit, []).append(row)
+    return [
+        (row, _current(prices.get(row.account.unit, ()), row.effective_date) if _is_counted(row) else None)
+        for row in movements
+    ]
+
+
+def _net_of(movements, currency):
+    """Net contributions of loaded movements; None when one of them has no usable value (BR-017, DEC-052)."""
+    amounts = []
+    for movement, price in movements:
+        if not _is_counted(movement):
+            continue
+        if movement.account.unit == currency:
+            amount = _amount_to_minor(movement.amount, currency_scale(currency))
+        elif price is None or is_price_stale(price.effective_date, movement.effective_date):
+            return None
+        else:
+            try:
+                amount = holding_value_minor(movement.amount, price.unit_price, currency_scale(currency))
+            except ValueError:
+                return None
+        if amount:  # a value below half a minor unit is a known zero
+            amounts.append((movement.rule_kind, amount))
+    try:
+        return net_external_contributions(amounts)
+    except ValueError:
+        return None
+
+
 def net_contributions(owner, *, start, end, clock=utc_now):
-    """Net external contributions (contributions - withdrawals) with start < effective_date <= end."""
+    """Net external contributions (contributions - withdrawals) with start < effective_date <= end; None if unknown."""
     require_owner(owner)
     if type(start) is not date or type(end) is not date:
         raise ValueError("A plain date is required.")
     _resolve_for_read(owner, clock=clock)
-    rows = list(SavingsMovement.objects.filter(
-        owner=owner, withdrawn_at__isnull=True,
-        effective_date__gt=start, effective_date__lte=end,
-    ).values_list("kind", "amount", "account__unit"))
-    if not rows:
+    movements = _interval_movements(owner, start, end)
+    if not movements:
         return 0
     preferences = UserSettings.objects.filter(owner=owner).first()
     if preferences is None:
         raise ValueError("Reporting currency settings are missing.")
-    if any(unit != preferences.reporting_currency for _, _, unit in rows):
-        return None
-    scale = currency_scale(preferences.reporting_currency)
-    return net_external_contributions(
-        (MOVEMENT_RULE_KINDS[kind], _amount_to_minor(amount, scale)) for kind, amount, _ in rows
-    )
-
-
-def change_attribution(owner, *, start_minor, end_minor, start, end, clock=utc_now):
-    """Period change attribution; stays UNKNOWN until TASK-010 adds interval confirmation."""
-    net_minor = net_contributions(owner, start=start, end=end, clock=clock)
-    return attribute_change(
-        start_minor, end_minor, 0 if net_minor is None else net_minor,
-        interval_complete=False, comparable_coverage=False,
-    )
+    return _net_of(movements, preferences.reporting_currency)
 
 
 class CurrencyLockedError(ValueError):
@@ -1512,6 +1549,7 @@ FETCHED_PRICE_REASON = "API fiyatı"
 PRICE_REFRESH_INTERVAL = timedelta(minutes=30)
 PRICE_FORCE_INTERVAL = timedelta(seconds=60)
 PRICE_HISTORY_LIMIT = 50
+PRICE_REQUEST_DAYS = 366
 
 
 @dataclass(frozen=True)
@@ -1725,8 +1763,24 @@ def _provider_base(asset):
     return asset.currency if _asset_matches_unit(asset, asset.currency) else None
 
 
-def _price_dates_needed(owner, today):
-    return [today]
+def _price_dates_needed(owner, preferences, today):
+    """Waiting history dates before today that lack a fresh price; older ones would exceed the provider's answer limit."""
+    rows = _load_history(owner, preferences, today)
+
+    def wants_price(position, day):
+        if _lacks_price(position, day):
+            return True
+        # Emptied on that day: the point needs no price, but the withdrawal is valued with one (DEC-052).
+        if position.asset is None or position.observation.quantity > 0 or position.observation.effective_date != day:
+            return False
+        price = _current(rows.prices.get(position.asset.pk, ()), day)
+        return price is None or is_price_stale(price.effective_date, day)
+
+    return [
+        day for day in _pending_dates(rows)
+        if (today - day).days <= PRICE_REQUEST_DAYS
+        and any(wants_price(position, day) for _, positions in _value_date(rows, day) for position in positions)
+    ]
 
 
 def _save_fetched_price(owner, reporting_currency, asset_id, day, price, *, round_at, clock):
@@ -1785,8 +1839,9 @@ def refresh_prices(owner, *, force=False, clock=utc_now):
         ).update(prices_checked_at=instant):
             return "recent"
         today = owner_today(preferences, instant)
-        needed = _price_dates_needed(owner, today)
-        start = min(*needed, today - timedelta(days=6))
+        needed = _price_dates_needed(owner, preferences, today)
+        window = timedelta(days=STALE_PRICE_DAYS)
+        start = min([day - window for day in needed] + [today - timedelta(days=6)])
         fetched = []
         complete = True
         for asset, base in assets:
@@ -1800,9 +1855,11 @@ def refresh_prices(owner, *, force=False, clock=utc_now):
             fetched.append((asset, prices))
         to_save = []
         for asset, prices in fetched:
-            days = set(needed) & prices.keys()
-            if prices and today not in prices:
-                days.add(max(prices))  # before today's publication: the newest row, under its own date
+            # Today takes the newest row, a past date the newest one still fresh on it; each keeps its own date.
+            days = {max(prices)} if prices else set()
+            for needed_day in needed:
+                fresh = [day for day in prices if needed_day - window <= day <= needed_day]
+                days |= {max(fresh)} if fresh else set()
             to_save += [(asset.pk, day, prices[day]) for day in sorted(days)]
         saved = overtaken = False
         for asset_id, day, price in to_save:
@@ -1840,6 +1897,61 @@ def _value_holding(quantity, price_row, scale, today):
     except ValueError:
         return None, price_row.effective_date, False, True
     return minor, price_row.effective_date, is_price_stale(price_row.effective_date, today), False
+
+
+@dataclass(frozen=True)
+class _Position:
+    """One value of an account on one date with the rows it came from; minor None means unknown, never zero."""
+    asset: Asset | None = None  # None for reporting-currency cash and for a missing balance
+    observation: object = None  # BalanceObservation or HoldingObservation; None: no record by that date
+    price: PriceObservation | None = None
+    minor: int | None = None
+    stale: bool = False
+    overflow: bool = False
+
+
+def _current(rows, day):
+    """The row in effect on a date, from active rows ordered newest first."""
+    return next((row for row in rows if row.effective_date <= day), None)
+
+
+def _value_account(account, balances, holdings, prices, *, currency, scale, day):
+    """The only valuation (BR-002, BR-005): what an account holds and is worth on one date, own balance first.
+
+    Takes loaded active rows, newest first (prices by asset id), and ignores rows effective after the date.
+    Other holdings of a pre-DEC-048 account follow as positions of unknown value. No currency: all unknown.
+    """
+    latest = {}
+    for row in holdings:
+        if row.effective_date <= day:
+            latest.setdefault(row.asset_id, row)
+    own = _Position()
+    if currency is not None and account.unit == currency:
+        balance = _current(balances, day)
+        if balance is not None:
+            own = _Position(observation=balance, minor=balance.cash_minor)
+    elif currency is not None:
+        held = next((row for row in latest.values() if _asset_matches_unit(row.asset, account.unit)), None)
+        if held is not None:
+            price = _current(prices.get(held.asset_id, ()), day) if held.quantity > 0 else None
+            minor, _, stale, overflow = _value_holding(held.quantity, price, scale, day)
+            own = _Position(held.asset, held, price, minor, stale, overflow)
+    return [own] + [
+        _Position(row.asset, row) for row in latest.values() if row is not own.observation and row.quantity != 0
+    ]
+
+
+def _total_parts(positions):
+    """What one account adds to total_wealth: its known value, and one unknown for everything without a value."""
+    own, *others = positions
+    return ([] if own.minor is None else [own.minor]) + ([None] if own.minor is None or others else [])
+
+
+def _by_key(rows, key):
+    grouped = {}
+    for row in rows:
+        grouped.setdefault(getattr(row, key), []).append(row)
+    return grouped
 
 
 def rename_account(owner, *, account_id, expected_version, name):
@@ -1951,7 +2063,7 @@ def account_history(owner, account_id, *, clock=utc_now):
         mov = movement_by_batch.get(obs.batch_id)
         if mov is not None and mov.kind in ("contribution", "withdrawal") and obs.reason in ("Para ekle", "Para çek"):
             return True
-        return mov is None and obs.reason == "Geri al"
+        return mov is None and obs.reason == UNDO_REASON
     scale = currency_scale(currency) if currency else PROTOTYPE_SCALE
     is_active_account = account.archived_at is None
     rows = []
@@ -1972,7 +2084,7 @@ def account_history(owner, account_id, *, clock=utc_now):
         flow_label = (
             FLOW_MOVEMENT_LABELS[m.kind] if m is not None
             else "Açılış" if is_opening
-            else "Geri alındı" if row.reason == "Geri al"
+            else "Geri alındı" if row.reason == UNDO_REASON
             else "Nakit"
         )
         rows.append((
@@ -2016,7 +2128,7 @@ def account_history(owner, account_id, *, clock=utc_now):
         flow_label = (
             FLOW_MOVEMENT_LABELS[m.kind] if m is not None
             else "Açılış" if is_opening
-            else "Geri alındı" if row.reason == "Geri al"
+            else "Geri alındı" if row.reason == UNDO_REASON
             else "Varlık"
         )
         rows.append((
@@ -2202,14 +2314,9 @@ def recorded_accounts(owner, *, group="type", clock=utc_now):
             }
             for account in Account.objects.filter(owner=owner, archived_at__isnull=False)
         ]
-    latest_prices = {}
-    for row in price_rows:
-        latest_prices.setdefault(row.asset_id, row)
-    currency_ok = preferences is not None and (
-        preferences.reporting_currency in SUPPORTED_CURRENCIES
-        and preferences.minor_unit_scale == PROTOTYPE_SCALE
-    )
-    reporting_currency = preferences.reporting_currency if currency_ok else None
+    prices = _by_key(price_rows, "asset_id")
+    reporting_currency = _supported_currency(preferences)
+    currency_ok = reporting_currency is not None
     scale = preferences.minor_unit_scale if currency_ok else None
     account_values = []
     unknown_cash = 0
@@ -2222,18 +2329,18 @@ def recorded_accounts(owner, *, group="type", clock=utc_now):
         context.prec = 80
         for account in accounts:
             is_reporting = currency_ok and account.unit == reporting_currency
-            latest = {}
-            for row in account.holding_records:
-                latest.setdefault(row.asset_id, row)
-            held = sorted((row for row in latest.values() if row.quantity != 0),
+            positions = _value_account(
+                account, account.opening_records, account.holding_records, prices,
+                currency=reporting_currency, scale=scale, day=today,
+            )
+            own, *others = positions
+            held = sorted((p.observation for p in positions if p.asset is not None and p.observation.quantity != 0),
                           key=lambda r: (r.asset.kind, r.asset.currency, r.asset.unit, r.asset.karat))
-            val_minor = None
-            price_date = None
-            stale = False
-            price_overflow = False
+            val_minor = own.minor
+            price_date = own.price.effective_date if own.price is not None else None
             if is_reporting:
-                known = bool(account.opening_records)
-                observation = account.opening_records[0] if known else None
+                observation = own.observation
+                known = observation is not None
                 review_obs = account.review_balance_records[0] if account.review_balance_records else None
                 unit_balance = None
                 effective_date = review_obs.effective_date if review_obs is not None else None
@@ -2243,11 +2350,8 @@ def recorded_accounts(owner, *, group="type", clock=utc_now):
                     else None
                 )
                 updated = review_obs is not None and review_obs.recorded_at != account.created_at
-                if known:
-                    val_minor = observation.cash_minor
-                else:
+                if not known:
                     unknown_cash += 1
-                extra_held = held
             else:
                 known = False
                 observation = None
@@ -2257,35 +2361,26 @@ def recorded_accounts(owner, *, group="type", clock=utc_now):
                     effective_date = None
                     automatic_date = None
                     updated = False
-                    extra_held = held
                 else:
-                    primary = next(
-                        (row for row in latest.values() if _asset_matches_unit(row.asset, account.unit)),
-                        None,
-                    )
+                    primary = own.observation
                     review_primary = next(
                         (row for row in account.review_holding_records if _asset_matches_unit(row.asset, account.unit)),
                         None,
                     )
-                    extra_held = [row for row in held if row is not primary]
                     if primary is not None:
                         unit_balance = f"{quantity_text(primary.quantity)} {primary.asset.label}"
                         automatic_date = primary.effective_date if primary.origin == "automatic" else None
-                        price_row = latest_prices.get(primary.asset_id) if primary.quantity > 0 else None
-                        val_minor, price_date, stale, price_overflow = _value_holding(
-                            primary.quantity, price_row, scale, today,
-                        )
-                        if primary.quantity > 0 and price_row is None:
+                        if primary.quantity > 0 and own.price is None:
                             key = (primary.asset.kind, primary.asset.currency, primary.asset.unit, primary.asset.karat)
                             asset, qty = unpriced_totals.get(key, (primary.asset, Decimal(0)))
                             unpriced_totals[key] = (asset, qty + primary.quantity)
-                        elif price_overflow:
+                        elif own.overflow:
                             has_value_overflow = True
                         elif val_minor is not None and price_date is not None:
                             has_valued_holdings = True
-                            if stale:
+                            if own.stale:
                                 key = (primary.asset.kind, primary.asset.currency, primary.asset.unit, primary.asset.karat)
-                                stale_assets.setdefault(key, (primary.asset, price_row))
+                                stale_assets.setdefault(key, (primary.asset, own.price))
                     else:
                         unit_balance = None
                         automatic_date = None
@@ -2295,14 +2390,11 @@ def recorded_accounts(owner, *, group="type", clock=utc_now):
                     else:
                         effective_date = None
                         updated = False
-            for row in extra_held:
+            for row in (position.observation for position in others):
                 key = (row.asset.kind, row.asset.currency, row.asset.unit, row.asset.karat)
                 asset, qty = unpriced_totals.get(key, (row.asset, Decimal(0)))
                 unpriced_totals[key] = (asset, qty + row.quantity)
-            if val_minor is not None:
-                account_values.append(val_minor)
-            if val_minor is None or extra_held:
-                account_values.append(None)
+            account_values += _total_parts(positions)
             val_text = format_minor(val_minor) if val_minor is not None else None
             card = {
                 "id": account.pk, "name": account.name,
@@ -2314,8 +2406,8 @@ def recorded_accounts(owner, *, group="type", clock=utc_now):
                 "value": val_text,
                 "minor": val_minor,
                 "price_date": price_date,
-                "stale": stale,
-                "price_overflow": price_overflow,
+                "stale": own.stale,
+                "price_overflow": own.overflow,
                 "effective_date": effective_date,
                 "automatic_date": automatic_date,
                 "kind_label": ACCOUNT_KINDS[account.kind],
@@ -2368,3 +2460,451 @@ def recorded_accounts(owner, *, group="type", clock=utc_now):
         "group": group,
         "archived": archived,
     }
+
+
+CALCULATION_VERSION = 1  # raise it when a change of the valuation rules makes saved points incomparable
+HISTORY_WAIT_DAYS = 7
+HISTORY_PAGE_SIZE = 50
+CHART_POINT_LIMIT = 400
+
+
+@dataclass(frozen=True)
+class _HistoryRows:
+    """Everything the points of one owner are valued from; read once, then used for every date."""
+    # shortcut: every visit reads all active rows of the owner, narrow it when one owner has tens of thousands of them
+    preferences: UserSettings
+    currency: str
+    today: date
+    accounts: list  # (account, local creation date, local archive date or None)
+    balances: dict  # active rows by account id, newest first; prices by asset id
+    holdings: dict
+    prices: dict
+    points: dict  # newest WealthSnapshot by date
+
+
+def _load_history(owner, preferences, today):
+    zone = _owner_zone_name(preferences)
+    active = {"owner": owner, "successor__isnull": True}
+    newest_first = ("-effective_date", "-recorded_at", "-pk")
+    return _HistoryRows(
+        preferences=preferences, currency=_supported_currency(preferences), today=today,
+        accounts=[
+            (row, local_date(row.created_at, zone), row.archived_at and local_date(row.archived_at, zone))
+            for row in Account.objects.filter(owner=owner).order_by("pk")
+        ],
+        balances=_by_key(BalanceObservation.objects.filter(
+            **active, effective_date__lte=today).order_by(*newest_first), "account_id"),
+        holdings=_by_key(HoldingObservation.objects.filter(
+            **active, effective_date__lte=today).select_related("asset").order_by(*newest_first), "account_id"),
+        prices=_by_key(PriceObservation.objects.filter(
+            **active, effective_date__lte=today).order_by(*newest_first), "asset_id"),
+        points={row.as_of_date: row for row in WealthSnapshot.objects.filter(**active)},
+    )
+
+
+def _value_date(rows, day):
+    """(account, positions) of every account that counts on a date: opened by then and not archived by its end."""
+    return [
+        (account, _value_account(
+            account, rows.balances.get(account.pk, ()), rows.holdings.get(account.pk, ()), rows.prices,
+            currency=rows.currency, scale=rows.preferences.minor_unit_scale, day=day,
+        ))
+        for account, opened, archived in rows.accounts
+        if opened <= day and (archived is None or archived > day)
+    ]
+
+
+def _pending_dates(rows):
+    """Dates after the first point and before today without a point: days with a recorded balance and month ends."""
+    if not rows.points:
+        return []
+    first = min(rows.points)
+    days = {row.effective_date for group in (rows.balances, rows.holdings) for chain in group.values() for row in chain}
+    year, month = first.year, first.month
+    while (year, month) < (rows.today.year, rows.today.month):  # this month's end is not before today
+        days.add(date(year, month, monthrange(year, month)[1]))
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return sorted(day for day in days if first < day < rows.today and day not in rows.points)
+
+
+def _lacks_price(position, day):
+    return (position.asset is not None and position.observation.quantity > 0
+            and (position.price is None or is_price_stale(position.price.effective_date, day)))
+
+
+def _must_wait(rows, day, positions):
+    """A past point is saved once and for all, so a missing or old price first gets the chance to arrive.
+
+    It waits for seven days and, with the provider on, for a good round that could have asked for the date:
+    one after that date and after every balance used on it was recorded.
+    """
+    lacking = [position for position in positions if _lacks_price(position, day)]
+    if not lacking:
+        return False
+    age = (rows.today - day).days
+    if age <= HISTORY_WAIT_DAYS:
+        return True
+    if (not settings.PRICE_PROVIDER or age > PRICE_REQUEST_DAYS
+            or not any(_provider_base(position.asset) for position in lacking)):
+        return False
+    good_round = rows.preferences.prices_succeeded_at
+    return (good_round is None or good_round != rows.preferences.prices_checked_at
+            or local_date(good_round, _owner_zone_name(rows.preferences)) <= day
+            or good_round <= max(p.observation.recorded_at for p in positions if p.observation is not None))
+
+
+def _snapshot_line(owner, account, position):
+    observation, price = position.observation, position.price
+    is_cash = observation is not None and position.asset is None
+    with localcontext() as context:
+        context.prec = 80
+        quantity = Decimal(observation.cash_minor).scaleb(-PROTOTYPE_SCALE) if is_cash else (
+            observation.quantity if observation is not None else None)
+    return SnapshotLine(
+        owner=owner, account=account, account_name=account.name, unit=account.unit, asset=position.asset,
+        quantity=quantity,
+        unit_price=price.unit_price if price is not None else None,
+        price_date=price.effective_date if price is not None else None,
+        value_minor=position.minor,
+        observation_date=observation.effective_date if observation is not None else None,
+        balance_observation=observation if is_cash else None,
+        holding_observation=None if is_cash else observation,
+        price_observation=price,
+        stale=position.stale,
+        issue="" if position.minor is not None else "missing_balance" if observation is None
+        else "overflow" if position.overflow else "missing_price",
+    )
+
+
+def _new_snapshot(owner, rows, day, valued, *, instant):
+    """An unsaved point with its unsaved lines."""
+    lines = [_snapshot_line(owner, account, position) for account, positions in valued for position in positions]
+    values = [value for _, positions in valued for value in _total_parts(positions)]
+    try:
+        subtotal = total_wealth(values).known_minor
+    except ValueError:
+        subtotal = None
+    return WealthSnapshot(
+        owner=owner, as_of_date=day, generated_at=instant, currency=rows.currency,
+        minor_unit_scale=rows.preferences.minor_unit_scale, calculation_version=CALCULATION_VERSION,
+        subtotal_minor=subtotal, unknown_count=values.count(None), stale_count=sum(line.stale for line in lines),
+        source_digest=_fingerprint([CALCULATION_VERSION, rows.currency, sorted(
+            [line.account_id, line.asset_id or 0, line.balance_observation_id, line.holding_observation_id,
+             line.price_observation_id, line.issue, line.stale] for line in lines
+        )]),
+    ), lines
+
+
+def _lost_race(error):
+    """Another request saved the point first or the database is busy; any other database error is a fault.
+
+    A second snapshot line for one account is a fault too: hiding it would end the history in silence.
+    """
+    table = WealthSnapshot._meta.db_table
+    state = getattr(error.__cause__, "sqlstate", None)
+    if state == "23505":  # unique violation
+        return error.__cause__.diag.table_name == table
+    return state in ("40001", "40P01", "55P03") or any(  # serialization, deadlock, lock not available
+        text in str(error).lower() for text in (f"unique constraint failed: {table}.", "locked"))
+
+
+def capture_snapshots(owner, *, clock=utc_now):
+    """FR-015 / FR-044: save the points that are due; a lost race or a busy database leaves them to the next read.
+
+    Must run outside a transaction: on PostgreSQL its own one reads a single committed state (REPEATABLE READ),
+    so a write between two of its queries cannot mix versions. SQLite gives that to every transaction.
+    """
+    require_owner(owner)
+    instant = _aware_utc(clock)
+    try:
+        with transaction.atomic(durable=True):
+            if connection.vendor == "postgresql":
+                with connection.cursor() as cursor:
+                    cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            preferences = UserSettings.objects.filter(owner=owner).first()
+            if _supported_currency(preferences) is None:
+                return
+            rows = _load_history(owner, preferences, owner_today(preferences, instant))
+            due = []
+            for day in [*_pending_dates(rows), rows.today]:
+                valued = _value_date(rows, day)
+                if not valued or (day != rows.today and _must_wait(
+                        rows, day, [position for _, positions in valued for position in positions])):
+                    continue
+                snapshot, lines = _new_snapshot(owner, rows, day, valued, instant=instant)
+                current = rows.points.get(day)  # only today can have a point already
+                if current is not None and current.source_digest == snapshot.source_digest:
+                    continue
+                snapshot.supersedes = current
+                due.append((snapshot, lines))
+            if due:
+                WealthSnapshot.objects.bulk_create([snapshot for snapshot, _ in due])
+                for snapshot, lines in due:
+                    for line in lines:
+                        line.snapshot = snapshot
+                SnapshotLine.objects.bulk_create([line for _, lines in due for line in lines])
+    except (IntegrityError, OperationalError) as error:
+        if not _lost_race(error):
+            raise
+
+
+def _newest_points(owner):
+    """Newest revision per date, newest date first; has_value tells a known zero from a day without any known value."""
+    return WealthSnapshot.objects.filter(owner=owner, successor__isnull=True).annotate(
+        has_value=Exists(SnapshotLine.objects.filter(snapshot=OuterRef("pk"), value_minor__isnull=False)),
+    ).order_by("-as_of_date")
+
+
+def _known_subtotal(point):
+    """Subtotal in minor units; None above the limit or when no value at all was known (never shown as zero)."""
+    return point.subtotal_minor if point.has_value else None
+
+
+def _signed_minor(value):
+    return f"{'+' if value > 0 else '-' if value < 0 else ''}{format_minor(abs(value))}"
+
+
+def _point_notes(point):
+    return ([f"Eksik: {point.unknown_count}"] if point.unknown_count else []) + (["Eski fiyat"] if point.stale_count else [])
+
+
+def wealth_chart(owner):
+    """Newest points for the line chart, oldest first. Text is ready to show; the integers only place the marks."""
+    require_owner(owner)
+    points = []
+    for point in list(_newest_points(owner)[:CHART_POINT_LIMIT])[::-1]:
+        minor = _known_subtotal(point)
+        points.append({
+            "day": (point.as_of_date - date(1970, 1, 1)).days,
+            "date": point.as_of_date.isoformat(),
+            "minor": minor,
+            "text": "Bilinmiyor" if minor is None else f"{point.currency} {format_minor(minor)}",
+            "note": " · ".join(_point_notes(point)),
+            "incomplete": point.unknown_count > 0,
+        })
+    drawn = [point for point in points if point["minor"] is not None]
+    if len(drawn) < 2:
+        return {"points": points, "drawable": False}
+    return {"points": points, "drawable": True, "has_incomplete": any(point["incomplete"] for point in drawn), "summary": (
+        f"{drawn[0]['date']}: {drawn[0]['text']}; {drawn[-1]['date']}: {drawn[-1]['text']}")}
+
+
+def snapshot_history(owner, *, page=1):
+    """Owner-scoped points for the table, newest first, and the dates of the last two."""
+    require_owner(owner)
+    paginator = Paginator(_newest_points(owner), HISTORY_PAGE_SIZE)
+    page_obj = paginator.get_page(page)
+    points = list(page_obj.object_list)
+    preferences = UserSettings.objects.filter(owner=owner).first()
+    zone = ZoneInfo(_owner_zone_name(preferences))
+    revisions = dict(
+        WealthSnapshot.objects.filter(owner=owner, as_of_date__in=[point.as_of_date for point in points])
+        .values("as_of_date").annotate(total=Count("pk")).values_list("as_of_date", "total")
+    )
+    rows = []
+    for point in points:
+        generated = point.generated_at.astimezone(zone)
+        minor = _known_subtotal(point)
+        rows.append({
+            "date": point.as_of_date,
+            "currency": point.currency,
+            "subtotal": format_minor(minor) if minor is not None else None,
+            "over_limit": point.subtotal_minor is None,
+            "unknown_count": point.unknown_count,
+            "stale": point.stale_count > 0,
+            "generated_local": generated.strftime("%Y-%m-%d %H:%M") if generated.date() != point.as_of_date else None,
+            "updates": revisions[point.as_of_date] - 1,
+        })
+    last_two = list(_newest_points(owner).values_list("as_of_date", flat=True)[:2])
+    return {
+        "rows": rows, "last_two": last_two[::-1] if len(last_two) == 2 else None,
+        "page": page_obj.number, "num_pages": paginator.num_pages,
+        "previous_page": page_obj.previous_page_number() if page_obj.has_previous() else None,
+        "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
+    }
+
+
+UNKNOWN_REASONS = {
+    "unconfirmed": "Bu aralıktaki tüm para giriş ve çıkışlarının kayıtlı olduğu onaylanmadı.",
+    "accounts": "Hesaplar iki tarih arasında değişti: hesap açılmış, arşivlenmiş veya arşivden çıkarılmış.",
+    "missing": "İki noktadan en az birinde değer eksik.",
+    "stale": "İki noktadan en az birinde 7 günden eski fiyat kullanıldı.",
+    "unpriced": "Başka birimdeki bir giriş veya çıkışın o tarihte kullanılabilir fiyatı yok.",
+    "version": "İki nokta farklı para birimi veya hesaplama sürümüyle kaydedildi.",
+    "unreflected": "Bir giriş veya çıkış, tarihinin noktası kaydedildikten sonra eklendi; nokta bu tutarı içermiyor.",
+    "withdrawn": "Geri alınan veya düzeltilen bir giriş, çıkış ya da transfer iki noktadan yalnızca birinin tutarında yer alıyor.",
+    "transfer": "Hesaplar arası bir transferin iki tarafı bu aralıkta eşleşmiyor: karşı hesabın kaydı yok, tutarı farklı veya tarihi aralığın dışında.",
+    "limit": "Kalan fark desteklenen sınırı aşıyor.",
+}
+
+
+def _interval_points(owner, start, end):
+    if type(start) is not date or type(end) is not date:
+        raise UpdateError("Geçerli tarihler girin.")
+    if start >= end:
+        raise UpdateError("Başlangıç tarihi bitiş tarihinden önce olmalı.")
+    points = {point.as_of_date: point for point in _newest_points(owner).filter(as_of_date__in=(start, end))}
+    for day in (start, end):
+        if day not in points:
+            raise UpdateError(f"{day.isoformat()} için kayıtlı nokta yok. Tablodaki tarihlerden birini seçin.", "not_found")
+    return points[start], points[end]
+
+
+def _interval_digest(owner, points, lines, movements):
+    """What a confirmation was given for: both points, the movements with their prices, corrected source rows."""
+    corrected = [
+        sorted(model.objects.filter(
+            owner=owner, supersedes_id__in={getattr(line, field) for line in lines} - {None},
+        ).values_list("supersedes_id", flat=True))
+        for model, field in ((BalanceObservation, "balance_observation_id"), (HoldingObservation, "holding_observation_id"),
+                             (PriceObservation, "price_observation_id"))
+    ]
+    return _fingerprint([
+        [point.pk for point in points],
+        [[row.pk, row.kind, quantity_text(row.amount), row.effective_date.isoformat(), row.withdrawn_at is not None,
+          price.pk if price is not None else None] for row, price in movements],
+        corrected,
+    ])
+
+
+def _has_unreflected_flow(points):
+    """A counted movement whose balance would belong to a point's date but was written after that point was saved.
+
+    Batch ids of one account only grow, because every write holds the account lock.
+    """
+    source_batch = Coalesce(OuterRef("balance_observation__batch_id"), OuterRef("holding_observation__batch_id"))
+    return SnapshotLine.objects.filter(snapshot__in=points).filter(Exists(SavingsMovement.objects.filter(
+        account_id=OuterRef("account_id"), withdrawn_at__isnull=True, batch_id__gt=source_batch,
+        effective_date__gte=OuterRef("observation_date"), effective_date__lte=OuterRef("snapshot__as_of_date"),
+    ))).exists()
+
+
+def _rows_holding(movement, rows):
+    """Ids of the balance rows whose amount includes a withdrawn movement; rows are its account's own, oldest first.
+
+    A flow row builds on the row in effect before it. A balance the owner entered stands on its own, unless
+    Geri al later took the amount out of it. The row that took the movement back never includes it.
+    """
+    undo_batch = next((row.batch_id for row in rows if row.batch_id > movement.batch_id
+                       and row.recorded_at == movement.withdrawn_at and row.reason == UNDO_REASON), None)
+    including, in_effect = set(), {}  # in_effect: newest row so far by date
+    for row in rows:
+        base = in_effect.get(max(in_effect, default=None))  # a flow is refused when a later record exists
+        if row.batch_id == movement.batch_id:
+            includes = True
+        elif row.batch_id == undo_batch:
+            includes = False
+        elif row.origin != "owner":
+            includes = base is not None and base.pk in including
+        elif row.supersedes_id is not None and row.effective_date == movement.effective_date:
+            # A new total withdraws the movement it replaces; an addition (HoldingChange "add") keeps it.
+            includes = row.supersedes_id in including and row.recorded_at < movement.withdrawn_at
+        else:
+            includes = (undo_batch is not None and movement.batch_id < row.batch_id < undo_batch
+                        and row.effective_date >= movement.effective_date)
+        if includes:
+            including.add(row.pk)
+        in_effect[row.effective_date] = row
+    return including
+
+
+def _has_half_withdrawn_movement(owner, points, lines):
+    """A movement taken back or corrected later whose money is in exactly one of the two points (BR-018).
+
+    Its own date can lie outside the interval: the money leaves the balance on the day of the correction.
+    """
+    withdrawn = list(SavingsMovement.objects.filter(
+        owner=owner, withdrawn_at__isnull=False, account__in={line.account_id for line in lines},
+        effective_date__lte=points[1].as_of_date,
+    ))
+    if not withdrawn:
+        return False
+    accounts = {movement.account_id for movement in withdrawn}
+    for model, field in ((BalanceObservation, "balance_observation_id"), (HoldingObservation, "holding_observation_id")):
+        rows = _by_key(model.objects.filter(owner=owner, account__in=accounts).order_by("pk"), "account_id")
+        used = [{getattr(line, field) for line in lines if line.snapshot_id == point.pk} for point in points]
+        for movement in withdrawn:
+            including = _rows_holding(movement, rows.get(movement.account_id, ()))
+            if including.isdisjoint(used[0]) != including.isdisjoint(used[1]):
+                return True
+    return False
+
+
+def _has_unpaired_transfer(movements):
+    """One leg of an internal transfer moves a balance without its counterpart, so the total changes by itself."""
+    legs = {kind: Counter() for kind in INTERNAL_MOVEMENT_KINDS}
+    for row, _ in movements:
+        if row.withdrawn_at is None and row.kind in legs:
+            pair = (row.account_id, row.counter_account_id)
+            legs[row.kind][(pair if row.kind == "internal_out" else pair[::-1], row.amount)] += 1
+    return legs["internal_out"] != legs["internal_in"]
+
+
+def compare_snapshots(owner, *, start, end, clock=utc_now):
+    """FR-039 / BR-018: change between two points, net contributions and the residual, or every reason it is unknown."""
+    require_owner(owner)
+    _resolve_for_read(owner, clock=clock)
+    first, last = points = _interval_points(owner, start, end)
+    lines = list(SnapshotLine.objects.filter(owner=owner, snapshot__in=points))
+    # One loaded set of movements and prices gives both the net and the digest, so they cannot disagree.
+    movements = _interval_movements(owner, start, end)
+    net = _net_of(movements, last.currency)
+    digest = _interval_digest(owner, points, lines, movements)
+    confirmed = MovementConfirmation.objects.filter(
+        owner=owner, start_snapshot=first, end_snapshot=last, source_digest=digest,
+    ).exists()
+    covered, covered_last = ({line.account_id for line in lines if line.snapshot_id == point.pk} for point in points)
+    moved = {
+        account_id for row, _ in movements if row.withdrawn_at is None
+        for account_id in (row.account_id, row.counter_account_id) if account_id is not None
+    }
+    start_minor, end_minor = _known_subtotal(first), _known_subtotal(last)
+    applies = {
+        "unconfirmed": not confirmed,
+        # Money of an account outside both points, opened and archived in between, would otherwise look like a residual.
+        "accounts": covered != covered_last or not moved <= covered,
+        "missing": any(point.unknown_count or point.subtotal_minor is None for point in points),
+        "stale": any(point.stale_count for point in points),
+        "unpriced": net is None,
+        "version": (first.currency, first.minor_unit_scale, first.calculation_version)
+        != (last.currency, last.minor_unit_scale, last.calculation_version),
+        "unreflected": _has_unreflected_flow(points),
+        "withdrawn": _has_half_withdrawn_movement(owner, points, lines),
+        "transfer": _has_unpaired_transfer(movements),
+    }
+    attribution = Attribution(AttributionStatus.UNKNOWN, None)
+    if start_minor is not None and end_minor is not None and net is not None:
+        try:
+            attribution = attribute_change(
+                start_minor, end_minor, net, interval_complete=confirmed,
+                comparable_coverage=not any(value for name, value in applies.items() if name != "unconfirmed"),
+            )
+        except ValueError:
+            applies["limit"] = True
+    known_change = start_minor is not None and end_minor is not None and first.currency == last.currency
+    change = end_minor - start_minor if known_change else None
+    residual = attribution.residual_minor
+    return {
+        "start": start, "end": end, "points": points, "currency": last.currency, "confirmed": confirmed, "digest": digest,
+        "change_minor": change, "net_minor": net, "attribution": attribution,
+        "reasons": [UNKNOWN_REASONS[name] for name, value in applies.items() if value],
+        "change": None if change is None else _signed_minor(change),
+        "net": None if net is None else _signed_minor(net),
+        "residual": None if residual is None else _signed_minor(residual),
+    }
+
+
+def confirm_interval(owner, *, start, end, expected_digest, clock=utc_now):
+    """BR-018: save the owner's statement that all money flows of the interval are recorded, for exactly what was shown."""
+    require_owner(owner)
+    try:
+        shown = compare_snapshots(owner, start=start, end=end, clock=clock)
+        if shown["digest"] != expected_digest:
+            raise UpdateError("Kayıtlar bu sayfa açıldıktan sonra değişti. Güncel tutarları kontrol edip yeniden onaylayın.", "stale")
+        first, last = shown["points"]
+        return MovementConfirmation.objects.get_or_create(
+            owner=owner, start_snapshot=first, end_snapshot=last, source_digest=expected_digest,
+            defaults={"confirmed_at": _aware_utc(clock)},
+        )[0]
+    except OperationalError as error:
+        _busy_or_raise(error)

@@ -467,15 +467,17 @@ record_price(
 lock_err = rejects(lambda: set_reporting_currency(lock_user, "EUR"), exc=CurrencyLockedError)
 assert str(lock_err) == "Hesap oluşturulduktan sonra para birimi değiştirilemez."
 
-# Movements in other units are NOT converted into net contributions even when priced.
+# DEC-052: a movement in another unit counts with the price of its date: 5 EUR x 1.5 = 7.50.
+# Without a price it is unknown.
 mov_user = User.objects.create_user("mov@example.invalid", password)
 m_eur = make_account(mov_user, "Euro Akış", "EUR", "10.00")
 m_eur_asset = asset_for(mov_user, "EUR")
-record_price(mov_user, asset_id=m_eur_asset.pk, expected_latest_id=0, unit_price="1.5",
-             effective_date=TODAY, submission_key=uuid4(), clock=clock)
 record_money_flow(mov_user, account_id=m_eur.pk, expected_version=1, direction="add",
                   amount="5.00", submission_key=uuid4(), clock=clock)
 assert net_contributions(mov_user, start=date(2026, 12, 19), end=TODAY, clock=clock) is None
+record_price(mov_user, asset_id=m_eur_asset.pk, expected_latest_id=0, unit_price="1.5",
+             effective_date=TODAY, submission_key=uuid4(), clock=clock)
+assert net_contributions(mov_user, start=date(2026, 12, 19), end=TODAY, clock=clock) == 750
 ''')
 
 

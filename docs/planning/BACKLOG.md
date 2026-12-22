@@ -254,7 +254,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-010 — Historical wealth snapshots
 
-- **Type / priority / status:** Executable leaf / Must / In Progress.
+- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.22.0`). See the [TASK-010 review](../testing/TASK-010_REVIEW.md).
 - **WBS / estimate:** 3.3 / 14 h (6 h before DEC-052), focused tests and notes included.
 - **Dependencies:** TASK-008B, TASK-028.
 - **Related requirements:** FR-005, FR-011, FR-015, FR-039, FR-044, FR-050, FR-055; applicable tests in RTM.

@@ -1,5 +1,7 @@
 """Invitation, recovery, onboarding and synthetic account pages; owner context comes from the session."""
 
+from datetime import date
+from urllib.parse import urlencode
 from uuid import uuid4
 
 from django.conf import settings
@@ -28,18 +30,19 @@ from .models import Account, RecurringFlow, SavingsMovement, UserSettings
 from .services import (
     EXCESS_WITHDRAWAL_MESSAGE, CreationError, CurrencyLockedError, UpdateError,
     _amount_to_minor, _priceable_assets, account_detail_summary, account_history, account_recurring_flows,
-    complete_onboarding, create_recurring_flow as create_recurring_flow_service,
+    compare_snapshots, complete_onboarding, confirm_interval as confirm_interval_service,
+    create_recurring_flow as create_recurring_flow_service,
     create_savings_account, mark_notification_read as mark_notification_read_service,
     mark_notifications_read as mark_notifications_read_service,
     notification_list, owner_today, prepare_read, price_list,
     record_money_flow as record_money_flow_service,
     record_price as record_price_service,
     recorded_accounts, refresh_prices as refresh_prices_service, rename_account as rename_account_service,
-    require_owner, set_account_archived, set_reporting_currency,
+    require_owner, set_account_archived, set_reporting_currency, snapshot_history,
     stop_recurring_flow as stop_recurring_flow_service,
     undo_money_flow as undo_money_flow_service,
     update_recurring_flow as update_recurring_flow_service,
-    utc_now,
+    utc_now, wealth_chart,
 )
 
 
@@ -173,7 +176,8 @@ def dashboard(request):
     prepare_read(request.user, clock=utc_now)
     group = "account" if request.GET.get("dagilim") == "hesap" else "type"
     return render(request, "prototype/dashboard.html", {
-        "active_page": "dashboard", **recorded_accounts(request.user, group=group, clock=utc_now),
+        "active_page": "dashboard", "history": wealth_chart(request.user),
+        **recorded_accounts(request.user, group=group, clock=utc_now),
     })
 
 
@@ -689,3 +693,60 @@ def record_price(request, asset_pk):
         bound_form=form,
         reopen_asset_id=reopen_asset_id,
     )
+
+
+def _posted_date(value):
+    """ISO date text of the comparison form; None for anything else."""
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.isoformat() == value else None
+
+
+def _render_history(request, *, start_text, end_text, error=None):
+    points = snapshot_history(request.user, page=request.GET.get("page", 1))
+    if points["last_two"] and not (start_text or end_text):
+        start_text, end_text = (day.isoformat() for day in points["last_two"])
+    comparison = None
+    if points["last_two"] or start_text or end_text:
+        try:
+            comparison = compare_snapshots(
+                request.user, start=_posted_date(start_text), end=_posted_date(end_text), clock=utc_now,
+            )
+        except UpdateError as refused:
+            error = error or str(refused)
+    return render(request, "prototype/history.html", {
+        "active_page": "dashboard", "history": wealth_chart(request.user), "points": points,
+        "comparison": comparison, "start_text": start_text, "end_text": end_text, "error": error,
+        "confirmed_notice": request.method == "GET" and request.GET.get("onay") == "1"
+        and comparison is not None and comparison["confirmed"],
+    })
+
+
+@never_cache
+@require_safe
+@login_required
+def history(request):
+    prepare_read(request.user, clock=utc_now)
+    return _render_history(
+        request, start_text=request.GET.get("baslangic", ""), end_text=request.GET.get("bitis", ""),
+    )
+
+
+@never_cache
+@login_required
+@require_POST
+def confirm_interval(request):
+    require_owner(request.user)
+    start_text, end_text = request.POST.get("baslangic", ""), request.POST.get("bitis", "")
+    try:
+        confirm_interval_service(
+            request.user, start=_posted_date(start_text), end=_posted_date(end_text),
+            expected_digest=request.POST.get("digest", ""), clock=utc_now,
+        )
+    except UpdateError as error:
+        # No prepare_read here: the owner first sees the figures that belong to the message.
+        return _render_history(request, start_text=start_text, end_text=end_text, error=str(error))
+    query = urlencode({"baslangic": start_text, "bitis": end_text, "onay": 1})
+    return redirect(f"{reverse('history')}?{query}#karsilastirma")

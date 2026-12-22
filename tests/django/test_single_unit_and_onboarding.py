@@ -24,7 +24,7 @@ from finance_tracker.django_app.models import (
 )
 from finance_tracker.django_app.services import (
     BalanceChange, CreationError, CurrencyLockedError, HoldingChange,
-    MovementChange, UpdateError, change_attribution, complete_onboarding,
+    MovementChange, UpdateError, capture_snapshots, compare_snapshots, complete_onboarding,
     create_savings_account, get_or_create_asset, net_contributions,
     record_account_update, record_balance_update, recorded_accounts,
     set_reporting_currency,
@@ -310,9 +310,9 @@ record_balance_update(
     submission_key=uuid4(), clock=clock,
 )
 assert net_contributions(owner, start=TODAY - timedelta(days=2), end=TODAY) is None
-attr = change_attribution(
-    owner, start_minor=10000, end_minor=12500, start=TODAY - timedelta(days=2), end=TODAY,
-)
+next_day = lambda: clock() + timedelta(days=1)
+capture_snapshots(owner, clock=clock); capture_snapshots(owner, clock=next_day)
+attr = compare_snapshots(owner, start=TODAY, end=TODAY + timedelta(days=1), clock=next_day)["attribution"]
 assert attr == Attribution(AttributionStatus.UNKNOWN, None)
 ''')
 

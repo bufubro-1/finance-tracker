@@ -150,7 +150,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-015.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** No current balance is backfilled into an earlier date; missing history remains missing; corrections may create a new snapshot revision, not overwrite an accepted snapshot.
-- **Status:** Planned — Not Executed.
+- **Status:** Exercised by [TASK-010](TASK-010_REVIEW.md); owner acceptance pending.
 
 ### TC-016 — Savings goals
 
@@ -518,7 +518,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-039.
 - **Setup and steps:** Compare valid endpoints with complete movements, then omit flows, change scope, stale a price, revise a source and provide an unknown-value in-kind contribution.
 - **Expected result:** Only complete comparable data yields supported residual 200 in the 10000/11200/1000 example; other cases show unknown, never automatic profit/return.
-- **Status:** Planned — Not Executed.
+- **Status:** Exercised by [TASK-010](TASK-010_REVIEW.md); owner acceptance pending.
 
 ### TC-062 — Optional profile estimates
 
@@ -582,7 +582,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-015, FR-044.
 - **Setup and steps:** Freeze endpoints/report while another session revises observations; request a date before any observation.
 - **Expected result:** One coherent source version; saved values stay unchanged; no future data backfilled; source changes invalidate completeness assertion.
-- **Status:** Planned — Not Executed.
+- **Status:** Exercised by [TASK-010](TASK-010_REVIEW.md) for snapshots; owner acceptance pending. The report steps wait for TASK-031.
 
 ### TC-070 — CI controls
 
@@ -606,7 +606,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-050, FR-011.
 - **Setup and steps:** Carry forward observations, view pages, confirm profile unchanged, omit prices and generate snapshot/report.
 - **Expected result:** Independent dates and missing/stale flags persist; only explicit review refreshes review time.
-- **Status:** Executed for [TASK-008A](TASK-008A_REVIEW.md) for prices and holdings; the profile and snapshot/report steps wait for their tasks — Passed; owner accepted 2026-12-22.
+- **Status:** Executed for [TASK-008A](TASK-008A_REVIEW.md) for prices and holdings — Passed; owner accepted 2026-12-22. Snapshots exercised by [TASK-010](TASK-010_REVIEW.md); owner acceptance pending. The profile and report steps wait for their tasks.
 
 ### TC-073 — Sanitized health
 
@@ -662,7 +662,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-055, FR-005.
 - **Setup and steps:** With a fake provider and fixed clocks, open pages before and after 30 minutes, ask for a refresh, return changed, equal, invalid, late and missing rates, and enter a manual price for a fetched date.
 - **Expected result:** One round per interval; only valid rates of the exact date are saved, with their source; a fetched price supersedes a manual one; failures leave pages working on saved prices; requests carry only currency codes and dates.
-- **Status:** Planned — Not Executed.
+- **Status:** Exercised by [TASK-010](TASK-010_REVIEW.md); owner acceptance pending.
 
 ## Verification and regressions
 

@@ -17,7 +17,7 @@ from finance_tracker.django_app.models import (
 )
 from finance_tracker.django_app.services import (
     BalanceChange, HoldingChange, MovementChange, UpdateError,
-    account_history, change_attribution, create_savings_account,
+    account_history, capture_snapshots, compare_snapshots, create_savings_account,
     get_or_create_asset, net_contributions, record_account_update,
     record_balance_update, recorded_accounts, set_account_archived,
 )
@@ -143,14 +143,15 @@ assert net_contributions(owner, start=TWO_DAYS_AGO, end=YESTERDAY) == -25000
 assert net_contributions(owner, start=TODAY - timedelta(days=3), end=TWO_DAYS_AGO) == 100000
 assert net_contributions(owner, start=TODAY, end=TODAY) == 0
 
-# Unclassified update and attribution before TASK-010: always UNKNOWN.
+# Unclassified update: without the owner's confirmation the attribution of two saved points is UNKNOWN.
 record_balance_update(
     owner,
     changes=[BalanceChange(b.pk, 2, "2600.00", YESTERDAY)],
     submission_key=uuid4(), clock=clock,
 )
-attr = change_attribution(owner, start_minor=1200000, end_minor=1305000,
-                          start=TODAY - timedelta(days=3), end=TODAY)
+next_day = lambda: clock() + timedelta(days=1)
+capture_snapshots(owner, clock=clock); capture_snapshots(owner, clock=next_day)
+attr = compare_snapshots(owner, start=TODAY, end=TODAY + timedelta(days=1), clock=next_day)["attribution"]
 assert attr == Attribution(AttributionStatus.UNKNOWN, None)
 ''')
 

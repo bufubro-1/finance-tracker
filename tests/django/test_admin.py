@@ -53,7 +53,7 @@ FINANCIAL = {
     "undo_money_flow", "rename_account", "archive_account",
     "create_recurring_flow", "edit_recurring_flow", "stop_recurring_flow",
     "notifications", "mark_notifications_read", "mark_notification_read",
-    "prices", "record_price", "refresh_prices",
+    "prices", "record_price", "refresh_prices", "history", "confirm_interval",
 }
 ADMIN = {"admin_members", "admin_suspend", "admin_reactivate", "admin_invitations",
          "admin_revoke", "admin_health", "admin_keys", "admin_step_up", "admin_remove_key"}
@@ -85,7 +85,8 @@ for name in ADMIN:
         assert client.post(path_for(name)).status_code == 403, name
 for name in FINANCIAL:
     if name in {"rename_account", "archive_account", "undo_money_flow", "stop_recurring_flow",
-                "mark_notifications_read", "mark_notification_read", "record_price", "refresh_prices"}:
+                "mark_notifications_read", "mark_notification_read", "record_price", "refresh_prices",
+                "confirm_interval"}:
         assert as_admin.get(path_for(name)).status_code == 405, name
         assert as_admin.post(path_for(name), {}).status_code == 403, name
     else:
