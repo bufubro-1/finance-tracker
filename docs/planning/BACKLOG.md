@@ -236,7 +236,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-007A — Essential PostgreSQL backup and restore
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.20.0`). See the [TASK-007A review](../testing/TASK-007A_REVIEW.md).
 - **WBS / estimate:** 2.4.1 / 10 h, focused tests and notes included.
 - **Dependencies:** TASK-003, TASK-008A.
 - **Related requirements:** FR-029, FR-030, NFR-011; applicable tests in RTM.
@@ -410,7 +410,7 @@ Owner-requested documentation and governance batches, such as "Phase 3" and "Pha
 
 ## Non-additive completion rollups
 
-A rollup depends on completion of its named children. Its completion dependency is not inherited by an early child; only each leaf's explicit dependency list controls execution. TASK-004, TASK-004A, TASK-022 and TASK-025 are Completed because all their children are accepted and integrated. TASK-008 is In Progress because TASK-008A is integrated and TASK-008B is Not Started. TASK-007 remains Not Started. TASK-004A was formerly an executable leaf and is now a six-hour rollup; its original role is explicitly split, not counted again.
+A rollup depends on completion of its named children. Its completion dependency is not inherited by an early child; only each leaf's explicit dependency list controls execution. TASK-004, TASK-004A, TASK-022 and TASK-025 are Completed because all their children are accepted and integrated. TASK-008 is In Progress because TASK-008A is integrated and TASK-008B is Not Started. TASK-007 is In Progress because TASK-007A is In Review and TASK-007B is Not Started. TASK-004A was formerly an executable leaf and is now a six-hour rollup; its original role is explicitly split, not counted again.
 
 | ID | Title | Children | Rollup budget, not extra |
 |---|---|---|---|

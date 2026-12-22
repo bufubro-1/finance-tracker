@@ -6,6 +6,7 @@ Missing or unreachable: skip, unless FINANCE_TRACKER_REQUIRE_POSTGRES=1, which f
 
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import uuid
@@ -83,3 +84,31 @@ def migrated(make_db, run_pg):
     run_pg(db, "import django; django.setup()\nfrom django.core.management import call_command\n"
                "call_command('migrate', interactive=False, verbosity=0)")
     return db
+
+
+@pytest.fixture
+def recovery_tools():
+    missing = [tool for tool in ("pg_dump", "pg_restore", "gpg") if not shutil.which(tool)]
+    if missing:
+        _unavailable("missing tool " + ", ".join(missing))
+
+
+@pytest.fixture
+def derived_cleanup(recovery_tools, maintenance, make_db):
+    """Databases and roles that recovery derives from a disposable database share its name prefix."""
+    prefixes = []
+    yield prefixes.append
+    with _connect(maintenance) as connection:
+        for prefix in prefixes:
+            for (name,) in connection.execute(
+                    "SELECT datname FROM pg_database WHERE starts_with(datname, %s)", [prefix]).fetchall():
+                connection.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+            for (name,) in connection.execute(
+                    "SELECT rolname FROM pg_roles WHERE starts_with(rolname, %s)", [prefix]).fetchall():
+                connection.execute(f'DROP ROLE "{name}"')
+
+
+@pytest.fixture
+def live(migrated, derived_cleanup):
+    derived_cleanup(migrated)
+    return migrated

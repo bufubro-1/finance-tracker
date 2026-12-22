@@ -51,6 +51,21 @@ jobs:
           python -m pip install --no-build-isolation --no-deps -e '.[dev]'
           python -m pip check
 
+      # Recovery tests need client tools of the server's major version: use the service image itself.
+      - name: Provide PostgreSQL 17 client tools
+        env:
+          POSTGRES_IMAGE: postgres@sha256:87c8b42f423b45d5247e6aa8fdb2e7762fec164c68a50fe3eb07e7bfcaf4dbcf
+        run: |
+          tools="$RUNNER_TEMP/postgres-client"
+          mkdir "$tools"
+          for tool in pg_dump pg_restore; do
+            printf '#!/bin/sh\nexec docker run --rm -i --network host -e PGPASSWORD -e PGCONNECT_TIMEOUT --entrypoint %s %s "$@"\n' \
+              "$tool" "$POSTGRES_IMAGE" > "$tools/$tool"
+            chmod +x "$tools/$tool"
+            "$tools/$tool" --version
+          done
+          echo "$tools" >> "$GITHUB_PATH"
+
       - name: Run tests
         run: python -m pytest -q
 

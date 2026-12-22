@@ -31,7 +31,7 @@ export FINANCE_TRACKER_TEST_POSTGRES_HOST=127.0.0.1 FINANCE_TRACKER_TEST_POSTGRE
 python -m pytest tests/postgres
 ```
 
-Without these variables the tests skip with a reason. `FINANCE_TRACKER_REQUIRE_POSTGRES=1` makes a missing or unreachable database a failure (CI sets it). Never point them at a database you care about.
+The recovery tests also need `gpg` and PostgreSQL 17 `pg_dump` and `pg_restore` on `PATH`. Without these variables or tools the tests skip with a reason. `FINANCE_TRACKER_REQUIRE_POSTGRES=1` makes a missing tool or an unreachable database a failure (CI sets it). Never point them at a database you care about.
 
 ### Container checks
 
@@ -157,5 +157,74 @@ TASK-022B implements explicit release selection through `DJANGO_SETTINGS_MODULE=
 `FINANCE_TRACKER_DJANGO_SECRET_KEY_FILE` is the development alternative to the inline signing key. A value and its `_FILE` alternative are mutually exclusive, even if one is blank. Secret files are readable, owner-owned regular UTF-8 files of at most 4096 bytes, inaccessible to group and other users. Modes `0600` and `0400` are supported. Symlinks and special files are rejected. One terminal LF or CRLF is stripped. Protect parent directories as well.
 
 Both settings modes keep `DEBUG=False` and configure Turkish messages, CSRF middleware, HttpOnly sessions, SameSite=Lax, and frame and content-type protections. Release adds secure cookies and HTTPS redirection, disables forwarded-host trust, and leaves HSTS disabled pending the reviewed deployment. The application console logger emits fixed level and HTTP-status metadata without request content, environment values, SQL, or exception text. Configuration errors identify the input and fixed guidance without revealing its value or secret-file path. Production server, proxy, and host logging require their own review. See the [configuration code](../src/finance_tracker/django_app/configuration.py) and [TASK-022B review](testing/TASK-022B_REVIEW.md).
+
+## PostgreSQL backup and restore
+
+Host operators back up and restore the whole PostgreSQL database with two management commands (TASK-007A). There is no web route, and the application Admin has no access to them. Use synthetic data until M-007 is accepted.
+
+Requirements:
+
+- PostgreSQL 17, with `pg_dump` and `pg_restore` of the same major version and GnuPG 2.4 on `PATH`.
+- The release environment described above, with a database role that owns the live database, has `CREATEDB` and can connect to the `postgres` maintenance database. If the live database has `ALTER DATABASE ... SET` or `ALTER ROLE ... IN DATABASE ... SET` values that this role may not set itself, backups work, but restoring needs a role that may.
+- `FINANCE_TRACKER_BACKUP_PASSPHRASE` or `FINANCE_TRACKER_BACKUP_PASSPHRASE_FILE`: at least 20 characters, under the secret-file rules above. Store a copy away from this device. A lost passphrase makes every backup made with it unusable.
+- Free space for one extra copy of the database during a backup, and two during a restore.
+
+### Back up
+
+~~~bash
+install -d -m 700 /path/to/backups
+python -m django backup_database /path/to/backups
+~~~
+
+The directory must exist, belong to you and be closed to group and others. The application may keep running. The command writes `finance-tracker-<UTC time>.dump.gpg` and a `.json` manifest with row counts and checksums, but only after it has restored the new backup into a temporary database. It checks that the restore finishes without errors and compares the rows of every table and the applied migrations. It does not compare anything else, such as sequences or triggers. Keep the two files together. Existing files are never overwritten.
+
+Scheduling, copying to another device and deleting old backups are not automated. Until you copy both files off this device, a lost disk also loses the backup. PostgreSQL roles and their passwords, the passphrase and the application's own configuration are not in the backup.
+
+### Validate and restore
+
+~~~bash
+python -m django restore_database /path/to/backups/FILE.dump.gpg
+~~~
+
+Without `--confirm` this only restores into a temporary database, makes the same comparison and removes it. A file that is not encrypted with the passphrase is refused before any database is created. A backup whose migrations differ from the installed application version is refused. Use the application version that made it.
+
+To replace the live database, first stop the application and every other client, then run:
+
+~~~bash
+install -d -m 700 /path/to/safety
+python -m django restore_database /path/to/backups/FILE.dump.gpg --safety-directory /path/to/safety --confirm LIVE_DB_NAME
+~~~
+
+The command refuses to continue while another session is connected or if live data changes meanwhile. The application keeps no idle connection, so a running application is not always detected: stop it yourself. The command makes a verified safety backup of the live database, then swaps the two databases in one transaction. Changes made after the backup was taken are not in the restored database.
+
+If a step before the swap fails, the live database keeps its name and data. After the swap the command compares the previous database with the safety backup. If a late write is found, it swaps back and reports that live data changed. In rare cases, such as a lost connection or a client that already uses the restored database, it cannot finish this. The error message then says which database holds which data, or that the outcome is unknown. Before you start the application, list the databases and follow that message.
+
+After a restore every session has ended, and Admin enrollment codes and open invitations are void. Recurring flows continue and post each missed due date once.
+
+Passwords, suspensions and Admin security keys are those of the time of the backup. Later changes to them are lost, so an old password, a suspended member or a removed key works again. Before you allow members back:
+
+1. With the application still stopped, repeat every later suspension: `python -m django suspend_user member@example.invalid`. If an Admin key was lost, removed or replaced since the backup, also run `python -m django reset_admin_mfa admin@example.invalid` now, so that the old key stops working.
+2. For every password changed since the backup, above all one that became known to someone else, set a new random temporary password with `python -m django changepassword member@example.invalid` and hand it over safely. The member's own later password cannot be recovered. The application has no page to change a password, and reset mail is not delivered yet, so the temporary one stays in use until you set another.
+3. Start the application, but keep members out.
+4. If you reset an Admin key in step 1, run the same command again for a fresh code and enroll a key at once at `/login/anahtar-kaydi/`. The code is valid for 15 minutes. The reset removes all Admin keys.
+5. Check the figures, then let members back in.
+
+On a new server, create the roles and an empty live database with the same names first, then restore as above.
+
+### Undo
+
+The restore keeps the previous database and prints its name. With the application stopped:
+
+~~~bash
+python -m django restore_database --undo PREVIOUS_DB --confirm LIVE_DB_NAME
+~~~
+
+Changes made since the restore are not carried over. They stay in the database that the command keeps as `<live>_undone_<UTC time>`. Undo ends the sessions, enrollment codes and open invitations of the previous database too, even if the swap then fails.
+
+After an undo, passwords, suspensions and Admin security keys are those from just before the restore. Repeat the steps above for every change made since the restore.
+
+Kept databases use disk space and hold full financial data. Drop them yourself once you no longer need them.
+
+If the machine or the command is killed partway, a database named `<live>_candidate_<UTC time>` or `<live>_scratch_<UTC time>` or a `.partial` file can remain. A `_scratch_` database and a `.partial` file can be deleted. Always look into a `_candidate_` database before you delete it: it may have been live for a moment and hold writes from then. If a restore was killed and a `<live>_before_<UTC time>` database of that time exists while its `_candidate_` database is gone, the backup is already live, but late writes may not have been checked.
 
 For regression commands, prerequisites, and evidence limits, use the [testing guide](testing/TESTING.md).

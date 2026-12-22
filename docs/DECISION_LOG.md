@@ -328,6 +328,20 @@ Remove the exception when a fixed Pillow release is available and locked, or whe
 
 **Tags of the joint release.** The run for the TASK-042 merge stays failed for this reason alone. TASK-043 and TASK-008A were merged locally before the exception and pushed together with it, so their merge commits have no `main` run of their own. The tags `v0.17.0`, `v0.18.0` and `v0.19.0` point to the merge commits and were created after the CI and ARM64 container workflows passed on `d489da1`, the commit that adds this exception. Pushing the tags started runs on the merge commits, whose workflow lacks the exception; `dependency-audit` fails there for the same advisory.
 
+## DEC-051 Recovery, distribution and history preparation choices
+
+- **Status** — Accepted owner decision, 2026-12-22, made during joint preparation of TASK-007A, TASK-008B and TASK-010. Implementation pending.
+- **Approval and scope** — The owner asked for the next three Project tasks with Claude subagents and one Human Review Gate at the end, answered the preparation questions below and approved the resulting plan. Push, merge, tags and cleanup still need their own authorization.
+- **Related records** — [DEC-036](#dec-036-mvp-content-decisions), [DEC-046](#dec-046-gemini-development-agents-via-agy), [DEC-049](#dec-049-recurring-flow-notification-and-price-preparation-choices), OQ-006, FR-014, FR-015, FR-029, FR-030, FR-039, FR-044, BR-018, BR-019, [Backlog](planning/BACKLOG.md).
+
+**One review for three tasks, Claude subagents.** For these three tasks only, the orchestrator may create the task branches and one worktree, each branch based on the previous task, and stage and commit locally before the owner's review. Claude subagents implement and a separate Claude subagent that did not write the change reviews read-only, instead of the Gemini agents of DEC-046. The limits stay the same: only the orchestrator commits, and no agent pushes, installs or leaves its assigned paths.
+
+**Recovery (TASK-007A, OQ-006).** Backups are encrypted from the start with `gpg` (AES-256, passphrase). The daily schedule, the off-device copy and the 30-day retention are set up with the deployment in TASK-020. The recovery time objective stays open.
+
+**Distribution (TASK-008B).** Genel Bakış groups by asset type by default. The choice of grouping by account is part of the page address and is not saved.
+
+**History (TASK-010).** A point is dated on the day it describes, not the day it was generated; the generation time is recorded separately. After a period without visits, points appear for each day with a recorded balance and for each month end, using only records effective by that day. Nothing is created before the first point, and a saved point of an earlier day never changes. The line chart sits under the donut on Genel Bakış, and a separate **Geçmiş** page holds the table and the comparison of two dates. The navigation keeps four items.
+
 ## Governance approval evidence
 
 **Phase 3 agent harness, 2026-11-28.** In the dated “Phase 3 — Advanced AI Agent Harness Engineering” owner authorization and review, the owner authorized implementation and later accepted the reviewed eight-file diff. The scope was `AGENTS.md`, `docs/README.md`, and the `AGENT_WORKFLOW.md`, `AI_REVIEW.md`, `CONTEXT_MANAGEMENT.md`, `DELEGATION.md`, `TOOL_POLICY.md`, and `VERIFICATION.md` guides under `docs/agents/`. The owner requested integration and push and separately authorized staging and committing. The original private owner messages support the historical authorization and were checked locally. They were unavailable in the independent review evidence. Git revision `34487113a8c1ef52a538152d1cd17999e309a025` corroborates the file scope and integration.
