@@ -9,7 +9,7 @@ import pytest
 
 from finance_tracker.finance_rules import (
     MAX_MINOR, Attribution, AttributionStatus, MovementKind, SavingStatus,
-    WealthTotal, attribute_change, currency_scale, holding_value_minor,
+    WealthTotal, attribute_change, currency_scale, distribution_shares, holding_value_minor,
     indicative_monthly_saving, local_date, monthly_opportunities,
     net_external_contributions, parse_decimal, parse_money_minor, total_wealth,
 )
@@ -356,3 +356,32 @@ def test_local_date_rejects_tzinfo_without_utc_offset():
 
     with pytest.raises(ValueError, match="aware"):
         local_date(datetime(2026, 12, 9, 21, 30, tzinfo=NoOffset()), "UTC")
+
+
+# --- distribution shares (FR-014, TC-014) -------------------------------------
+@pytest.mark.parametrize("values, shares", [
+    ([1, 1, 1], ["33.4", "33.3", "33.3"]),  # the tie goes to the earlier item
+    ([1, 2], ["33.3", "66.7"]),
+    ([5], ["100.0"]),
+    ([0, 5], ["0.0", "100.0"]),
+    ([1] * 7, ["14.3"] * 6 + ["14.2"]),
+    ([1, 9999], ["0.0", "100.0"]),
+    ([MAX_MINOR, MAX_MINOR], ["50.0", "50.0"]),  # the sum itself may pass the limit
+    ([MAX_MINOR - 1, MAX_MINOR, 1], ["50.0", "50.0", "0.0"]),
+    ([MAX_MINOR, MAX_MINOR - 1, MAX_MINOR - 2], ["33.4", "33.3", "33.3"]),
+])
+def test_distribution_shares_are_exact_tenths_that_sum_to_one_hundred(values, shares):
+    result = distribution_shares(values)
+    assert [str(share) for share in result] == shares  # str: one written decimal, also for 100.0
+    assert all(type(share) is Decimal for share in result) and sum(result) == Decimal("100.0")
+
+
+@pytest.mark.parametrize("values", [[], [0], [0, 0]])
+def test_distribution_without_a_positive_total_has_no_shares(values):
+    assert distribution_shares(values) is None
+
+
+@pytest.mark.parametrize("bad", [True, -1, None, 1.0, "1", Decimal(1), MAX_MINOR + 1])
+def test_distribution_shares_reject_anything_but_minor_units(bad):
+    with pytest.raises(ValueError):
+        distribution_shares([1, bad])

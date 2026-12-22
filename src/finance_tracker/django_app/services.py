@@ -12,7 +12,8 @@ from zoneinfo import ZoneInfo
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import IntegrityError, OperationalError, transaction
-from django.db.models import Exists, Max, OuterRef, Prefetch
+from django.db.models import Exists, F, Max, OuterRef, Prefetch, Window
+from django.db.models.functions import RowNumber
 
 from .account_rules import (
     ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, DEFAULT_TIMEZONE, MAX_MINOR, MAX_QUANTITY,
@@ -21,7 +22,7 @@ from .account_rules import (
     validate_currency, validate_unit,
 )
 from finance_tracker.finance_rules import (
-    attribute_change, currency_scale, holding_value_minor, is_price_stale, local_date,
+    attribute_change, currency_scale, distribution_shares, holding_value_minor, is_price_stale, local_date,
     net_external_contributions, parse_decimal, parse_money_minor, recurring_due_dates,
     total_wealth,
 )
@@ -1499,6 +1500,7 @@ STALE_PRICE_MESSAGE = (
     "Sayfayı aşağıdaki bağlantıyla yeniden açıp tekrar deneyin."
 )
 PRICE_CORRECTION_REASON = "Fiyat düzeltmesi"
+PRICE_HISTORY_LIMIT = 50
 
 
 @dataclass(frozen=True)
@@ -1533,7 +1535,7 @@ def _priceable_assets(owner, reporting_currency, *, for_update=False):
 
 
 def price_list(owner, *, clock=utc_now):
-    """Owner-scoped list of non-reporting assets that have any holding observation, with latest eligible price."""
+    """Owner-scoped non-reporting assets with any holding observation: latest eligible price and newest history."""
     require_owner(owner)
     instant = _aware_utc(clock)
     with transaction.atomic():
@@ -1551,6 +1553,7 @@ def price_list(owner, *, clock=utc_now):
         asset_ids = [a.pk for a in assets]
         latest_ids = {}
         current_by_asset = {}
+        history_by_asset = {}
         if asset_ids:
             latest_ids = dict(
                 PriceObservation.objects.filter(owner=owner, asset_id__in=asset_ids)
@@ -1563,10 +1566,27 @@ def price_list(owner, *, clock=utc_now):
             ).order_by("-effective_date", "-recorded_at", "-pk")
             for row in eligible:
                 current_by_asset.setdefault(row.asset_id, row)
+            zone = ZoneInfo(_owner_zone_name(preferences))
+            # One row above the limit per asset tells whether older prices were left out.
+            for row in PriceObservation.objects.filter(owner=owner, asset_id__in=asset_ids).annotate(
+                replaced_by=F("successor__pk"), replaced_reason=F("successor__reason"),
+                position=Window(RowNumber(), partition_by="asset_id",
+                                order_by=("-effective_date", "-recorded_at", "-pk")),
+            ).filter(position__lte=PRICE_HISTORY_LIMIT + 1).order_by("asset_id", "position"):
+                superseded = row.replaced_by is not None
+                history_by_asset.setdefault(row.asset_id, []).append({
+                    "effective_date": row.effective_date,
+                    "price": quantity_text(row.unit_price),
+                    "recorded_local": row.recorded_at.astimezone(zone).strftime("%Y-%m-%d %H:%M"),
+                    "status": "Düzeltildi" if superseded else "Etkin",
+                    # The reason is stored on the correcting row; show it on the price it replaced too.
+                    "reason": row.replaced_reason if superseded else row.reason,
+                })
     rows = []
     for asset in assets:
         current = current_by_asset.get(asset.pk)
         unit_label = _price_unit_label(asset)
+        history = history_by_asset.get(asset.pk, [])
         rows.append({
             "asset_id": asset.pk,
             "label": unit_label,
@@ -1576,6 +1596,8 @@ def price_list(owner, *, clock=utc_now):
             "effective_date": current.effective_date if current is not None else None,
             "stale": is_price_stale(current.effective_date, today) if current is not None else False,
             "latest_id": latest_ids.get(asset.pk, 0),
+            "history": history[:PRICE_HISTORY_LIMIT],
+            "history_truncated": len(history) > PRICE_HISTORY_LIMIT,
         })
     return {"prices": rows, "currency": reporting_currency, "today": today}
 
@@ -1971,9 +1993,40 @@ def account_detail_summary(owner, account_id, *, clock=utc_now):
         }
 
 
-def recorded_accounts(owner, *, clock=utc_now):
-    """One owner-scoped query set supplies cards, valuation and the exact wealth total."""
+DISTRIBUTION_TITLES = {"type": "Varlık türüne göre dağılım", "account": "Hesaba göre dağılım"}
+
+
+def _distribution(accounts, group, currency, *, total_overflow):
+    """Group valued accounts (id, name, unit, minor) into chart slices; also swatch numbers by account id.
+
+    An account without a known value gets neither. Without a usable total there are no shares, and a type
+    sum above the limit leaves no slices: the other types alone would look like the whole.
+    """
+    known = [account for account in accounts if account["minor"] is not None]
+    if group == "account":
+        parts = [(account["name"], [account]) for account in known]
+    else:
+        parts = [(label, [account for account in known if account["unit"] == unit])
+                 for unit, label in ACCOUNT_UNITS.items()]
+        parts = [(label, members) for label, members in parts if members]
+    # Swatches cycle through six chart colours; the list and tooltip tell slices apart.
+    swatches = {account["id"]: number % 6 + 1 for number, (_, members) in enumerate(parts) for account in members}
+    sums = [sum(account["minor"] for account in members) for _, members in parts]
+    if any(minor > MAX_MINOR for minor in sums):
+        return [], swatches
+    shares = None if total_overflow else distribution_shares(sums)
+    return [
+        {"name": label, "minor": minor, "text": f"{currency} {format_minor(minor)}",
+         "share": f"%{shares[number]}" if shares else None}
+        for number, ((label, _), minor) in enumerate(zip(parts, sums))
+    ], swatches
+
+
+def recorded_accounts(owner, *, group="type", clock=utc_now):
+    """One owner-scoped query set supplies cards, valuation, the exact wealth total and its distribution."""
     require_owner(owner)
+    if group not in tuple(DISTRIBUTION_TITLES):
+        raise ValueError("group must be 'type' or 'account'.")
     _resolve_for_read(owner, clock=clock)
     with transaction.atomic():
         preferences = UserSettings.objects.filter(owner=owner).first()
@@ -2019,7 +2072,6 @@ def recorded_accounts(owner, *, clock=utc_now):
     has_value_overflow = False
     has_valued_holdings = False
     cards = []
-    slices = []
     unpriced_totals = {}
     stale_assets = {}
     with localcontext() as context:
@@ -2122,15 +2174,10 @@ def recorded_accounts(owner, *, clock=utc_now):
                 "price_overflow": price_overflow,
                 "effective_date": effective_date,
                 "automatic_date": automatic_date,
-                "swatch": None,
                 "kind_label": ACCOUNT_KINDS[account.kind],
                 "updated": updated,
                 "holdings": [f"{quantity_text(row.quantity)} {row.asset.label}" for row in held],
             }
-            if val_minor is not None:
-                # Swatches cycle through six chart colours; the table and tooltip tell accounts apart.
-                card["swatch"] = len(slices) % 6 + 1
-                slices.append({"name": account.name, "minor": val_minor, "text": f"{reporting_currency} {val_text}"})
             cards.append(card)
     total_overflow = False
     try:
@@ -2157,8 +2204,13 @@ def recorded_accounts(owner, *, clock=utc_now):
         }
         for _, (asset, price_row) in sorted(stale_assets.items())
     ]
+    slices, swatches = _distribution(cards, group, reporting_currency, total_overflow=total_overflow)
+    for card in cards:
+        card["swatch"] = swatches.get(card["id"])
     # Display strings come from the server; the browser only uses the integers for arc size (BR-011).
-    summary = "; ".join(f"{item['name']} {item['text']}" for item in slices) or "Bilinen bakiye yok"
+    summary = "; ".join(f"{item['name']} {item['text']}" for item in slices) or (
+        "Toplam desteklenen sınırı aşıyor" if total_overflow else "Bilinen bakiye yok"
+    )
     if unknown:
         summary += f"; {unknown} hesap için değer bilinmiyor (dış kesikli yay, pay değil)"
     return {
@@ -2168,6 +2220,7 @@ def recorded_accounts(owner, *, clock=utc_now):
         "cash_complete": not unknown_cash,
         "unpriced_holdings": unpriced_holdings, "stale_prices": stale_prices,
         "currency": reporting_currency,
-        "chart": {"slices": slices, "unknown": unknown}, "chart_summary": f"Hesaba göre dağılım: {summary}",
+        "chart": {"slices": slices, "unknown": unknown}, "chart_summary": f"{DISTRIBUTION_TITLES[group]}: {summary}",
+        "group": group,
         "archived": archived,
     }

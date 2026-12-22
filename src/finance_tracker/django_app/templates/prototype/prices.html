@@ -23,6 +23,27 @@
       {{ card.form.expected_latest_id }}{{ card.form.submission_key }}
       <div class="form-actions"><button class="button" type="submit">Fiyatı kaydet</button></div>
     </form>
+    {% if card.history %}
+    <details class="overview-table">
+      <summary>Fiyat geçmişi</summary>
+      {% if card.history_truncated %}<p class="muted">Yalnızca en yeni 50 fiyat gösteriliyor.</p>{% endif %}
+      <div class="table-scroll price-history">
+        <table>
+          <caption class="sr-only">{{ card.label }} fiyat geçmişi, en yeni önce</caption>
+          <thead><tr><th scope="col">Tarih</th><th scope="col">Fiyat</th><th scope="col">Durum</th></tr></thead>
+          <tbody>
+          {% for row in card.history %}
+            <tr>
+              <th scope="row">{{ row.effective_date|date:"Y-m-d" }}<div class="muted">Kayıt: {{ row.recorded_local }}</div></th>
+              <td>{% if currency %}{{ currency }} {% endif %}{{ row.price }}</td>
+              <td>{{ row.status }}{% if row.reason %}<div class="muted">{{ row.reason }}</div>{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% endif %}
   </section>
   {% endfor %}
 </div>

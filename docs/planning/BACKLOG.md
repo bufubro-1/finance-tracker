@@ -245,7 +245,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-008B — Valuation revisions and distribution
 
-- **Type / priority / status:** Executable leaf / Must / In Progress.
+- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.21.0`). See the [TASK-008B review](../testing/TASK-008B_REVIEW.md).
 - **WBS / estimate:** 3.1.2 / 2 h, focused tests and notes included.
 - **Dependencies:** TASK-008A, TASK-028.
 - **Related requirements:** FR-005, FR-011, FR-012, FR-014, FR-049; applicable tests in RTM.
@@ -410,7 +410,7 @@ Owner-requested documentation and governance batches, such as "Phase 3" and "Pha
 
 ## Non-additive completion rollups
 
-A rollup depends on completion of its named children. Its completion dependency is not inherited by an early child; only each leaf's explicit dependency list controls execution. TASK-004, TASK-004A, TASK-022 and TASK-025 are Completed because all their children are accepted and integrated. TASK-008 is In Progress because TASK-008A is integrated and TASK-008B is In Progress. TASK-007 is In Progress because TASK-007A is In Review and TASK-007B is Not Started. TASK-004A was formerly an executable leaf and is now a six-hour rollup; its original role is explicitly split, not counted again.
+A rollup depends on completion of its named children. Its completion dependency is not inherited by an early child; only each leaf's explicit dependency list controls execution. TASK-004, TASK-004A, TASK-022 and TASK-025 are Completed because all their children are accepted and integrated. TASK-008 is In Progress because TASK-008A is integrated and TASK-008B is In Review. TASK-007 is In Progress because TASK-007A is In Review and TASK-007B is Not Started. TASK-004A was formerly an executable leaf and is now a six-hour rollup; its original role is explicitly split, not counted again.
 
 | ID | Title | Children | Rollup budget, not extra |
 |---|---|---|---|

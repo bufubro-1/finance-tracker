@@ -170,8 +170,9 @@ def onboarding(request):
 @require_safe
 @login_required
 def dashboard(request):
+    group = "account" if request.GET.get("dagilim") == "hesap" else "type"
     return render(request, "prototype/dashboard.html", {
-        "active_page": "dashboard", **recorded_accounts(request.user, clock=utc_now),
+        "active_page": "dashboard", **recorded_accounts(request.user, group=group, clock=utc_now),
     })
 
 

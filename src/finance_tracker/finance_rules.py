@@ -134,6 +134,24 @@ def total_wealth(values):
     return WealthTotal(known, unknown)
 
 
+def distribution_shares(values):
+    """Percentages with one decimal that sum to exactly 100.0; None without a positive total (FR-014).
+
+    Largest-remainder method in integer tenths; equal remainders go to the earlier item.
+    The total may pass MAX_MINOR here because it is never shown or stored.
+    """
+    values = [_check_minor(value, name="Value") for value in values]
+    total = sum(values)
+    if total == 0:
+        return None
+    tenths, remainders = zip(*(divmod(value * 1000, total) for value in values))
+    tenths = list(tenths)
+    by_remainder = sorted(range(len(values)), key=lambda index: -remainders[index])  # stable sort
+    for index in by_remainder[:1000 - sum(tenths)]:
+        tenths[index] += 1
+    return [Decimal(count).scaleb(-1) for count in tenths]
+
+
 class MovementKind(Enum):
     CONTRIBUTION = "contribution"
     WITHDRAWAL = "withdrawal"
