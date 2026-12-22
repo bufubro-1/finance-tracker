@@ -208,6 +208,40 @@ class HoldingObservation(models.Model):
         ]
 
 
+class PriceObservation(models.Model):
+    """Append-only dated manual unit price in owner's reporting currency (FR-005)."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    asset = models.ForeignKey(Asset, on_delete=models.PROTECT, related_name="prices")
+    batch = models.ForeignKey(UpdateBatch, on_delete=models.PROTECT, related_name="prices")
+    unit_price = ExactDecimalField(max_digits=38, decimal_places=8)
+    effective_date = models.DateField()
+    recorded_at = models.DateTimeField(editable=False)
+    supersedes = models.OneToOneField(
+        "self", null=True, editable=False, on_delete=models.PROTECT, related_name="successor",
+    )
+    reason = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(unit_price__gt=0), name="price_unit_price_positive"),
+            models.UniqueConstraint(
+                fields=["asset", "effective_date"], condition=models.Q(supersedes__isnull=True),
+                name="price_one_root_per_date",
+            ),
+            models.UniqueConstraint(
+                fields=["id", "owner", "asset", "effective_date"], name="price_chain_key",
+            ),  # composite-FK target: successor keeps owner, asset and date
+            models.CheckConstraint(
+                condition=models.Q(supersedes__isnull=True) | ~models.Q(reason=""),
+                name="price_correction_reason",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(supersedes__isnull=True) | models.Q(supersedes__lt=models.F("id")),
+                name="price_supersedes_older",
+            ),
+        ]
+
+
 class SavingsMovement(models.Model):
     """Append-only except withdrawn_at. Explains a cash balance change; never adds to a balance."""
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")

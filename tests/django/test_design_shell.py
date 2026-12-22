@@ -23,7 +23,7 @@ def test_every_page_loads_only_same_origin_assets(run_django, migrated_prototype
 import re
 anonymous_client = Client(HTTP_HOST="127.0.0.1")
 pages = [(anonymous_client, p) for p in ("/login/", "/password_reset/", "/missing/")] + [
-    (as_member, p) for p in ("/", "/baslangic/", "/accounts/", "/accounts/create/", "/bildirimler/")] + [
+    (as_member, p) for p in ("/", "/baslangic/", "/accounts/", "/accounts/create/", "/bildirimler/", "/fiyatlar/")] + [
     (as_admin, reverse(n)) for n in ("admin_members", "admin_invitations", "admin_health", "admin_keys")]
 seen = 0
 for client, path in pages:
@@ -61,7 +61,7 @@ for name in ("admin_members", "admin_invitations", "admin_health", "admin_keys")
     html = as_admin.get(reverse(name)).content.decode()
     links = one_nav(html)
     assert links == ["/yonetim/", "/yonetim/davetler/", "/yonetim/saglik/", "/yonetim/anahtarlar/"], links
-    for financial in ('href="/"', 'href="/accounts/"', 'href="/accounts/create/"', 'href="/bildirimler/"'):
+    for financial in ('href="/"', 'href="/accounts/"', 'href="/accounts/create/"', 'href="/bildirimler/"', 'href="/fiyatlar/"'):
         assert financial not in html, (name, financial)
 # No navigation without a verified Admin or a regular signed-in User.
 unverified = Client(HTTP_HOST="127.0.0.1")

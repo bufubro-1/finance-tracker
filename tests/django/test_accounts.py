@@ -277,10 +277,15 @@ assert client.post("/accounts/create/", data).status_code == 302
 def test_exact_maximum_totals_and_synthetic_utc_clock(run_django, migrated_prototype):
     run_django(SETUP + r'''
 instant = datetime(2026, 11, 5, 1, 0, tzinfo=timezone(timedelta(hours=3)))
-for name in ("Maximum one", "Maximum two"):
-    create_savings_account(owner, name=name, unit="USD", opening_balance="92233720368547758.07",
-        submission_key=uuid4(), clock=lambda: instant)
-assert client.get("/").context["total_balance"] == "184,467,440,737,095,516.14"
+create_savings_account(owner, name="Maximum one", unit="USD", opening_balance="92233720368547758.07",
+    submission_key=uuid4(), clock=lambda: instant)
+assert client.get("/").context["total_balance"] == "92,233,720,368,547,758.07"
+create_savings_account(owner, name="Maximum two", unit="USD", opening_balance="92233720368547758.07",
+    submission_key=uuid4(), clock=lambda: instant)
+overflow_res = client.get("/")
+assert overflow_res.status_code == 200
+assert overflow_res.context["total_overflow"] is True and overflow_res.context["total_balance"] is None
+assert [c["balance"] for c in overflow_res.context["accounts"]] == ["92,233,720,368,547,758.07"] * 2
 for observation in BalanceObservation.objects.all():
     assert observation.cash_minor == 2**63 - 1
     assert str(observation.effective_date) == "2026-11-05"

@@ -1087,3 +1087,112 @@ with connection.cursor() as c:
     c.execute("select count(*) from pg_proc where proname in ('ft_notification_insert', 'ft_notification_append_only')")
     assert c.fetchone()[0] == 2
 ''')
+
+
+def test_price_observations_postgres_integrity_concurrency_and_migration_0010(migrated, run_pg):
+    run_pg(migrated, RACE + r'''
+from django.core.management import call_command
+from finance_tracker.django_app.models import Asset, PriceObservation, UpdateBatch
+from finance_tracker.django_app.services import (
+    CurrencyLockedError, UpdateError, get_or_create_asset, record_price, set_reporting_currency,
+)
+
+with connection.cursor() as c:
+    c.execute("select conname from pg_constraint where conrelid='django_app_priceobservation'::regclass and contype='f'")
+    price_fks = {r[0] for r in c.fetchall()}
+    assert {"price_asset_same_owner", "price_batch_same_owner", "price_supersedes_same_chain"} <= price_fks
+
+a, b = user("a"), user("b")
+set_reporting_currency(a, "USD")
+set_reporting_currency(b, "USD")
+t0 = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+d0 = date(2026, 12, 20)
+create_savings_account(a, name="A EUR", unit="EUR", opening_balance="10.00", submission_key=uuid4(), clock=lambda: t0)
+create_savings_account(a, name="A Gold", unit="gold", opening_balance="1", submission_key=uuid4(), clock=lambda: t0)
+create_savings_account(b, name="B EUR", unit="EUR", opening_balance="10.00", submission_key=uuid4(), clock=lambda: t0)
+eur_a = Asset.objects.get(owner=a, kind="currency", currency="EUR", unit="", karat=0)
+gold_a = Asset.objects.get(owner=a, kind="gold", currency="", unit="gram", karat=0)
+eur_b = Asset.objects.get(owner=b, kind="currency", currency="EUR", unit="", karat=0)
+
+# Unheld asset is rejected with not_found.
+unheld_try = get_or_create_asset(a, kind="currency", currency="TRY")
+err_unheld = rejects(lambda: record_price(
+    a, asset_id=unheld_try.pk, expected_latest_id=0, unit_price="0.03",
+    effective_date=d0, submission_key=uuid4(), clock=lambda: t0,
+), UpdateError)
+assert err_unheld.code == "not_found"
+
+# Two concurrent prices for one asset with the same expected_latest_id: one succeeds, one is stale.
+out = race([
+    lambda: record_price(a, asset_id=eur_a.pk, expected_latest_id=0, unit_price="1.1",
+                         effective_date=d0, submission_key=uuid4(), clock=lambda: t0),
+    lambda: record_price(a, asset_id=eur_a.pk, expected_latest_id=0, unit_price="1.2",
+                         effective_date=d0, submission_key=uuid4(), clock=lambda: t0),
+])
+wins = [r for r in out if not isinstance(r, Exception)]
+fails = [r for r in out if isinstance(r, UpdateError)]
+assert len(wins) == 1 and len(fails) == 1 and fails[0].code == "stale", out
+root = wins[0].price
+
+# Currency stays locked once a held asset has a price (covered by existing account currency lock).
+rejects(lambda: set_reporting_currency(a, "EUR"), CurrencyLockedError)
+raw_fails("reporting currency is fixed",
+          "UPDATE django_app_usersettings SET reporting_currency='EUR', minor_unit_scale=2 WHERE owner_id=%s", (a.pk,))
+
+# Same-key concurrent replay commits once.
+rep_key = uuid4()
+rep_out = race([
+    lambda: record_price(b, asset_id=eur_b.pk, expected_latest_id=0, unit_price="1.15",
+                         effective_date=d0, submission_key=rep_key, clock=lambda: t0),
+    lambda: record_price(b, asset_id=eur_b.pk, expected_latest_id=0, unit_price="1.15",
+                         effective_date=d0, submission_key=rep_key, clock=lambda: t0),
+])
+assert all(not isinstance(r, Exception) for r in rep_out), rep_out
+assert sum(r.created for r in rep_out) == 1
+batch_a = root.batch
+batch_b = rep_out[0].batch
+
+P_INSERT = (
+    "INSERT INTO django_app_priceobservation "
+    "(owner_id, asset_id, batch_id, unit_price, effective_date, recorded_at, supersedes_id, reason) "
+    "VALUES (%s,%s,%s,%s,%s,now(),%s,%s)"
+)
+# Foreign-owner asset and batch rejected by composite FKs.
+raw_fails("price_asset_same_owner", P_INSERT, (a.pk, eur_b.pk, batch_a.pk, Decimal("1.5"), "2026-12-19", None, ""))
+raw_fails("price_batch_same_owner", P_INSERT, (a.pk, eur_a.pk, batch_b.pk, Decimal("1.5"), "2026-12-19", None, ""))
+# Non-positive price rejected by CHECK.
+raw_fails("price_unit_price_positive", P_INSERT, (a.pk, eur_a.pk, batch_a.pk, Decimal("0"), "2026-12-19", None, ""))
+raw_fails("price_unit_price_positive", P_INSERT, (a.pk, eur_a.pk, batch_a.pk, Decimal("-1"), "2026-12-19", None, ""))
+# Second root for same asset+date rejected.
+raw_fails("price_one_root_per_date", P_INSERT, (a.pk, eur_a.pk, batch_a.pk, Decimal("1.5"), d0, None, ""))
+# Chain FK: successor cannot change asset, date, or owner.
+raw_fails("price_supersedes_same_chain", P_INSERT, (a.pk, gold_a.pk, batch_a.pk, Decimal("1.5"), d0, root.pk, "Fiyat düzeltmesi"))
+raw_fails("price_supersedes_same_chain", P_INSERT, (a.pk, eur_a.pk, batch_a.pk, Decimal("1.5"), "2026-12-19", root.pk, "Fiyat düzeltmesi"))
+raw_fails("price_supersedes_same_chain", P_INSERT, (b.pk, eur_b.pk, batch_b.pk, Decimal("1.5"), d0, root.pk, "Fiyat düzeltmesi"))
+# Correction requires reason; loop/newer supersedes rejected.
+raw_fails("price_correction_reason", P_INSERT, (a.pk, eur_a.pk, batch_a.pk, Decimal("1.5"), d0, root.pk, ""))
+P_LOOP = (
+    "INSERT INTO django_app_priceobservation "
+    "(id, owner_id, asset_id, batch_id, unit_price, effective_date, recorded_at, supersedes_id, reason) "
+    "VALUES (%s,%s,%s,%s,1,%s,now(),%s,%s)"
+)
+raw_fails("price_supersedes_older", P_LOOP, (910000, a.pk, gold_a.pk, batch_a.pk, "2026-12-18", 910000, "loop"))
+with connection.cursor() as c:
+    c.execute(P_LOOP, (910100, a.pk, gold_a.pk, batch_a.pk, "2026-12-17", None, ""))
+raw_fails("price_supersedes_older", P_LOOP, (910050, a.pk, gold_a.pk, batch_a.pk, "2026-12-17", 910100, "loop"))
+
+# Append-only: UPDATE, DELETE, TRUNCATE rejected.
+raw_fails("append-only", "UPDATE django_app_priceobservation SET unit_price = 9 WHERE id=%s", (root.pk,))
+raw_fails("append-only", "DELETE FROM django_app_priceobservation WHERE id=%s", (root.pk,))
+raw_fails("append-only", "TRUNCATE django_app_priceobservation CASCADE")
+
+# Migration 0010 reverses cleanly to 0009 and reapplies.
+call_command("migrate", "django_app", "0009", interactive=False, verbosity=0)
+with connection.cursor() as c:
+    c.execute("select to_regclass('django_app_priceobservation')")
+    assert c.fetchone()[0] is None
+call_command("migrate", interactive=False, verbosity=0)
+with connection.cursor() as c:
+    c.execute("select to_regclass('django_app_priceobservation')")
+    assert c.fetchone()[0] is not None
+''')

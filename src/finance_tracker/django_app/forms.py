@@ -298,3 +298,47 @@ class RecurringFlowForm(forms.Form):
 
 class RecurringFlowStopForm(forms.Form):
     expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+
+
+class PriceForm(forms.Form):
+    effective_date = forms.DateField(
+        label="Fiyat tarihi",
+        input_formats=["%Y-%m-%d"],
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        help_text="Bugün veya daha önceki bir tarih seçin.",
+    )
+    unit_price = forms.CharField(
+        label="Fiyat",
+        max_length=64,
+        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off", "placeholder": "34.50"}),
+    )
+    expected_latest_id = forms.IntegerField(min_value=0, widget=forms.HiddenInput)
+    submission_key = forms.UUIDField(widget=forms.HiddenInput)
+
+    def __init__(self, *args, currency=None, max_date=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.max_date = max_date
+        if max_date is not None:
+            self.fields["effective_date"].widget.attrs["max"] = max_date.isoformat()
+        unit_hint = f"{currency} biriminde " if currency else ""
+        self.fields["unit_price"].help_text = (
+            f"{unit_hint}sıfırdan büyük fiyat girin; ondalık için nokta kullanın (en fazla 8 ondalık basamak)."
+        )
+
+    def clean_effective_date(self):
+        value = self.cleaned_data["effective_date"]
+        if self.max_date is not None and value > self.max_date:
+            raise forms.ValidationError("Fiyat tarihi gelecekte olamaz.")
+        return value
+
+    def clean_unit_price(self):
+        value = self.cleaned_data["unit_price"].strip()
+        try:
+            price = parse_quantity(value)
+        except ValueError:
+            raise forms.ValidationError(
+                "Sıfırdan büyük geçerli bir fiyat girin; ondalık için nokta kullanın, en fazla 8 ondalık basamak."
+            ) from None
+        if price <= 0:
+            raise forms.ValidationError("Fiyat sıfırdan büyük olmalıdır.")
+        return value

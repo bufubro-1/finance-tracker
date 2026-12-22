@@ -4,7 +4,7 @@
 <p class="eyebrow">Birikim hesaplarınız</p>
 <h1>Hesaplar</h1>
 <p class="intro">Hesap adlarını, para birimlerini ve bakiyelerini bir arada görün.</p>
-<p><a class="button" href="{% url 'create_account' %}">Hesap oluştur</a></p>
+<p class="inline-actions"><a class="button" href="{% url 'create_account' %}">Hesap oluştur</a><a class="row-action" href="{% url 'prices' %}">Fiyatlar</a></p>
 {% if saved %}<div class="success-state" role="status">Deneme hesabınız kaydedildi. Açılış bakiyesini aşağıda ve Genel Bakış sayfasında görebilirsiniz.</div>{% endif %}
 {% if renamed %}<div class="success-state" role="status">Hesap adı güncellendi.</div>{% endif %}
 {% if archived_notice %}<div class="success-state" role="status">Hesap arşivlendi.</div>{% endif %}
@@ -13,17 +13,24 @@
 <section aria-labelledby="saved-heading">
   <h2 id="saved-heading">Kaydedilen deneme hesapları</h2>
   <ul class="account-list">
-    {% for account in accounts %}{% include 'prototype/account_card.html' with name=account.name currency=account.currency balance=account.balance unit_balance=account.unit_balance unit_label=account.unit_label effective_date=account.effective_date automatic_date=account.automatic_date id=account.id kind_label=account.kind_label updated=account.updated holdings=account.holdings only %}{% endfor %}
+    {% for account in accounts %}{% include 'prototype/account_card.html' with name=account.name currency=account.currency balance=account.balance unit_balance=account.unit_balance unit_label=account.unit_label value=account.value price_date=account.price_date stale=account.stale price_overflow=account.price_overflow effective_date=account.effective_date automatic_date=account.automatic_date id=account.id kind_label=account.kind_label updated=account.updated holdings=account.holdings only %}{% endfor %}
   </ul>
-  {% if total_complete %}
+  {% if total_overflow %}
+  <p role="status">Toplam tutar desteklenen sınırı aşıyor; hesap değerleri yukarıda ayrı ayrı gösterilir.</p>
+  {% elif total_complete %}
   <p class="recorded-total">Toplam kayıtlı bakiye: <strong>{{ currency }} {{ total_balance }}</strong></p>
+  {% elif cash_complete and chart.slices and has_valued_holdings %}
+  <p class="recorded-total">Bilinen kayıtlı ara toplam: <strong>{{ currency }} {{ total_balance }}</strong></p>
   {% elif cash_complete and chart.slices %}
   <p class="recorded-total">Toplam kayıtlı nakit: <strong>{{ currency }} {{ total_balance }}</strong></p>
   {% elif not cash_complete %}
   <p role="status">Kayıtlı nakit bakiyesi eksik. Bir hesabın nakit bilgileri eksik veya desteklenmiyor.</p>
   {% endif %}
+  {% if stale_prices %}
+  <p class="stale-note" role="status"><span class="badge-stale">Eski fiyat</span> {% for item in stale_prices %}{{ item.label }} ({{ item.effective_date|date:"Y-m-d" }}){% if not forloop.last %}, {% endif %}{% endfor %} — 7 günden eski fiyatlarla hesaplandı. <a href="{% url 'prices' %}">Fiyatları güncelle</a></p>
+  {% endif %}
   {% if unpriced_holdings %}
-  <p role="status">Fiyatı girilmemiş varlıklar: {{ unpriced_holdings|join:", " }} — fiyat girilince toplama eklenecek.</p>
+  <p role="status">Fiyatı girilmemiş varlıklar: {{ unpriced_holdings|join:", " }} — fiyat girilince toplama eklenecek. <a href="{% url 'prices' %}">Fiyatlar</a></p>
   {% endif %}
 </section>
 {% else %}

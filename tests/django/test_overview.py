@@ -28,11 +28,17 @@ assert data["unknown"] == 0 and sorted(data["slices"], key=lambda item: item["na
 assert all(type(item["minor"]) is int for item in data["slices"])
 assert "OTHER-OWNER-NAME" not in html and "999.00" not in html
 assert aria(html).startswith("Hesaba göre dağılım:") and "USD 1,250.50" in aria(html)
-# Two maximum balances: exact total text, small-font class, integers stay exact in the payload.
+# Maximum in-range total: exact total text, small-font class, integers stay exact in the payload.
 big = User.objects.create_user("big@example.invalid", password)
-make(big, "Bir", "92233720368547758.07"); make(big, "İki", "92233720368547758.07")
+make(big, "Bir", "46116860184273879.03"); make(big, "İki", "46116860184273879.04")
 html, data = dashboard(big)
-assert "184,467,440,737,095,516.14" in html and "total-xl" in html
+assert "92,233,720,368,547,758.07" in html and "total-xl" in html
+assert [item["minor"] for item in data["slices"]] == [4611686018427387903, 4611686018427387904]
+# Two maximum balances overflow signed-64-bit total (BR-011): total unknown, individual slices stay exact.
+huge = User.objects.create_user("huge@example.invalid", password)
+make(huge, "Bir", "92233720368547758.07"); make(huge, "İki", "92233720368547758.07")
+html, data = dashboard(huge)
+assert "desteklenen sınırı aşıyor" in html and "Bilinmiyor" in html
 assert [item["minor"] for item in data["slices"]] == [9223372036854775807] * 2
 ''')
 
