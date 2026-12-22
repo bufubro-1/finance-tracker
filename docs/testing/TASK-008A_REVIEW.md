@@ -1,6 +1,6 @@
 # TASK-008A review — Manual prices and current wealth
 
-Status: **Accepted by the owner on 2026-12-22 in the joint review under DEC-049; independent review Approve in round 2.**
+Status: **Accepted by the owner on 2026-12-22 in the joint review under DEC-049; independent review Approve in round 2. Merged to `main` as `63499fe`; tagged `v0.19.0` after the CI and ARM64 container workflows passed on `d489da1`, as recorded in [DEC-050](../DECISION_LOG.md#dec-050-temporary-audit-exception-for-pillow).**
 
 ## Scope
 

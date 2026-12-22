@@ -1,6 +1,6 @@
 # TASK-043 review — In-app notifications
 
-Status: **Accepted by the owner on 2026-12-22 in the joint review under DEC-049; independent review Approve in round 2.**
+Status: **Accepted by the owner on 2026-12-22 in the joint review under DEC-049; independent review Approve in round 2. Merged to `main` as `ac4edfd`; tagged `v0.18.0` after the CI and ARM64 container workflows passed on `d489da1`, as recorded in [DEC-050](../DECISION_LOG.md#dec-050-temporary-audit-exception-for-pillow).**
 
 ## Scope
 

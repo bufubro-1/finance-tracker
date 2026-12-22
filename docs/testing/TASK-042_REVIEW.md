@@ -1,6 +1,6 @@
 # TASK-042 review — Automatic recurring flows
 
-Status: **Accepted by the owner on 2026-12-22 in the joint review under DEC-049; independent review Approve in round 2.**
+Status: **Accepted by the owner on 2026-12-22 in the joint review under DEC-049; independent review Approve in round 2. Merged to `main` as `b81b499`; tagged `v0.17.0` after the CI and ARM64 container workflows passed on `d489da1`, as recorded in [DEC-050](../DECISION_LOG.md#dec-050-temporary-audit-exception-for-pillow).**
 
 ## Scope
 

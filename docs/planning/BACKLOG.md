@@ -209,7 +209,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-042 — Automatic recurring flows
 
-- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.17.0`); integration evidence follows the merge. See the [TASK-042 review](../testing/TASK-042_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated (`v0.17.0`). See the [TASK-042 review](../testing/TASK-042_REVIEW.md).
 - **WBS / estimate:** 2.6.2 / 8 h, focused tests and notes included; added to the baseline by [DEC-040](../DECISION_LOG.md#dec-040-account-money-flow-and-recurring-flows) and changed by [DEC-041](../DECISION_LOG.md#dec-041-automatic-recurring-flows-and-notifications).
 - **Dependencies:** TASK-041.
 - **Related requirements:** FR-053, BR-026, NFR-004, NFR-005, NFR-008; TC-076.
@@ -218,7 +218,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-043 — In-app notifications
 
-- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.18.0`); integration evidence follows the merge. See the [TASK-043 review](../testing/TASK-043_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated (`v0.18.0`). See the [TASK-043 review](../testing/TASK-043_REVIEW.md).
 - **WBS / estimate:** 2.6.3 / 6 h, focused tests and notes included; added to the baseline by [DEC-041](../DECISION_LOG.md#dec-041-automatic-recurring-flows-and-notifications).
 - **Dependencies:** TASK-042.
 - **Related requirements:** FR-054, NFR-004, NFR-008; TC-077.
@@ -227,7 +227,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-008A — Manual prices and current wealth
 
-- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.19.0`); integration evidence follows the merge. See the [TASK-008A review](../testing/TASK-008A_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated (`v0.19.0`). See the [TASK-008A review](../testing/TASK-008A_REVIEW.md).
 - **WBS / estimate:** 3.1.1 / 6 h, focused tests and notes included.
 - **Dependencies:** TASK-004B, TASK-002.
 - **Related requirements:** FR-005, FR-011, FR-012, FR-050, NFR-012; applicable tests in RTM.
@@ -410,7 +410,7 @@ Owner-requested documentation and governance batches, such as "Phase 3" and "Pha
 
 ## Non-additive completion rollups
 
-A rollup depends on completion of its named children. Its completion dependency is not inherited by an early child; only each leaf's explicit dependency list controls execution. All rollups remain Not Started. TASK-004A was formerly an executable leaf and is now a six-hour rollup; its original role is explicitly split, not counted again.
+A rollup depends on completion of its named children. Its completion dependency is not inherited by an early child; only each leaf's explicit dependency list controls execution. TASK-004, TASK-004A, TASK-022 and TASK-025 are Completed because all their children are accepted and integrated. TASK-008 is In Progress because TASK-008A is integrated and TASK-008B is Not Started. TASK-007 remains Not Started. TASK-004A was formerly an executable leaf and is now a six-hour rollup; its original role is explicitly split, not counted again.
 
 | ID | Title | Children | Rollup budget, not extra |
 |---|---|---|---|

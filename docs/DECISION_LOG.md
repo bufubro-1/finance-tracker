@@ -326,7 +326,7 @@ The advisory was found by the first `main` run of TASK-042. An integer divide or
 
 Remove the exception when a fixed Pillow release is available and locked, or when Streamlit leaves the lock. Until then the audit does not report this vulnerability, so review it again before any code processes images.
 
-**Tags of the joint release.** The run for the TASK-042 merge stays failed for this reason alone. TASK-043 and TASK-008A were merged locally before the exception and pushed together with it, so their merge commits have no run of their own. The tags `v0.17.0`, `v0.18.0` and `v0.19.0` point to the merge commits and are created after the run on the commit that adds this exception passes.
+**Tags of the joint release.** The run for the TASK-042 merge stays failed for this reason alone. TASK-043 and TASK-008A were merged locally before the exception and pushed together with it, so their merge commits have no `main` run of their own. The tags `v0.17.0`, `v0.18.0` and `v0.19.0` point to the merge commits and were created after the CI and ARM64 container workflows passed on `d489da1`, the commit that adds this exception. Pushing the tags started runs on the merge commits, whose workflow lacks the exception; `dependency-audit` fails there for the same advisory.
 
 ## Governance approval evidence
 
