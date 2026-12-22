@@ -15,6 +15,7 @@ The owner-accepted M-009 path is a local, server-rendered Django application usi
 | `django_app/services.py` | Owner checks, atomic account creation and opening, replay protection, and account-card and subtotal queries |
 | `django_app/models.py` and migrations | User settings, owned accounts, and opening observations via the ORM |
 | `django_app/configuration.py`, `settings_release.py` | Redacted input validation, supported secret files, and separate release settings selecting the PostgreSQL backend |
+| `django_app/recovery.py`, `management/commands/` | Operator-only encrypted PostgreSQL backup, validated restore, database swap and undo (TASK-007A); no web route |
 
 All Django paths are under [the Django package](../../src/finance_tracker/django_app/). The development launcher forces its settings and a `127.0.0.1` listener.
 
@@ -53,6 +54,6 @@ The [Python package](../../src/finance_tracker/) retains TASK-001's `__main__.py
 
 ## Release boundary
 
-Release settings define a PostgreSQL configuration contract. The PostgreSQL driver, verified production storage, complete identity lifecycle and authorization, backup and recovery, reporting, and deployment remain later work. The planned production stack uses Raspberry Pi 5 (8 GB), CasaOS, Docker Compose, and Cloudflare Tunnel with HTTPS. Deployment and compatibility remain subject to their task gates. Generic reminder email is planned, Gemini is later and consent-gated, and Telegram is deferred.
+Release settings define a PostgreSQL configuration contract. The PostgreSQL driver, verified production storage, complete identity lifecycle and authorization, scheduled and off-device backups, reporting, and deployment remain later work. The planned production stack uses Raspberry Pi 5 (8 GB), CasaOS, Docker Compose, and Cloudflare Tunnel with HTTPS. Deployment and compatibility remain subject to their task gates. Generic reminder email is planned, Gemini is later and consent-gated, and Telegram is deferred.
 
 See [local setup](../SETUP.md) for the available commands and configuration.
