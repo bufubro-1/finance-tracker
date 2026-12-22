@@ -288,6 +288,15 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 - **Acceptance criteria:** Use linked values, remaining target and local deadline; show funded/overdue/incomplete states and upward-rounded amount; do not infer actual income or investment returns.
 - **Decision gates:** None.
 
+### TASK-045 — Main screen as the hub
+
+- **Type / priority / status:** Executable leaf / Must / In Progress (planned `v0.26.0`).
+- **WBS / estimate:** 1.10.3 / 8 h proposed, focused tests and notes included. Outside the 320-hour baseline until the owner confirms it.
+- **Dependencies:** TASK-040, TASK-010, TASK-013.
+- **Related requirements:** FR-014, FR-015, NFR-004; [DEC-054](../DECISION_LOG.md#dec-054-main-screen-as-the-hub).
+- **Acceptance criteria:** The main screen shows the history line, both distributions and the goals together without scrolling at 1600×900 and leads to every section; inner User pages use the top bar and a section band; phones keep the bottom bar; every existing warning and unknown-value state stays; Admin pages keep their layout; amounts, calculation and stored data do not change; everything works without JavaScript, at 320 px and in both themes.
+- **Decision gates:** None. Design approved in DEC-054.
+
 ### TASK-030 — Optional profile and review dates
 
 - **Type / priority / status:** Executable leaf / Must / Not Started.

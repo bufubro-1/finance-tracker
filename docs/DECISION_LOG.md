@@ -147,7 +147,7 @@ Agents that design, review or restyle the Django interface use the ui-ux-pro-max
 
 ## DEC-038 Selected UI design direction
 
-- **Status** — Accepted owner decision, 2026-12-09.
+- **Status** — Accepted owner decision, 2026-12-09. The User layout and the distribution colours are superseded in part by [DEC-054](#dec-054-main-screen-as-the-hub).
 - **Approval and scope** — In TASK-037 (issue #41) the owner reviewed three Tabler-based static mockup directions. The owner chose direction A (calm mobile-banking layout) recoloured with direction B's black dark palette and accepted the dashed outer arc for unknown values. This decision covers the visual direction only; porting the templates follows in later tasks prepared on owner direction.
 - **Related records** — [TASK-037](planning/BACKLOG.md), [TASK-037 review](testing/TASK-037_REVIEW.md), [MVP content](mvp/MVP.md), [DEC-023](#current-approved-revision-decisions), [DEC-027](#dec-027-bilingual-django-interface), [DEC-036](#dec-036-mvp-content-decisions) and [DEC-037](#dec-037-uiux-design-skill).
 
@@ -375,6 +375,31 @@ Remove the exception when a fixed Pillow release is available and locked, or whe
 **Archived accounts (TASK-029).** Archiving a linked account keeps its link, and the goal shows the account as not counted. Its value counts again when it leaves the archive. An archived account cannot be newly linked.
 
 **Test time.** The CI test job may take 25 minutes instead of 15. The owner also asked for ways to make the suite faster without fewer tests or weaker content; a new development dependency needs separate approval.
+
+## DEC-054 Main screen as the hub
+
+- **Status** — Accepted owner decision, 2026-12-22, made after trying TASK-011, TASK-029 and TASK-013. Implementation pending in TASK-045.
+- **Approval and scope** — The owner could not see all charts at once on a computer, found the pages too plain and asked that every page be reachable from the main screen. From three drawn directions the owner chose **B: Ana ekran merkez**, saw it in dark, light, on an inner page and on a phone, and approved building it as TASK-045 (`v0.26.0`). Calculation, stored data and the database do not change, and there is no new dependency. Push, merge, tags and cleanup still need their own authorization.
+- **Related records** — [DEC-036](#dec-036-mvp-content-decisions), [DEC-037](#dec-037-uiux-design-skill), [DEC-038](#dec-038-selected-ui-design-direction), [DEC-053](#dec-053-goal-placement-archived-links-and-joint-review), FR-014, FR-015, NFR-004, [MVP content](mvp/MVP.md), [Backlog](planning/BACKLOG.md).
+
+**What it replaces.** For User pages: the DEC-038 desktop sidebar, centred column and large centred donut with the total inside it, and the DEC-053 rule that the navigation keeps four items. The type/account switch of DEC-036 goes, because both distributions are now visible together. The Admin shell keeps its layout and items. All other DEC-038 rules stay, including libraries, themes, contrast, touch targets and the dashed outer arc for unknown values.
+
+**Main screen.** The page is called **Ana ekran**. A coloured band holds the total and the history line chart. Below it, cards lead to Hesaplar, Hedefler, Fiyatlar, Geçmiş and Bildirimler, each with a short live summary. Then come the distribution by asset type, the distribution by account and the goals, side by side. At 1600×900 and larger all of them are visible without scrolling. The account and goal cards show the first few entries and link to the full page.
+
+**Other pages.** On a computer a top bar replaces the sidebar, with **Ana ekran** and the five sections, and each page opens with a band in its section colour. On a phone the bottom bar keeps Ana ekran, Hesaplar, Hesap ekle and Bildirimler, and the main screen leads to the rest.
+
+**Colours.** Each asset type has one fixed colour that does not depend on its size or on which other types exist. Every pair was checked for colour-vision separation, because an owner may hold any combination. The dark Euro and dollar colours are in the band that also needs a printed name, so names and amounts always stand next to the colour. The drawings showed Euro in orange, which was too close to gold; it is purple instead.
+
+| Token | Light | Dark |
+|---|---|---|
+| TL / USD / EUR / gold | `#0B8F78` / `#257DE0` / `#A838B0` / `#B87D00` | `#00A888` / `#338CED` / `#BE5CCB` / `#D28E05` |
+| Hesaplar / Hedefler / Fiyatlar | `#0B6E6E` / `#2F6FD8` / `#9A6500` | `#3CC4B7` / `#7BA5FF` / `#F0C14B` |
+| Geçmiş / Bildirimler | `#7B4FB0` / `#B03E68` | `#BB9DF2` / `#F28DB0` |
+| Main band, same in both themes | `#0D4F50`, `#123A52`, `#1B2B4D` | `#0D4F50`, `#123A52`, `#1B2B4D` |
+
+**Way of working.** For TASK-045 only, the DEC-053 terms apply again: a local branch stacked on the unreviewed goal branches, local stage and commit before the owner's review, and separate Claude subagents as implementers and read-only reviewers.
+
+**Open for the owner's review.** FR-014 in the SRS still says that the donut groups "by asset type by default or by account at the user's choice". Showing both meets its purpose, but the sentence needs a separately authorized edit. The 8-hour estimate of TASK-045 is proposed and is outside the 320-hour baseline until the owner confirms it.
 
 ## Governance approval evidence
 

@@ -8,12 +8,12 @@ Make the user's financial position easy to understand at a glance with clear cha
 
 ## Screens and layout
 
-- **Mobile first**, responsive to desktop. Phones get bottom navigation and a single column. Desktop uses the Tabler sidebar layout ([TASK-037](../planning/BACKLOG.md), issue #41).
-- **Genel Bakış (dashboard):** a large donut chart in the center with the total wealth in the reporting currency in its middle, and a small **Hesap oluştur** action below it.
-- **Donut slices** are user-configurable: by asset type (default) or by account. Unpriced or unknown values appear as a separate slice, never as invented percentages (FR-014).
+- **Mobile first**, responsive to desktop. Phones get bottom navigation and a single column. Desktop uses the main screen as the hub and a top bar on the other pages ([DEC-054](../DECISION_LOG.md#dec-054-main-screen-as-the-hub)).
+- **Ana ekran (dashboard):** the total wealth in the reporting currency with the history line chart at the top, cards that lead to every section, then the distributions and the goals side by side. On a computer all charts are visible at once.
+- **Distribution:** by asset type as a donut and by account as bars, both visible together. Unpriced or unknown values are marked separately, never shown as invented percentages (FR-014).
 - **History:** a line chart of total wealth with a point at every update and every month end. Nothing is backfilled and gaps stay visible (FR-015).
 - UI/UX design work uses the ui-ux-pro-max skill ([DEC-037](../DECISION_LOG.md#dec-037-uiux-design-skill)).
-- **Selected design (2026-12-09):** direction A's calm mobile-banking layout with a black dark theme by default; unknown values appear as a dashed outer arc, not a slice ([DEC-038](../DECISION_LOG.md#dec-038-selected-ui-design-direction)).
+- **Selected design (2026-12-09, layout changed by DEC-054):** direction A's calm mobile-banking style with a black dark theme by default; unknown values appear as a dashed outer arc, not a slice ([DEC-038](../DECISION_LOG.md#dec-038-selected-ui-design-direction)).
 
 ## Money and assets
 
@@ -59,6 +59,6 @@ Add new dated sections below.
 
 ### 2026-12-22 — Goals (DEC-053)
 
-- **Placement:** goal cards on Genel Bakış and a separate **Hedefler** page; the navigation keeps four items.
+- **Placement:** goals on the main screen and a separate **Hedefler** page.
 - **Rules:** a goal needs an existing account, a past deadline is shown as overdue, and closing a goal is final.
 - **Archive:** a linked account in the archive is shown as not counted and counts again when it leaves the archive.
