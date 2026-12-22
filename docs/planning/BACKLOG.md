@@ -227,7 +227,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-008A — Manual prices and current wealth
 
-- **Type / priority / status:** Executable leaf / Must / Ready for owner review. See the [TASK-008A review](../testing/TASK-008A_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.19.0`); integration evidence follows the merge. See the [TASK-008A review](../testing/TASK-008A_REVIEW.md).
 - **WBS / estimate:** 3.1.1 / 6 h, focused tests and notes included.
 - **Dependencies:** TASK-004B, TASK-002.
 - **Related requirements:** FR-005, FR-011, FR-012, FR-050, NFR-012; applicable tests in RTM.
