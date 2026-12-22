@@ -6,7 +6,7 @@ from finance_tracker.finance_rules import parse_money_minor
 
 from .account_rules import (
     ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, SUPPORTED_CURRENCIES, WEEKDAY_LABELS,
-    clean_account_name, clean_flow_name, parse_opening_balance, parse_quantity,
+    clean_account_name, clean_flow_name, clean_goal_name, parse_opening_balance, parse_quantity,
 )
 from .models import ACCOUNT_KINDS
 
@@ -26,6 +26,18 @@ REPORTING_CURRENCY_CHOICES = (
     ("USD", "USD"),
     ("EUR", "EUR"),
 )
+
+
+def _positive_money(value, currency):
+    try:
+        minor = parse_money_minor(value, currency)
+    except ValueError:
+        raise forms.ValidationError(
+            "Sıfırdan büyük bir tutar girin; ondalık için nokta kullanın, en fazla 2 ondalık basamak."
+        ) from None
+    if minor <= 0:
+        raise forms.ValidationError("Sıfırdan büyük bir tutar girin.")
+    return value
 
 
 class AccountCreationForm(forms.Form):
@@ -192,15 +204,7 @@ class MoneyFlowForm(forms.Form):
             if quantity <= 0:
                 raise forms.ValidationError("Sıfırdan büyük bir gram miktarı girin.")
             return value
-        try:
-            minor = parse_money_minor(value, self.unit)
-        except ValueError:
-            raise forms.ValidationError(
-                "Sıfırdan büyük bir tutar girin; ondalık için nokta kullanın, en fazla 2 ondalık basamak."
-            ) from None
-        if minor <= 0:
-            raise forms.ValidationError("Sıfırdan büyük bir tutar girin.")
-        return value
+        return _positive_money(value, self.unit)
 
 
 class MoneyFlowUndoForm(forms.Form):
@@ -273,15 +277,7 @@ class RecurringFlowForm(forms.Form):
             if quantity <= 0:
                 raise forms.ValidationError("Sıfırdan büyük bir gram miktarı girin.")
             return value
-        try:
-            minor = parse_money_minor(value, self.unit)
-        except ValueError:
-            raise forms.ValidationError(
-                "Sıfırdan büyük bir tutar girin; ondalık için nokta kullanın, en fazla 2 ondalık basamak."
-            ) from None
-        if minor <= 0:
-            raise forms.ValidationError("Sıfırdan büyük bir tutar girin.")
-        return value
+        return _positive_money(value, self.unit)
 
     def clean_schedule(self):
         value = self.cleaned_data["schedule"]
@@ -297,6 +293,48 @@ class RecurringFlowForm(forms.Form):
 
 
 class RecurringFlowStopForm(forms.Form):
+    expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+
+
+class GoalForm(forms.Form):
+    name = forms.CharField(
+        label="Hedef adı", max_length=100,
+        help_text="En fazla 100 karakter (örnek: Tatil, Ev peşinatı).",
+        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+    )
+    target = forms.CharField(
+        label="Hedef tutarı", max_length=64,
+        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off", "placeholder": "10000.00"}),
+    )
+    target_date = forms.DateField(
+        label="Son tarih",
+        input_formats=["%Y-%m-%d"],
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+    )
+
+    def __init__(self, *args, currency, mode="create", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.currency = currency
+        self.fields["target"].help_text = (
+            f"{ACCOUNT_UNITS.get(currency, currency)} biriminde tutar girin; ondalık için nokta kullanın "
+            "(en fazla 2 ondalık basamak, örnek: 10000.00)."
+        )
+        if mode == "create":
+            self.fields["submission_key"] = forms.UUIDField(widget=forms.HiddenInput)
+        else:
+            self.fields["expected_version"] = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+
+    def clean_name(self):
+        try:
+            return clean_goal_name(self.cleaned_data["name"])
+        except ValueError as error:
+            raise forms.ValidationError(str(error)) from None
+
+    def clean_target(self):
+        return _positive_money(self.cleaned_data["target"].strip(), self.currency)
+
+
+class GoalCloseForm(forms.Form):
     expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
 
 

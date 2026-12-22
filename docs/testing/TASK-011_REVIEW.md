@@ -1,0 +1,46 @@
+# TASK-011 review — Goal lifecycle
+
+Status: **In Review. Independent technical review Approve in round 2. Owner acceptance is pending in the joint review under [DEC-053](../DECISION_LOG.md#dec-053-goal-placement-archived-links-and-joint-review).**
+
+## Scope
+
+- Task: [TASK-011](../planning/BACKLOG.md), planned `v0.23.0`, FR-016.
+- Branch `feat/TASK-011-goal-lifecycle`, baseline `917cab2`, on top of `chore/faster-tests` (`17b2f69`, `092fe39`).
+- Pipeline under DEC-053: Claude orchestrator; implementer Claude Opus subagent; reviewers fresh read-only Claude Sonnet subagents.
+
+## Change summary
+
+| Area | Change |
+|---|---|
+| Goals | Name, exact positive target in the reporting currency and a target date. Create, edit and close follow the recurring-flow rules: a repeated submission makes one goal, a stale form changes nothing, another owner gets 404. Closing is final. |
+| Account first | A goal needs an existing account, archived ones included, because the first account locks the reporting currency. Without one, **Hedefler** asks for an account. |
+| Deadline | A past date is accepted and labelled **Süresi geçti**, by the owner's local day. |
+| Pages | `/hedefler/`, `/hedefler/ekle/`, `/hedefler/<id>/` and `/hedefler/<id>/kapat/`. Genel Bakış lists the active goals and links to the page. The navigation keeps four items. |
+| Schema | Migration 0013: table `Goal` with range, version and uniqueness constraints. On PostgreSQL a trigger refuses deletion, keeps the identity columns and freezes a closed goal. Reversing it drops the goals only. |
+| Shared code | The amount check that two forms had as identical copies became one helper; flow and goal names share one cleaning function. Messages are unchanged. Long words wrap in every page heading. |
+| Records | DEC-053, BR-020, DATA_MODEL, CURRENT_ARCHITECTURE, MVP content, TC-016, BACKLOG, package version 0.23.0. |
+
+No new dependency.
+
+## Evidence
+
+| Check | Result | Details |
+|---|---|---|
+| Full suite with `FINANCE_TRACKER_REQUIRE_POSTGRES=1` (PostgreSQL 17) | PASSED | 720 passed after the last code change. |
+| Migration check, `git diff --check` | PASSED | The suite runs the migration check. 0013 also ran backward and forward on SQLite and PostgreSQL. No whitespace errors. |
+| Mutations by the orchestrator | PASSED | 11 of 12 caught: overdue boundary, replay, ownership, stale versions, closed goals, lost create race, trigger. The survivor removed the posting of due flows from Hedefler, which shows no balance yet; TASK-029 adds that test. |
+| Browser check | PARTIAL | The implementer checked the pages at 320 px with the longest name and largest amount. The signed-in pass runs with TASK-013, because it changes the same pages. |
+
+The only existing test that changed is the route list in `test_admin.py`, which gained the four routes.
+
+## Review rounds
+
+| Round | Reviewer | Outcome |
+|---|---|---|
+| 1 | Independent review | **Request changes**: repeating a close from an older tab gave an error, unlike recurring flows. Two Minor findings: a closed goal hid the error of a stale edit form, and one test checked the wrong goal. |
+| 2 | Independent re-review | **Approve.** All three fixed, no new finding. Left: a hand-made close request without a version shows a closed goal without a message; no page sends one. |
+
+## Limitations
+
+- A closed goal cannot be reopened, and a goal cannot be deleted.
+- Two goals may have the same name.

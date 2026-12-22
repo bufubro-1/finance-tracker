@@ -19,17 +19,20 @@ from .account_rules import (
     format_minor, quantity_text,
 )
 from .forms import (
-    AccountArchiveForm, AccountCreationForm, AccountRenameForm,
+    AccountArchiveForm, AccountCreationForm, AccountRenameForm, GoalCloseForm, GoalForm,
     MoneyFlowForm, MoneyFlowUndoForm, OnboardingForm, PriceForm,
     RecurringFlowForm, RecurringFlowStopForm,
+)
+from .goals import (
+    close_goal as close_goal_service, create_goal as create_goal_service, goal_list, update_goal as update_goal_service,
 )
 from .identity import services as identity
 from .identity.forms import InvitationForm, NewPasswordForm, VerifiedPasswordResetForm
 from .mfa_views import start_pending
-from .models import Account, RecurringFlow, SavingsMovement, UserSettings
+from .models import Account, Goal, RecurringFlow, SavingsMovement, UserSettings
 from .services import (
     EXCESS_WITHDRAWAL_MESSAGE, CreationError, CurrencyLockedError, UpdateError,
-    _amount_to_minor, _priceable_assets, account_detail_summary, account_history, account_recurring_flows,
+    _amount_to_minor, _priceable_assets, _supported_currency, account_detail_summary, account_history, account_recurring_flows,
     compare_snapshots, complete_onboarding, confirm_interval as confirm_interval_service,
     create_recurring_flow as create_recurring_flow_service,
     create_savings_account, mark_notification_read as mark_notification_read_service,
@@ -175,9 +178,10 @@ def onboarding(request):
 def dashboard(request):
     prepare_read(request.user, clock=utc_now)
     group = "account" if request.GET.get("dagilim") == "hesap" else "type"
+    overview = recorded_accounts(request.user, group=group, clock=utc_now)
     return render(request, "prototype/dashboard.html", {
         "active_page": "dashboard", "history": wealth_chart(request.user),
-        **recorded_accounts(request.user, group=group, clock=utc_now),
+        "goals": goal_list(request.user, overview=overview), **overview,
     })
 
 
@@ -758,3 +762,104 @@ def confirm_interval(request):
         return _render_history(request, start_text=start_text, end_text=end_text, error=str(error))
     query = urlencode({"baslangic": start_text, "bitis": end_text, "onay": 1})
     return redirect(f"{reverse('history')}?{query}#karsilastirma")
+
+
+@never_cache
+@require_safe
+@login_required
+def goals(request):
+    prepare_read(request.user, clock=utc_now)
+    overview = recorded_accounts(request.user, clock=utc_now)
+    return render(request, "prototype/goals.html", {
+        "active_page": "dashboard",
+        "currency": overview["currency"],
+        "has_accounts": overview["accounts"] or overview["archived"],
+        "goals": goal_list(request.user, overview=overview),
+        "created": request.GET.get("created") == "1",
+        "closed": request.GET.get("closed") == "1",
+    })
+
+
+@never_cache
+@login_required
+@require_http_methods(["GET", "POST"])
+def create_goal(request):
+    require_owner(request.user)
+    if request.method == "GET":
+        prepare_read(request.user, clock=utc_now)
+    if not Account.objects.filter(owner=request.user).exists():
+        return redirect("goals")  # that page asks for an account first
+    form = GoalForm(
+        request.POST if request.method == "POST" else None,
+        currency=_supported_currency(UserSettings.objects.filter(owner=request.user).first()),
+        initial={"submission_key": uuid4()},
+    )
+    if form.is_valid():
+        try:
+            create_goal_service(request.user, **form.cleaned_data)
+        except UpdateError as error:
+            form.add_error(None, str(error))
+        else:
+            return redirect(f"{reverse('goals')}?created=1")
+    return render(request, "prototype/goal_form.html", {"active_page": "dashboard", "form": form})
+
+
+def _render_goal_page(request, goal, *, form=None, close_error=None, reopen=False):
+    overview = recorded_accounts(request.user, clock=utc_now)
+    listed = goal_list(request.user, overview=overview)
+    item = next(row for row in listed["active"] + listed["closed"] if row["id"] == goal.pk)
+    if form is None:
+        form = GoalForm(currency=overview["currency"], mode="edit", initial={
+            "name": item["name"], "target": item["target"].replace(",", ""),
+            "target_date": item["target_date"], "expected_version": item["version"],
+        })
+    return render(request, "prototype/goal_detail.html", {
+        "active_page": "dashboard",
+        "currency": overview["currency"],
+        "goal": item,
+        "form": form,
+        "close_error": close_error,
+        "reopen": reopen,
+        "saved": request.method == "GET" and request.GET.get("saved") == "1",
+    })
+
+
+@never_cache
+@login_required
+@require_http_methods(["GET", "POST"])
+def goal_detail(request, pk):
+    require_owner(request.user)
+    goal = get_object_or_404(Goal, pk=pk, owner=request.user)
+    if request.method == "GET":
+        prepare_read(request.user, clock=utc_now)
+        return _render_goal_page(request, goal)
+    form = GoalForm(
+        request.POST, mode="edit",
+        currency=_supported_currency(UserSettings.objects.filter(owner=request.user).first()),
+    )
+    reopen = False
+    if form.is_valid():
+        try:
+            update_goal_service(request.user, goal_id=goal.pk, **form.cleaned_data)
+        except UpdateError as error:
+            form.add_error(None, str(error))
+            reopen = error.code == "stale"
+        else:
+            return redirect(f"{reverse('goal_detail', args=[goal.pk])}?saved=1")
+    return _render_goal_page(request, goal, form=form, reopen=reopen)
+
+
+@never_cache
+@login_required
+@require_POST
+def close_goal(request, pk):
+    require_owner(request.user)
+    goal = get_object_or_404(Goal, pk=pk, owner=request.user)
+    form = GoalCloseForm(request.POST)
+    if not form.is_valid():
+        return _render_goal_page(request, goal, close_error="Hedef bilgileri geçersiz.")
+    try:
+        close_goal_service(request.user, goal_id=goal.pk, expected_version=form.cleaned_data["expected_version"])
+    except UpdateError as error:
+        return _render_goal_page(request, goal, close_error=str(error), reopen=error.code == "stale")
+    return redirect(f"{reverse('goals')}?closed=1")

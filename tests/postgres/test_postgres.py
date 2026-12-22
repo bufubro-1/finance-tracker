@@ -1496,3 +1496,55 @@ assert [list(model.objects.order_by("pk").values()) for model in (Account, Balan
 assert WealthSnapshot.objects.count() == 0
 capture_snapshots(owner, clock=clock); raw_fails("append-only", f"DELETE FROM {SNAP}")
 ''')
+
+
+def test_goals_postgres_integrity_concurrency_and_migration_0013(migrated, run_pg):
+    run_pg(migrated, RACE + r'''
+from django.core.management import call_command
+from finance_tracker.django_app.goals import close_goal, create_goal, update_goal
+from finance_tracker.django_app.models import Goal
+a, b = user("a"), user("b"); account(a); account(b)
+DAY = date(2027, 6, 1)
+def make(target="500.00", key=None, name="Tatil"):
+    return create_goal(a, name=name, target=target, target_date=DAY, submission_key=key or uuid4(), clock=clock)
+
+# A double click makes one goal; the same key with another amount is refused.
+key = uuid4()
+out = race([lambda: make(key=key)] * 6)
+assert all(not isinstance(r, Exception) for r in out), out
+assert sum(r.created for r in out) == 1 and len({r.goal.pk for r in out}) == 1 and Goal.objects.count() == 1
+key = uuid4()
+out = race([lambda: make("1.00", key), lambda: make("2.00", key)])
+assert sorted(getattr(r, "code", "saved") for r in out) == ["key_conflict", "saved"], out
+
+# An edit and a close from one version: one wins, the other gets a normal error.
+item = make().goal
+out = race([lambda: update_goal(a, goal_id=item.pk, expected_version=1, name="Ev", target="1.00", target_date=DAY),
+            lambda: close_goal(a, goal_id=item.pk, expected_version=1, clock=clock)])
+assert sum(isinstance(r, UpdateError) for r in out) == 1 and sum(isinstance(r, Goal) for r in out) == 1, out
+item.refresh_from_db(); assert item.version == 2
+done = make().goal
+out = race([lambda: close_goal(a, goal_id=done.pk, expected_version=1, clock=clock)] * 2)
+assert all(isinstance(r, Goal) and r.version == 2 for r in out), out
+
+live = make(name="Açık").goal
+INSERT_GOAL = ("INSERT INTO django_app_goal (owner_id, name, target_minor, target_date, version, created_at, submission_key, fingerprint) "
+               "VALUES (%s,'X',%s,'2027-06-01',%s,now(),%s,'f')")
+raw_fails("goal_target_range", INSERT_GOAL, (a.pk, 0, 1, uuid4()))
+raw_fails("goal_target_range", INSERT_GOAL, (a.pk, -1, 1, uuid4()))
+raw_fails("out of range", INSERT_GOAL, (a.pk, 2**63, 1, uuid4()))
+raw_fails("goal_version_positive", INSERT_GOAL, (a.pk, 1, 0, uuid4()))
+raw_fails("goal_owner_submission_key", INSERT_GOAL, (a.pk, 1, 1, live.submission_key))
+for change, value in (("owner_id", b.pk), ("submission_key", uuid4()), ("fingerprint", "0" * 64), ("created_at", NOW.replace(year=2025))):
+    raw_fails("immutable", f"UPDATE django_app_goal SET {change}=%s WHERE id=%s", (value, live.pk))
+for change in ("name='X'", "closed_at=NULL", "target_minor=1", "version=9"):
+    raw_fails("closed goal", f"UPDATE django_app_goal SET {change} WHERE id=%s", (done.pk,))
+raw_fails("cannot be deleted", "DELETE FROM django_app_goal WHERE id=%s", (live.pk,))
+raw_fails("append-only", "TRUNCATE django_app_goal CASCADE")
+
+call_command("migrate", "django_app", "0012", interactive=False, verbosity=0)
+call_command("migrate", interactive=False, verbosity=0)
+assert Goal.objects.count() == 0 and Account.objects.count() == 2
+item = make().goal
+raw_fails("cannot be deleted", "DELETE FROM django_app_goal WHERE id=%s", (item.pk,))
+''')

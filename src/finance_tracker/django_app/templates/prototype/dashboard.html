@@ -82,6 +82,17 @@
   <div class="overview-actions"><a class="row-action" href="{% url 'history' %}">Geçmiş</a></div>
 </section>
 {% endif %}
+{% if accounts or archived %}
+<section class="goal-section" aria-labelledby="goals-heading">
+  <h2 id="goals-heading">Hedefler</h2>
+  {% if goals.active %}
+  <ul class="account-list">{% for goal in goals.active %}{% include 'prototype/goal_card.html' %}{% endfor %}</ul>
+  {% else %}
+  <p class="muted">Etkin hedef yok.</p>
+  {% endif %}
+  <div class="overview-actions"><a class="row-action" href="{% url 'goals' %}">Tüm hedefler</a></div>
+</section>
+{% endif %}
 {% endblock %}
 {% block scripts %}{% if accounts or history.drawable %}
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}" defer></script>

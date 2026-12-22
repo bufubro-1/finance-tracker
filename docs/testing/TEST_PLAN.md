@@ -158,7 +158,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-016.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Validate positive targets; allow overdue goals with a clear state; closing a goal releases its account links, not cash.
-- **Status:** Planned — Not Executed.
+- **Status:** Exercised by [TASK-011](TASK-011_REVIEW.md) except the release of account links, which [TASK-029](../planning/BACKLOG.md) adds; owner acceptance pending.
 
 ### TC-017 — Savings reservations
 
