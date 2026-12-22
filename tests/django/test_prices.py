@@ -153,7 +153,7 @@ assert d0["minor"] == 0 and d0["value"] == "0.00" and d0["price_date"] is None a
 
 def test_dates_istanbul_midnight_future_isolation_backdating_and_corrections(run_django, migrated_prototype):
     run_django(PRICE_SETUP + r'''
-make_account(owner, "Altın", "gold", "2")
+gold_acc = make_account(owner, "Altın", "gold", "2")
 gold = asset_for(owner, "gold")
 
 # Istanbul (UTC+3): 2026-12-20 20:59Z is 2026-12-20 23:59 TRT; 21:00Z is 2026-12-21 00:00 TRT.
@@ -180,6 +180,10 @@ p_dec21 = record_price(
 # Historical valuation on Dec 20 NEVER uses the Dec 21 price.
 v_hist = recorded_accounts(owner, clock=before_midnight)
 assert v_hist["total_balance"] == "200.00" and v_hist["accounts"][0]["price_date"] == date(2026, 12, 20)
+d_hist = account_detail_summary(owner, gold_acc.pk, clock=before_midnight)
+assert d_hist["value"] == "200.00" and d_hist["price_date"] == date(2026, 12, 20)
+p_hist = price_list(owner, clock=before_midnight)["prices"][0]
+assert p_hist["price"] == "100" and p_hist["effective_date"] == date(2026, 12, 20)
 # Valuation on Dec 21 uses Dec 21 price.
 v_next = recorded_accounts(owner, clock=at_midnight)
 assert v_next["total_balance"] == "240.00" and v_next["accounts"][0]["price_date"] == date(2026, 12, 21)
@@ -202,6 +206,7 @@ assert p_dec21_fix.supersedes_id == p_dec21.pk
 assert p_dec21_fix.reason == "Fiyat düzeltmesi"
 assert PriceObservation.objects.filter(owner=owner, asset=gold).count() == 4
 assert recorded_accounts(owner, clock=at_midnight)["total_balance"] == "260.00"
+assert account_detail_summary(owner, gold_acc.pk, clock=at_midnight)["value"] == "260.00"
 
 # Identical price on the same date as the tip with a new key is rejected and writes nothing.
 before_count = PriceObservation.objects.count()
@@ -217,6 +222,13 @@ p_dec22 = record_price(
     effective_date=date(2026, 12, 22), submission_key=uuid4(), clock=at(2026, 12, 22),
 ).price
 assert p_dec22.supersedes_id is None and p_dec22.reason == ""
+
+# Same-date correction with an older recorded_at still wins over the superseded row.
+record_price(
+    owner, asset_id=gold.pk, expected_latest_id=p_dec22.pk, unit_price="135",
+    effective_date=date(2026, 12, 22), submission_key=uuid4(), clock=at(2026, 12, 22, 10, 0),
+)
+assert account_detail_summary(owner, gold_acc.pk, clock=at(2026, 12, 22))["value"] == "270.00"
 ''')
 
 
@@ -306,6 +318,16 @@ assert PriceObservation.objects.count() == 1
 
 rejects(lambda: record_price(
     owner, asset_id=eur.pk, expected_latest_id=0, unit_price="1.2",
+    effective_date=TODAY, submission_key=k, clock=clock,
+), code="key_conflict")
+rejects(lambda: record_price(
+    owner, asset_id=eur.pk, expected_latest_id=0, unit_price="1.10",
+    effective_date=TODAY - timedelta(days=1), submission_key=k, clock=clock,
+), code="key_conflict")
+make_account(owner, "Altın", "gold", "1")
+gold = asset_for(owner, "gold")
+rejects(lambda: record_price(
+    owner, asset_id=gold.pk, expected_latest_id=0, unit_price="1.10",
     effective_date=TODAY, submission_key=k, clock=clock,
 ), code="key_conflict")
 rejects(lambda: record_price(
