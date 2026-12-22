@@ -2403,7 +2403,6 @@ def recorded_accounts(owner, *, group="type", clock=utc_now):
                 key = (row.asset.kind, row.asset.currency, row.asset.unit, row.asset.karat)
                 asset, qty = unpriced_totals.get(key, (row.asset, Decimal(0)))
                 unpriced_totals[key] = (asset, qty + row.quantity)
-            account_values += _total_parts(positions)
             val_text = format_minor(val_minor) if val_minor is not None else None
             card = {
                 "id": account.pk, "name": account.name,
@@ -2414,6 +2413,7 @@ def recorded_accounts(owner, *, group="type", clock=utc_now):
                 "unit_balance": unit_balance,
                 "value": val_text,
                 "minor": val_minor,
+                "parts": _total_parts(positions),
                 "price_date": price_date,
                 "stale": own.stale,
                 "price_overflow": own.overflow,
@@ -2423,6 +2423,7 @@ def recorded_accounts(owner, *, group="type", clock=utc_now):
                 "updated": updated,
                 "holdings": [f"{quantity_text(row.quantity)} {row.asset.label}" for row in held],
             }
+            account_values += card["parts"]
             cards.append(card)
     total_overflow = False
     try:

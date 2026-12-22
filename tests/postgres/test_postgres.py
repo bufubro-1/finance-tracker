@@ -1548,3 +1548,86 @@ assert Goal.objects.count() == 0 and Account.objects.count() == 2
 item = make().goal
 raw_fails("cannot be deleted", "DELETE FROM django_app_goal WHERE id=%s", (item.pk,))
 ''')
+
+
+def test_goal_links_postgres_integrity_concurrency_and_migration_0014(migrated, run_pg):
+    run_pg(migrated, RACE + r'''
+from django.core.management import call_command
+from finance_tracker.django_app.goals import close_goal, create_goal, set_goal_accounts
+from finance_tracker.django_app.models import Goal, GoalAccountLink
+a, b = user("a"), user("b"); main, free, theirs = account(a, "Z"), account(a, "B"), account(b)
+def make(owner=a, name="Tatil"):
+    return create_goal(owner, name=name, target="500.00", target_date=date(2027, 6, 1), submission_key=uuid4(), clock=clock).goal
+def link(goal, *accounts, version=1, owner=a):
+    return set_goal_accounts(owner, goal_id=goal.pk, expected_version=version, account_ids=[acc.pk for acc in accounts], clock=clock)
+def close(goal, version): return close_goal(a, goal_id=goal.pk, expected_version=version, clock=clock)
+def active(): return set(GoalAccountLink.objects.filter(released_at=None).values_list("goal_id", "account_id"))
+def codes(out): return sorted(getattr(r, "code", "saved") if isinstance(r, (Goal, UpdateError)) else repr(r) for r in out)
+
+# Two goals want one account: one gets it, the other a normal error that names the winner.
+first, second = make(), make(name="Ev")
+out = race([lambda: link(first, main), lambda: link(second, main)])
+assert codes(out) == ["linked", "saved"] and len(active()) == 1, out
+winner = next(r for r in out if isinstance(r, Goal)); assert winner.name in str(next(r for r in out if isinstance(r, UpdateError)))
+# A double click links once; two different sets of one version cannot both be saved.
+both = make(); out = race([lambda: link(both, free)] * 4)
+assert codes(out) == ["saved"] * 4 and all(r.version == 2 for r in out) and GoalAccountLink.objects.filter(goal=both).count() == 1, out
+close(both, 2); close(winner, 2); assert active() == set()
+third = make(); out = race([lambda: link(third, main), lambda: link(third, free)])
+assert codes(out) == ["saved", "stale"] and len(active()) == 1, out
+close(third, 2)
+
+# Two accounts asked for in opposite order: the locks are taken by pk, so the loser is refused and nothing deadlocks.
+one, two = make(), make(name="Ev")
+out = race([lambda: link(one, main, free), lambda: link(two, free, main)])
+assert codes(out) == ["linked", "saved"] and len(active()) == 2, out
+close(Goal.objects.get(pk=next(iter(active()))[0]), 2); assert active() == set()
+
+# Closing races linking: no closed goal keeps an active link.
+for _ in range(4):
+    goal = make(); link(goal, main)
+    out = race([lambda: close(goal, 2), lambda: link(goal, main, free, version=2)])
+    assert sum(isinstance(r, Goal) for r in out) == 1 and sum(isinstance(r, UpdateError) for r in out) == 1, out
+    goal.refresh_from_db()
+    if goal.closed_at is None:
+        assert active() == {(goal.pk, main.pk), (goal.pk, free.pk)}; close(goal, 3)
+    assert active() == set()
+
+# A link that waits for another write locks by pk like that write, so there is no deadlock, and sees the account it archived.
+goal = make()
+locked, go = threading.Event(), threading.Event()
+def archive():
+    with transaction.atomic():
+        Account.objects.select_for_update().get(pk=main.pk)
+        locked.set(); assert go.wait(20)
+        Account.objects.filter(pk=free.pk).update(archived_at=NOW)
+holder, held = in_thread(archive); assert locked.wait(20)
+thread, box = in_thread(lambda: link(goal, main, free)); wait_blocked(); go.set()
+holder.join(20); thread.join(20); assert held["value"] is None and isinstance(box["value"], UpdateError) and "arşivde" in str(box["value"]), box
+Account.objects.filter(pk=free.pk).update(archived_at=None)
+
+INSERT_LINK = "INSERT INTO django_app_goalaccountlink (owner_id, goal_id, account_id, created_at) VALUES (%s,%s,%s,now())"
+raw_fails("goal_link_goal_same_owner", INSERT_LINK, (b.pk, goal.pk, theirs.pk))
+raw_fails("goal_link_account_same_owner", INSERT_LINK, (a.pk, goal.pk, theirs.pk))
+link(goal, main); row = GoalAccountLink.objects.get(goal=goal)
+raw_fails("goal_link_one_active_per_account", INSERT_LINK, (a.pk, make().pk, main.pk))
+UPDATE = "UPDATE django_app_goalaccountlink SET {} WHERE id=%s"
+for change in ("owner_id=%s" % b.pk, "goal_id=%s" % first.pk, "account_id=%s" % free.pk, "created_at=now()", "id=9999"):
+    raw_fails("append-only", UPDATE.format(change + ", released_at=now()"), (row.pk,))
+raw_fails("append-only", UPDATE.format("released_at=NULL"), (row.pk,))
+link(goal, version=2)  # the one allowed change
+for change in ("released_at=NULL", "released_at=now()"):
+    raw_fails("append-only", UPDATE.format(change), (row.pk,))
+raw_fails("append-only", "DELETE FROM django_app_goalaccountlink WHERE id=%s", (row.pk,))
+raw_fails("append-only", "TRUNCATE django_app_goalaccountlink")
+
+link(goal, main, version=3)
+before = [list(model.objects.order_by("pk").values()) for model in (Goal, Account)]
+call_command("migrate", "django_app", "0013", interactive=False, verbosity=0)
+with connection.cursor() as c:
+    c.execute("select count(*) from pg_proc where proname='ft_goal_link_append_only'"); assert c.fetchone()[0] == 0
+call_command("migrate", interactive=False, verbosity=0)
+assert [list(model.objects.order_by("pk").values()) for model in (Goal, Account)] == before and active() == set()
+link(goal, main, version=4)
+raw_fails("append-only", "DELETE FROM django_app_goalaccountlink")
+''')

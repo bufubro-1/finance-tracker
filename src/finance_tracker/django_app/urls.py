@@ -53,6 +53,7 @@ urlpatterns = [
     path("hedefler/", views.goals, name="goals"),
     path("hedefler/ekle/", views.create_goal, name="create_goal"),
     path("hedefler/<int:pk>/", views.goal_detail, name="goal_detail"),
+    path("hedefler/<int:pk>/hesaplar/", views.set_goal_accounts, name="set_goal_accounts"),
     path("hedefler/<int:pk>/kapat/", views.close_goal, name="close_goal"),
     path("yonetim/", admin_views.members, name="admin_members"),
     path("yonetim/uyeler/<int:pk>/askiya-al/", admin_views.suspend, name="admin_suspend"),

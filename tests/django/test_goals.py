@@ -1,4 +1,4 @@
-"""TASK-011: savings goals, their lifecycle and pages (TC-016, SQLite)."""
+"""TASK-011 and TASK-029: savings goals, linked accounts, progress and pages (TC-012/016/018/071, SQLite)."""
 
 SETUP = r'''
 import re, secrets
@@ -13,10 +13,15 @@ from django.db import DatabaseError, connection, transaction
 from django.test import Client
 from django.test.utils import setup_test_environment
 from finance_tracker.finance_rules import local_date
-from finance_tracker.django_app.goals import close_goal, create_goal, goal_list, update_goal
-from finance_tracker.django_app.models import Account, Goal, UserSettings, WealthSnapshot
+from finance_tracker.django_app.goals import (
+    close_goal, create_goal, goal_account_options, goal_list, set_goal_accounts, update_goal,
+)
+from finance_tracker.django_app.models import (
+    Account, Asset, Goal, GoalAccountLink, HoldingObservation, UpdateBatch, UserSettings, WealthSnapshot,
+)
 from finance_tracker.django_app.services import (
-    UpdateError, create_savings_account, recorded_accounts, set_account_archived, set_reporting_currency,
+    UpdateError, capture_snapshots, create_recurring_flow, create_savings_account, record_money_flow, record_price,
+    recorded_accounts, set_account_archived, set_reporting_currency,
 )
 setup_test_environment()
 User = get_user_model()
@@ -46,6 +51,31 @@ def listed(who=owner, clock=CLOCK):
     return goal_list(who, overview=recorded_accounts(who, clock=clock))
 def row(pk):
     return Goal.objects.values().get(pk=pk)
+def link(item, *accounts, version=None, who=owner, clock=CLOCK):
+    """Link exactly these accounts (or raw ids), by default with the version now saved."""
+    return set_goal_accounts(who, goal_id=item.pk, clock=clock,
+                             expected_version=row(item.pk)["version"] if version is None else version,
+                             account_ids=[getattr(entry, "pk", entry) for entry in accounts])
+def links():
+    return list(GoalAccountLink.objects.order_by("pk").values())
+def linked(item):
+    return set(GoalAccountLink.objects.filter(goal=item, released_at=None).values_list("account_id", flat=True))
+def progress(item, clock=CLOCK):
+    return next(entry for entry in listed(clock=clock)["active"] if entry["id"] == item.pk)["progress"]
+def shown(item, *names, clock=CLOCK):
+    result = progress(item, clock)
+    return tuple(result[name] for name in names)
+def flow(acc, direction, amount):
+    acc.refresh_from_db()
+    record_money_flow(owner, account_id=acc.pk, expected_version=acc.version, direction=direction, amount=amount,
+                      submission_key=uuid4(), clock=CLOCK)
+def price(acc, amount, day, latest=0):
+    asset = HoldingObservation.objects.filter(account=acc).first().asset
+    return record_price(owner, asset_id=asset.pk, expected_latest_id=latest, unit_price=amount, effective_date=day,
+                        submission_key=uuid4(), clock=CLOCK).price.pk
+def archive(acc, archived=True):
+    acc.refresh_from_db()
+    set_account_archived(owner, account_id=acc.pk, expected_version=acc.version, archived=archived, clock=CLOCK)
 '''
 
 WEB = SETUP + r'''
@@ -347,4 +377,380 @@ assert "django_app_goal" not in tables() and Account.objects.count() == 1
 call_command("migrate", interactive=False, verbosity=0)
 assert "django_app_goal" in tables() and Goal.objects.count() == 0
 assert goal().created
+''')
+
+
+def test_withdrawal_lowers_progress_and_is_never_blocked(run_django, migrated_prototype):
+    run_django(SETUP + r'''
+acc = account(); item = goal(target="2000.00").goal
+assert progress(item) == {"linked": False}
+link(item, acc)
+facts = ("percent", "tenths", "known", "remaining", "excess", "incomplete", "stale")
+assert shown(item, *facts) == ("%50.0", 500, "1,000.00", "1,000.00", None, False, False)
+flow(acc, "withdraw", "1000.00")  # the whole balance: a goal locks nothing
+assert shown(item, *facts) == ("%0.0", 0, "0.00", "2,000.00", None, False, False)  # a known zero
+flow(acc, "add", "1999.99")
+assert shown(item, *facts) == ("%99.9", 999, "1,999.99", "0.01", None, False, False)
+flow(acc, "add", "0.01")
+assert shown(item, *facts) == ("%100.0", 1000, "2,000.00", "0.00", None, False, False)
+flow(acc, "add", "500.00")
+assert shown(item, *facts) == ("%100.0", 1000, "2,500.00", "0.00", "500.00", False, False)
+''')
+
+
+def test_missing_price_is_incomplete_not_zero(run_django, migrated_prototype):
+    run_django(SETUP + r'''
+cash, euro = account(), account(name="Euro", unit="EUR", amount="10")
+bare = Account.objects.create(owner=owner, name="Boş", normalized_name="boş", unit="USD", created_at=CLOCK())
+item = goal(target="2000.00").goal
+link(item, cash, euro)
+assert shown(item, "percent", "known", "incomplete") == ("%50.0", "1,000.00", True)
+# Nothing known at all is unknown, not zero. An account without any balance record is as unknown as a missing price.
+for only in ((euro,), (bare,), (euro, bare)):
+    link(item, *only)
+    assert shown(item, "linked", "percent", "overflow") == (True, None, False), only
+price(euro, "50", date(2026, 12, 20))
+link(item, euro)
+assert shown(item, "percent", "known", "incomplete") == ("%25.0", "500.00", False)
+''')
+
+
+def test_stale_price_marks_progress(run_django, migrated_prototype):
+    run_django(SETUP + r'''
+cash, euro = account(), account(name="Euro", unit="EUR", amount="10")
+latest = price(euro, "50", date(2026, 12, 1))
+item, without = goal(target="2000.00").goal, goal(name="Nakit").goal
+link(item, euro); link(without, cash)
+assert shown(item, "stale", "percent") == (True, "%25.0") and shown(without, "stale") == (False,)
+archive(euro)
+assert shown(item, "stale") == (False,)  # not counted, so its price qualifies nothing
+archive(euro, False)
+price(euro, "100", date(2026, 12, 20), latest)
+assert shown(item, "stale", "percent") == (False, "%50.0")
+''')
+
+
+def test_unknown_extra_holding_of_an_old_account_counts_as_unknown(run_django, migrated_prototype):
+    run_django(SETUP + r'''
+acc = account(); item = goal(target="2000.00").goal
+link(item, acc)
+coin = Asset.objects.create(owner=owner, kind="gold", currency="", unit="ceyrek", karat=22)
+batch = UpdateBatch.objects.create(owner=owner, submission_key=uuid4(), fingerprint="c" * 64, recorded_at=CLOCK())
+HoldingObservation.objects.create(owner=owner, account=acc, asset=coin, batch=batch, quantity=1,
+                                  effective_date=date(2026, 12, 20), recorded_at=CLOCK())
+assert shown(item, "percent", "known", "incomplete") == ("%50.0", "1,000.00", True)
+overview = recorded_accounts(owner, clock=CLOCK)
+option, = goal_account_options(goal_list(owner, overview=overview), item.pk, overview)
+assert option["value"] == "1,000.00" and option["incomplete"]
+''')
+
+
+def test_links_change_no_total_share_or_snapshot(run_django, migrated_prototype):
+    run_django(SETUP + r'''
+cash, euro, late = account(), account(name="Euro", unit="EUR", amount="10"), account(name="Ek", amount="5")
+price(euro, "20", date(2026, 12, 20))
+item = goal().goal
+def state():
+    capture_snapshots(owner, clock=CLOCK)
+    return ([recorded_accounts(owner, group=group, clock=CLOCK) for group in ("type", "account")],
+            list(Account.objects.order_by("pk").values()), list(WealthSnapshot.objects.order_by("pk").values()))
+before = state()
+assert before[0][0]["total_balance"] == "1,205.00" and len(before[2]) == 1  # 1000 + 10 x 20 + 5 (TC-012)
+link(item, cash, euro); assert state() == before
+link(item, late); assert state() == before
+close_goal(owner, goal_id=item.pk, expected_version=3, clock=CLOCK); assert state() == before
+''')
+
+
+def test_linking_keeps_an_open_money_form_valid(run_django, migrated_prototype):
+    run_django(SETUP + r'''
+acc = account(); item = goal().goal
+def add(version):
+    record_money_flow(owner, account_id=acc.pk, expected_version=version, direction="add", amount="1.00",
+                      submission_key=uuid4(), clock=CLOCK)
+link(item, acc); add(acc.version)  # the version from before the link
+link(item); add(acc.version + 1)
+assert Account.objects.get().version == acc.version + 2
+''')
+
+
+def test_archived_account_stops_counting_and_returns(run_django, migrated_prototype):
+    run_django(SETUP + r'''
+main, other_one = account(), account(name="Kumbara", amount="500.00")
+item = goal(target="2000.00").goal
+link(item, main, other_one)
+assert shown(item, "percent", "archived") == ("%75.0", [])
+before = links()
+archive(other_one)
+assert shown(item, "percent", "known", "incomplete", "archived") == ("%50.0", "1,000.00", False, ["Kumbara"])
+archive(main)  # all archived: nothing counts, which is a known zero
+assert shown(item, "percent", "known", "incomplete", "archived") == ("%0.0", "0.00", False, ["Ana", "Kumbara"])
+archive(main, False); archive(other_one, False)
+assert shown(item, "percent", "archived") == ("%75.0", []) and links() == before
+# An archived account keeps its link while the set changes, can leave, and cannot come back or join anew.
+archive(other_one)
+link(item, other_one); assert linked(item) == {other_one.pk}
+link(item, other_one, main); assert linked(item) == {other_one.pk, main.pk}
+link(item, main); assert linked(item) == {main.pk}
+before = links(), row(item.pk)
+rejects(lambda: link(item, main, other_one), code="invalid", text="Arşiv")
+rejects(lambda: link(item, other_one), code="invalid", text="Arşiv")
+assert (links(), row(item.pk)) == before
+''')
+
+
+def test_close_releases_links_and_account_can_join_another_goal(run_django, migrated_prototype):
+    run_django(SETUP + r'''
+main, stored, free = account(), account(name="Arşivli", amount="5"), account(name="Serbest", amount="7")
+item, second = goal().goal, goal(name="Ev").goal
+link(item, main, stored, free); archive(stored); link(item, main, stored)
+early = [entry for entry in links() if entry["released_at"]]
+before = list(Account.objects.order_by("pk").values())
+later = at(2026, 12, 21)
+closed = close_goal(owner, goal_id=item.pk, expected_version=3, clock=later)
+assert linked(item) == set() and closed.closed_at == later() and closed.version == 4
+assert {entry["account_id"]: entry["released_at"] for entry in links()} == {
+    main.pk: later(), stored.pk: later(), free.pk: CLOCK()} and early[0] in links()
+assert list(Account.objects.order_by("pk").values()) == before
+entry, = listed()["closed"]
+assert entry["progress"] is None and entry["accounts"] == []
+link(second, main); assert linked(second) == {main.pk}
+rejects(lambda: link(item, main), code="invalid", text="Kapatılmış")
+rejects(lambda: link(item), code="invalid", text="Kapatılmış")  # also for the empty set it already has
+''')
+
+
+def test_second_goal_cannot_take_a_linked_account(run_django, migrated_prototype):
+    run_django(SETUP + r'''
+main, free = account(), account(name="Serbest")
+first, second = goal(name="Tatil").goal, goal(name="Ev").goal
+link(first, main)
+before = links(), row(second.pk)
+rejects(lambda: link(second, free, main), code="linked", text="Tatil")
+assert (links(), row(second.pk)) == before
+try:  # the database refuses a second active link too
+    with transaction.atomic():
+        GoalAccountLink.objects.create(owner=owner, goal=second, account=main, created_at=CLOCK())
+except DatabaseError:
+    pass
+else:
+    raise AssertionError("two active links")
+link(first); link(second, free, main)
+assert linked(first) == set() and linked(second) == {free.pk, main.pk}
+''')
+
+
+def test_lost_link_race_is_the_same_normal_error(run_django, migrated_prototype):
+    run_django(SETUP + r'''
+from unittest.mock import patch
+from finance_tracker.django_app import goals
+main = account(); first, second = goal(name="Tatil").goal, goal(name="Ev").goal
+link(first, main)
+before, real, calls = (links(), row(second.pk)), goals._refuse_taken, []
+def blind_first(*args):  # the check runs before the winner commits
+    calls.append(args)
+    return None if len(calls) == 1 else real(*args)
+with patch.object(goals, "_refuse_taken", blind_first):
+    rejects(lambda: link(second, main), code="linked", text="Tatil")
+assert len(calls) == 2 and (links(), row(second.pk)) == before
+''')
+
+
+def test_foreign_account_id_is_rejected(run_django, migrated_prototype):
+    run_django(SETUP + r'''
+main, theirs = account(), account(other)
+item = goal().goal
+link(item, main)
+before = links(), row(item.pk)
+errors = {str(rejects(lambda: link(item, main, bad), code="not_found")) for bad in (theirs, 999999, 0, -1, 2**70)}
+assert len(errors) == 1
+for bad in (True, "1", None, 1.0):
+    rejects(lambda: link(item, bad), code="invalid")
+rejects(lambda: link(item, main, who=other, version=1), code="not_found", text="Hedef")
+assert (links(), row(item.pk)) == before
+''')
+
+
+def test_the_requested_set_replaces_the_links_once(run_django, migrated_prototype):
+    run_django(SETUP + r'''
+a, b, c = account(name="A"), account(name="B"), account(name="C")
+item = goal().goal
+assert link(item, a, b).version == 2 and linked(item) == {a.pk, b.pk}
+before = links()
+# The set that is already linked is a replay for any version, in any order and with repeats.
+for version in (1, 2, 9):
+    assert link(item, b, a, a, version=version).version == 2
+assert links() == before
+rejects(lambda: link(item, c, version=1), code="stale"); rejects(lambda: link(item, version=1), code="stale")
+for version in (0, True, "2", None):
+    rejects(lambda: set_goal_accounts(owner, goal_id=item.pk, expected_version=version, account_ids=[]), code="invalid")
+assert links() == before
+later = at(2026, 12, 21)
+assert link(item, b, c, clock=later).version == 3 and linked(item) == {b.pk, c.pk}
+now = links()
+assert now[0] == before[0] | {"released_at": later()} and now[1] == before[1]  # the kept link is untouched
+assert now[2]["created_at"] == later() and now[2]["account_id"] == c.pk and now[2]["owner_id"] == owner.pk
+assert link(item).version == 4 and linked(item) == set() and link(item).version == 4
+link(item, a); assert linked(item) == {a.pk} and len(links()) == 4  # a new row, the old one stays released
+''')
+
+
+def test_a_link_the_overview_has_not_seen_is_unknown(run_django, migrated_prototype):
+    run_django(SETUP + r'''
+from django.test.utils import CaptureQueriesContext
+main = account(); item, second = goal(target="2000.00").goal, goal(name="Ev").goal
+link(item, main)
+overview = recorded_accounts(owner, clock=CLOCK)  # read before the next account exists
+new = account(name="Yeni")
+link(item, main, new)
+def entry():
+    return next(entry for entry in goal_list(owner, overview=overview)["active"] if entry["id"] == item.pk)
+assert entry()["progress"]["percent"] == "%50.0" and entry()["progress"]["incomplete"]
+# The form must offer it as linked: an option that is left out would be released by the next save.
+options = goal_account_options(goal_list(owner, overview=overview), item.pk, overview)
+assert [(option["name"], option["linked"]) for option in options] == [("Ana", True), ("Yeni", True)]
+link(item, new); link(second, main)
+assert entry()["progress"]["percent"] is None
+options = goal_account_options(goal_list(owner, overview=overview), item.pk, overview)
+assert [(option["name"], option["linked"], option["other_goal"]) for option in options] == [("Ana", False, "Ev"), ("Yeni", True, None)]
+with CaptureQueriesContext(connection) as queries:
+    goal_list(owner, overview=overview)
+assert len(queries) == 2, [query["sql"] for query in queries]  # goals and links, however many there are
+''')
+
+
+def test_progress_above_the_supported_limit_is_unknown(run_django, migrated_prototype):
+    run_django(WEB + r'''
+limit = "92233720368547758.07"
+big, more = account(name="Bir", amount=limit), account(name="İki", amount="0.01")
+item = goal(target=limit).goal
+link(item, big); assert shown(item, "percent", "overflow") == ("%100.0", False)
+link(item, big, more); assert shown(item, "percent", "overflow") == (None, True)
+for path in ("/", "/hedefler/", f"/hedefler/{item.pk}/"):
+    html = page(path)
+    assert "desteklenen sınırı aşıyor" in html and "<progress" not in html, path
+''')
+
+
+def test_progress_is_the_same_on_every_page_with_its_text(run_django, migrated_prototype):
+    run_django(WEB + r'''
+cash, euro, stored = account(), account(name="Euro", unit="EUR", amount="10"), account(name="Eski kumbara")
+item = goal(name="<b>Ev</b>", target="3000.00").goal
+detail = f"/hedefler/{item.pk}/"
+def texts():
+    for path in ("/", "/hedefler/", detail):
+        html = page(path)
+        section = re.search(r'<div class="goal-progress">.*?</div>', html, re.S)[0]
+        yield section, " ".join(re.sub(r"<[^>]+>", "", section).split())
+for section, text in texts():
+    assert "Hesap bağlayın" in text and "<progress" not in section and f'href="{detail}#hesaplar"' in section
+link(item, euro)
+for section, text in texts():
+    assert "değeri bilinmiyor" in text and "<progress" not in section and "0.00" not in text and "%" not in text
+link(item, cash, euro, stored); archive(stored)
+for section, text in texts():
+    bar = re.search(r"<progress[^>]*>", section)[0]
+    assert 'max="1000"' in bar and 'value="333"' in bar and 'aria-label="&lt;b&gt;Ev&lt;/b&gt; ilerlemesi"' in bar
+    for fact in ("%33.3", "USD 1,000.00", "USD 2,000.00", "Bilinen değerlerle", "Eski kumbara"):
+        assert fact in text, (fact, text)
+    assert "sayılmıyor" in text and "Eski fiyat" not in text and "Hedefin üzerinde" not in text
+price(euro, "250", date(2026, 12, 1))
+for section, text in texts():
+    assert "%100.0" in text and "Hedefin üzerinde: USD 500.00" in text and "Eski fiyat" in text
+    assert "Bilinen değerlerle" not in text
+close_goal(owner, goal_id=item.pk, expected_version=3)
+for path in ("/hedefler/", detail):
+    html = page(path)
+    assert "goal-progress" not in html and "Hesap bağlayın" not in html and 'name="accounts"' not in html
+''')
+
+
+def test_goal_page_links_accounts(run_django, migrated_prototype):
+    run_django(WEB + r'''
+cash, euro = account(name="<i>Nakit</i>"), account(name="Euro", unit="EUR", amount="10")
+taken, stored, hidden_one = account(name="Bağlı"), account(name="Depo"), account(name="Raf")
+price(euro, "20", date(2026, 12, 1))
+item, second = goal().goal, goal(name="Yazlık").goal
+link(second, taken); link(item, stored); archive(stored); archive(hidden_one)
+detail = f"/hedefler/{item.pk}/"; path = detail + "hesaplar/"
+def options(html):
+    found = {}
+    for label in re.findall(r"<label.*?</label>", re.search(r'<fieldset.*?</fieldset>', html, re.S)[0], re.S):
+        box = re.search(r"<input[^>]*>", label)[0]
+        found[int(re.search(r'value="(\d+)"', box)[1])] = (
+            " checked" in box, " disabled" in box, " ".join(re.sub(r"<[^>]+>", "", label).split()))
+    return found
+html = page(detail)
+assert 'id="hesaplar"' in html and "<legend" in html and "<i>Nakit" not in html
+shown_options = options(html)
+assert set(shown_options) == {cash.pk, euro.pk, taken.pk, stored.pk}  # an archived account that is not linked is no option
+assert shown_options[cash.pk][:2] == (False, False) and "USD 1,000.00" in shown_options[cash.pk][2]
+assert "USD 200.00" in shown_options[euro.pk][2] and "Eski fiyat" in shown_options[euro.pk][2]
+assert shown_options[taken.pk][:2] == (False, True) and "Yazlık" in shown_options[taken.pk][2]
+assert shown_options[stored.pk][:2] == (True, False) and "Arşivde, sayılmıyor" in shown_options[stored.pk][2]
+data = {"expected_version": 2, "accounts": [cash.pk, stored.pk]}
+for _ in range(2):  # a double click
+    assert posted(path, data, 302).url == detail + "?saved=1"
+assert linked(item) == {cash.pk, stored.pk} and row(item.pk)["version"] == 3
+assert options(page(detail))[cash.pk][0]
+before = links(), row(item.pk)
+def refused(data, text):
+    html = posted(path, data)
+    assert 'role="alert"' in html and text in html, text
+    assert (links(), row(item.pk)) == before
+    return html
+# Old ticks stay together with their old version, so sending them again cannot undo the other change.
+html = refused({"expected_version": 2, "accounts": [euro.pk]}, "Hedef başka bir güncellemeyle değişti")
+section = re.search(r'<section[^>]*id="hesaplar".*?</section>', html, re.S)[0]
+assert {pk for pk, option in options(html).items() if option[0]} == {euro.pk} and hidden(section, "expected_version") == "2"
+assert f'href="{detail}">Formu güncel bilgilerle yeniden aç' in section
+theirs = account(other)
+for bad in (theirs.pk, 999999, 2**70, "x", ""):
+    refused({"expected_version": 3, "accounts": [cash.pk, bad]}, "Bağlanacak hesap bulunamadı.")
+html = refused({"expected_version": 3, "accounts": [cash.pk, taken.pk]}, "Yazlık")
+assert options(html)[taken.pk][:2] == (False, True) and options(html)[cash.pk][0]
+refused({"expected_version": 3, "accounts": [hidden_one.pk]}, "Arşiv")
+refused({"accounts": [cash.pk]}, "Hedef bilgileri geçersiz.")
+assert posted(path, {"expected_version": 3}, 302) and linked(item) == set()
+close_goal(owner, goal_id=item.pk, expected_version=4)
+before = links(), row(item.pk)
+refused({"expected_version": 5, "accounts": [cash.pk]}, "Kapatılmış hedef düzenlenemez")
+''')
+
+
+def test_link_route_is_private_and_post_only(run_django, migrated_prototype):
+    run_django(WEB + r'''
+main = account(); account(other)
+item = goal().goal
+path, data = f"/hedefler/{item.pk}/hesaplar/", {"expected_version": 1, "accounts": [main.pk]}
+assert client.get(path).status_code == 405
+posted(path, data, 404, signed_in(other))
+posted(path, data, 403, signed_in(owner, enforce_csrf_checks=True))
+staff = User.objects.create_user("staff@example.invalid", secrets.token_urlsafe(24), is_staff=True)
+posted(path, data, 403, signed_in(staff))
+rejects(lambda: link(item, main, who=staff), exc=PermissionDenied)
+assert Client(HTTP_HOST="127.0.0.1").post(path, data).url.startswith("/login/")
+assert links() == [] and row(item.pk)["version"] == 1
+''')
+
+
+def test_opening_a_goal_page_posts_due_flows_and_saves_the_day(run_django, migrated_prototype):
+    run_django(WEB + r'''
+NOON = datetime.now(timezone.utc)
+def visit(name, path):
+    who = User.objects.create_user(f"{name}@example.invalid", secrets.token_urlsafe(24))
+    opened = lambda: NOON - timedelta(days=4)
+    acc = account(who, when=opened)
+    due = TODAY - timedelta(days=1)
+    create_recurring_flow(who, account_id=acc.pk, name="Haftalık", direction="add", amount="250.00",
+                          weekday=due.isoweekday(), month_day=None, start_date=due, submission_key=uuid4(), clock=opened)
+    item = goal(who, target="5000.00").goal
+    link(item, acc, who=who)
+    html = page(path.format(item.pk), signed_in(who))
+    assert "%25.0" in html and "USD 1,250.00" in html, path
+    # recorded_accounts() posts flows as well; only prepare_read() also saves the day's point of wealth (FR-015).
+    points = list(WealthSnapshot.objects.filter(owner=who).values_list("subtotal_minor", flat=True))
+    assert points and points[-1] == 125000, (path, points)
+visit("list", "/hedefler/")
+visit("detail", "/hedefler/{}/")
 ''')

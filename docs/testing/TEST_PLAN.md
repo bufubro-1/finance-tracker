@@ -158,7 +158,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-016.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Validate positive targets; allow overdue goals with a clear state; closing a goal releases its account links, not cash.
-- **Status:** Exercised by [TASK-011](TASK-011_REVIEW.md) except the release of account links, which [TASK-029](../planning/BACKLOG.md) adds; owner acceptance pending.
+- **Status:** Exercised by [TASK-011](TASK-011_REVIEW.md) and [TASK-029](TASK-029_REVIEW.md) (release of account links); owner acceptance pending.
 
 ### TC-017 — Savings reservations
 
@@ -174,7 +174,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-018.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Each account supports at most one active goal; withdrawal or falling value can reduce progress; missing/stale values qualify progress.
-- **Status:** Planned — Not Executed.
+- **Status:** Exercised by [TASK-029](TASK-029_REVIEW.md); owner acceptance pending.
 
 ### TC-019 — Indicative monthly savings
 
@@ -598,7 +598,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-018, FR-048, NFR-008.
 - **Setup and steps:** Link account to goal; race a second assignment; withdraw/change value; close goal.
 - **Expected result:** At most one active goal per account; progress can fall; no blocked withdrawal or new asset; close releases links only.
-- **Status:** Planned — Not Executed.
+- **Status:** Exercised by [TASK-029](TASK-029_REVIEW.md); owner acceptance pending.
 
 ### TC-072 — Data freshness propagation
 

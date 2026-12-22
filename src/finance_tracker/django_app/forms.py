@@ -8,6 +8,7 @@ from .account_rules import (
     ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, SUPPORTED_CURRENCIES, WEEKDAY_LABELS,
     clean_account_name, clean_flow_name, clean_goal_name, parse_opening_balance, parse_quantity,
 )
+from .goals import ACCOUNT_NOT_FOUND_MESSAGE
 from .models import ACCOUNT_KINDS
 
 RECURRING_SCHEDULE_CHOICES = (
@@ -336,6 +337,17 @@ class GoalForm(forms.Form):
 
 class GoalCloseForm(forms.Form):
     expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+
+
+class GoalAccountsForm(forms.Form):
+    expected_version = forms.IntegerField(min_value=1)
+    accounts = forms.TypedMultipleChoiceField(
+        coerce=int, required=False, error_messages={"invalid_choice": ACCOUNT_NOT_FOUND_MESSAGE},
+    )
+
+    def __init__(self, *args, account_ids, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["accounts"].choices = [(pk, pk) for pk in account_ids]
 
 
 class PriceForm(forms.Form):

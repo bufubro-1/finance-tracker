@@ -12,9 +12,10 @@ import psycopg
 from django.contrib.sessions.models import Session
 from django.core.management import call_command, CommandError
 from finance_tracker.django_app import recovery
+from finance_tracker.django_app.goals import create_goal, set_goal_accounts
 from finance_tracker.django_app.identity.models import AdminEnrollmentCode, Invitation
 from finance_tracker.django_app.models import (
-    Asset, MovementConfirmation, Notification, PriceObservation, RecurringOccurrence, SavingsMovement,
+    Asset, GoalAccountLink, MovementConfirmation, Notification, PriceObservation, RecurringOccurrence, SavingsMovement,
     SnapshotLine, WealthSnapshot)
 from finance_tracker.django_app.recovery import RecoveryError, create_backup, restore_backup, undo_restore
 from finance_tracker.django_app.services import (
@@ -51,7 +52,7 @@ def restore(path, seconds=100, **kw):
     return restore_backup(path, passphrase=PASS, clock=at(0, seconds), **kw)
 def seed():
     """Two owners with cash, gold, prices, movements, one posted recurring flow and its notification,
-    and two saved points of wealth with a confirmed interval between them."""
+    two saved points of wealth with a confirmed interval between them, and one goal with a linked account."""
     owners = [user("a"), user("b")]
     for n, owner in enumerate(owners):
         set_reporting_currency(owner, "USD")
@@ -71,7 +72,11 @@ def seed():
         capture_snapshots(owner, clock=at())
         interval = {"start": T0.date(), "end": T1.date(), "clock": at()}
         confirm_interval(owner, expected_digest=compare_snapshots(owner, **interval)["digest"], **interval)
+        goal = create_goal(owner, name="Tatil", target="500.00", target_date=date(2027, 6, 1), submission_key=uuid4(),
+                           clock=at()).goal
+        set_goal_accounts(owner, goal_id=goal.pk, expected_version=1, account_ids=[cash.pk], clock=at())
     assert (WealthSnapshot.objects.count(), SnapshotLine.objects.count(), MovementConfirmation.objects.count()) == (4, 8, 2)
+    assert GoalAccountLink.objects.filter(released_at=None).count() == 2
     assert Notification.objects.count() == 2 and SavingsMovement.objects.count() == 4
     connections.close_all()
     return owners

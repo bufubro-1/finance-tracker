@@ -9,7 +9,7 @@ import pytest
 
 from finance_tracker.finance_rules import (
     MAX_MINOR, Attribution, AttributionStatus, MovementKind, SavingStatus,
-    WealthTotal, attribute_change, currency_scale, distribution_shares, holding_value_minor,
+    GoalProgress, WealthTotal, attribute_change, currency_scale, distribution_shares, goal_progress, holding_value_minor,
     indicative_monthly_saving, local_date, monthly_opportunities,
     net_external_contributions, parse_decimal, parse_money_minor, total_wealth,
 )
@@ -385,3 +385,26 @@ def test_distribution_without_a_positive_total_has_no_shares(values):
 def test_distribution_shares_reject_anything_but_minor_units(bad):
     with pytest.raises(ValueError):
         distribution_shares([1, bad])
+
+
+# --- goal progress (BR-020) ---------------------------------------------------
+@pytest.mark.parametrize("target,values,expected", [
+    (100000, [99999], GoalProgress(99999, 0, 1, 0, 999)),  # one minor unit short is never 100.0
+    (100000, [60000, 40000], GoalProgress(100000, 0, 0, 0, 1000)),
+    (100000, [100001], GoalProgress(100001, 0, 0, 1, 1000)),  # the bar stops, the excess is separate
+    (300, [None, 100], GoalProgress(100, 1, 200, 0, 333)),
+    (3, [2], GoalProgress(2, 0, 1, 0, 666)),  # cut, not rounded to 66.7
+    (100, [], GoalProgress(0, 0, 100, 0, 0)),
+    (MAX_MINOR, [MAX_MINOR - 1], GoalProgress(MAX_MINOR - 1, 0, 1, 0, 999)),
+    (1, [MAX_MINOR], GoalProgress(MAX_MINOR, 0, 0, MAX_MINOR - 1, 1000)),
+])
+def test_goal_progress(target, values, expected):
+    assert goal_progress(target, values) == expected
+
+
+@pytest.mark.parametrize("target,values", [
+    (1, [MAX_MINOR, 1]), (0, [1]), (-1, [1]), (MAX_MINOR + 1, [1]), (1.0, [1]), (True, [1]), (100, [-1]), (100, [1.0]),
+])
+def test_goal_progress_rejects_bad_values_and_overflow(target, values):
+    with pytest.raises(ValueError):
+        goal_progress(target, values)
