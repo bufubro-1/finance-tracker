@@ -646,7 +646,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-054.
 - **Setup and steps:** With two owners and an Admin, post and fail recurring occurrences, repeat the page load, mark notifications read, and request another owner's notifications.
 - **Expected result:** One notification per occurrence; the unread count matches; other owners and the Admin see nothing; no email is sent.
-- **Status:** Planned — Not Executed.
+- **Status:** Executed for [TASK-043](TASK-043_REVIEW.md) — Passed; owner accepted 2026-12-22.
 
 ### TC-078 — Single-unit accounts and first-run setup
 

@@ -1,0 +1,58 @@
+{% extends 'prototype/base.html' %}
+{% block title %}Bildirimler{% endblock %}
+{% block content %}
+<div class="notifications-header">
+  <div>
+    <p class="eyebrow">Otomatik tekrarlayan akışlar</p>
+    <h1>Bildirimler</h1>
+  </div>
+  {% if has_unread %}
+  <form method="post" action="{% url 'mark_notifications_read' %}">
+    {% csrf_token %}
+    <input type="hidden" name="up_to_id" value="{{ latest_id }}">
+    <input type="hidden" name="page" value="{{ page }}">
+    <button type="submit" class="logout-button">Tümünü okundu işaretle</button>
+  </form>
+  {% endif %}
+</div>
+{% if busy %}
+<div class="form-errors" role="alert">Bildirim şu anda güncellenemedi. Lütfen tekrar deneyin.</div>
+{% endif %}
+{% if notifications %}
+<ul class="account-list">
+  {% for item in notifications %}
+  <li class="account-row{% if not item.is_read %} notification-unread{% endif %}">
+    <div class="account-main">
+      <p class="eyebrow">{% if not item.is_read %}<span class="badge-unread">Yeni</span> · {% endif %}{{ item.direction_label }}{% if item.is_undone %} · <span class="badge-auto">Geri alındı</span>{% endif %}</p>
+      <h3>{{ item.flow_name }}</h3>
+      <p>{{ item.amount_display }} · <a href="{% url 'account_detail' item.account_id %}">{{ item.account_name }}</a></p>
+      <p class="muted">{{ item.result_text }}{% if item.failure_reason %} {{ item.failure_reason }}{% endif %}</p>
+      <p class="muted">İşlem tarihi: {{ item.due_date|date:"Y-m-d" }} · Oluşturulma: {{ item.created_local }}</p>
+    </div>
+    <div class="recurring-side">
+      {% if not item.is_read %}
+      <form method="post" action="{% url 'mark_notification_read' item.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="page" value="{{ page }}">
+        <button type="submit" class="logout-button">Okundu işaretle<span class="sr-only">: {{ item.flow_name }}</span></button>
+      </form>
+      {% else %}
+      <span class="muted">Okundu</span>
+      {% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% if num_pages > 1 %}
+<div class="pagination-bar" role="region" aria-label="Sayfalama">
+  {% if has_previous %}<a class="logout-button" href="{% url 'notifications' %}?page={{ previous_page }}">Önceki</a>{% endif %}
+  <span class="muted">Sayfa {{ page }} / {{ num_pages }}</span>
+  {% if has_next %}<a class="logout-button" href="{% url 'notifications' %}?page={{ next_page }}">Sonraki</a>{% endif %}
+</div>
+{% endif %}
+{% else %}
+<div class="empty-state">
+  <p>Henüz bildirim yok.</p>
+</div>
+{% endif %}
+{% endblock %}

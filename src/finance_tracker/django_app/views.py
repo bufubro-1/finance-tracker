@@ -29,7 +29,9 @@ from .services import (
     EXCESS_WITHDRAWAL_MESSAGE, CreationError, CurrencyLockedError, UpdateError,
     _amount_to_minor, account_detail_summary, account_history, account_recurring_flows,
     complete_onboarding, create_recurring_flow as create_recurring_flow_service,
-    create_savings_account, owner_today, record_money_flow as record_money_flow_service,
+    create_savings_account, mark_notification_read as mark_notification_read_service,
+    mark_notifications_read as mark_notifications_read_service,
+    notification_list, owner_today, record_money_flow as record_money_flow_service,
     recorded_accounts, rename_account as rename_account_service,
     require_owner, set_account_archived, set_reporting_currency,
     stop_recurring_flow as stop_recurring_flow_service,
@@ -511,3 +513,61 @@ def stop_recurring_flow(request, pk, flow_pk):
             recurring_reopen=(error.code == "stale"),
         )
     return redirect(f"{reverse('account_detail', args=[account.pk])}?flow_stopped=1")
+
+
+def _notifications_redirect(request, *, busy=False):
+    target = reverse("notifications")
+    params = []
+    raw_page = request.POST.get("page", "")
+    if raw_page.isascii() and raw_page.isdigit() and len(raw_page) <= 9:
+        page = int(raw_page)
+        if page > 1:
+            params.append(f"page={page}")
+    if busy:
+        params.append("busy=1")
+    return redirect(f"{target}?{'&'.join(params)}" if params else target)
+
+
+@never_cache
+@require_safe
+@login_required
+def notifications(request):
+    require_owner(request.user)
+    data = notification_list(request.user, page=request.GET.get("page", 1))
+    return render(request, "prototype/notifications.html", {
+        "active_page": "notifications",
+        "busy": request.GET.get("busy") == "1",
+        **data,
+    })
+
+
+@never_cache
+@login_required
+@require_POST
+def mark_notifications_read(request):
+    require_owner(request.user)
+    raw = request.POST.get("up_to_id", "")
+    busy = False
+    if raw.isascii() and raw.isdigit() and len(raw) <= 18:
+        try:
+            mark_notifications_read_service(request.user, up_to_id=int(raw))
+        except UpdateError as error:
+            if error.code == "busy":
+                busy = True
+    return _notifications_redirect(request, busy=busy)
+
+
+@never_cache
+@login_required
+@require_POST
+def mark_notification_read(request, pk):
+    require_owner(request.user)
+    busy = False
+    try:
+        mark_notification_read_service(request.user, pk)
+    except UpdateError as error:
+        if error.code == "not_found":
+            raise Http404
+        if error.code == "busy":
+            busy = True
+    return _notifications_redirect(request, busy=busy)
