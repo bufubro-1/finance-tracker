@@ -777,11 +777,13 @@ def confirm_interval(request):
 def goals(request):
     prepare_read(request.user, clock=utc_now)
     overview = recorded_accounts(request.user, clock=utc_now)
+    listed = goal_list(request.user, overview=overview)
     return render(request, "prototype/goals.html", {
         "active_page": "goals",
         "currency": overview["currency"],
         "has_accounts": overview["accounts"] or overview["archived"],
-        "goals": goal_list(request.user, overview=overview),
+        "goals": listed,
+        "reached_count": sum(goal["progress"].get("status") == "funded" for goal in listed["active"]),
         "created": request.GET.get("created") == "1",
         "closed": request.GET.get("closed") == "1",
     })

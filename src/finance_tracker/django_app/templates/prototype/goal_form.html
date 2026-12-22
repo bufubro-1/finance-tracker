@@ -1,9 +1,11 @@
-{% extends 'prototype/base.html' %}
+{% extends 'prototype/page_band.html' %}
 {% block title %}Hedef oluştur{% endblock %}
-{% block content %}
-<p class="eyebrow">Birikim hedefleriniz</p>
-<h1>Hedef oluştur</h1>
+{% block heading %}Hedef oluştur{% endblock %}
+{% block band_text %}
+<p>Birikim hedefleriniz</p>
 <p><a class="row-action" href="{% url 'goals' %}">Hedeflere dön</a></p>
+{% endblock %}
+{% block page %}
 <section class="creation-panel" aria-label="Hedef oluştur">
   <form method="post" action="{% url 'create_goal' %}" class="account-form">
     {% csrf_token %}

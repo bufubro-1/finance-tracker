@@ -107,7 +107,8 @@ main:has(> .hub) { max-width: 120rem; padding-top: 1rem; }
 .hub { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .hub h2 { margin: 0; }
 .hub p { max-width: none; margin: 0; }
-.band { --ft-surface: #17334F; --ft-muted: #C9DCE2; --ft-border: #FFFFFF22; --ft-border-strong: #FFFFFF66; --ft-surface-2: #FFFFFF1F; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem; padding: 1rem; border-radius: 26px; background: linear-gradient(110deg, #0D4F50 0%, #123A52 55%, #1B2B4D 100%); color: var(--ft-text); }
+.band, .page-band { --ft-surface: #17334F; --ft-muted: #C9DCE2; --ft-border: #FFFFFF22; --ft-border-strong: #FFFFFF66; --ft-surface-2: #FFFFFF1F; border-radius: 26px; color: var(--ft-text); }
+.band { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem; padding: 1rem; background: linear-gradient(110deg, #0D4F50 0%, #123A52 55%, #1B2B4D 100%); }
 .band .topbar { display: contents; }
 .band .header-actions { z-index: 1; }
 .band :is(.theme-toggle, .logout-button) { padding: 0; }
@@ -168,7 +169,7 @@ main:has(> .hub) { max-width: 120rem; padding-top: 1rem; }
 :is(.account-bars, .goal-bars) li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: .15rem; line-height: 1.45; }
 .bar-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 .75rem; }
 :is(.account-bars, .goal-bars) small { font-size: .82rem; color: var(--ft-muted); }
-.hub .hub-card progress { max-width: none; height: 10px; margin: 0; border: 0; }
+.hub .hub-card progress { height: 10px; margin: 0; border: 0; }
 .bar-line > * { min-width: 0; overflow-wrap: anywhere; }
 .bar-value { margin-left: auto; text-align: right; }
 .goal-bars .badge-stale { margin-left: 0; }
@@ -176,6 +177,68 @@ main:has(> .hub) { max-width: 120rem; padding-top: 1rem; }
 .goal-bars li:hover a { text-decoration: underline; }
 /* The whole row is the link. */
 .goal-bars a::after { content: ""; position: absolute; inset: 0; }
+
+/* Inner User pages (DEC-054): the band in the section colour, then up to two columns. */
+main:has(> .page-band) { padding-top: 1rem; }
+@media (min-width: 992px) { main:has(> .page-band) { max-width: 83.5rem; padding-inline: 1.75rem; } }
+.page-band { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; margin-bottom: 1rem; padding: 1rem; background: linear-gradient(110deg, var(--band), color-mix(in srgb, var(--band) 35%, #14233D)); }
+.page-band :is(h1, p, dl, dd, form) { margin: 0; }
+.page-band a:not(.button) { color: inherit; text-decoration: underline; }
+.page-band.sec-accounts { --band: #0D5A5A; } .page-band.sec-goals { --band: #1F4484; } .page-band.sec-prices { --band: #684500; }
+.page-band.sec-history { --band: #513578; } .page-band.sec-notifications { --band: #762D49; }
+.band-icon { flex: none; align-self: flex-start; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: var(--ft-surface-2); }
+.band-text { flex: 1 1 min(24rem, 70%); min-width: 0; }
+.band-text p { color: var(--ft-muted); }
+.band-figures { display: flex; flex-wrap: wrap; gap: .5rem 2.5rem; min-width: 0; }
+.band-figures > div { min-width: 0; }
+.band-figures dt { font-weight: 400; color: var(--ft-muted); }
+.band-figures dd { font-size: 1.5rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.band-figures dd.muted { font-size: .9rem; font-weight: 400; }
+@media (min-width: 992px) {
+  .page-band { flex-wrap: nowrap; gap: 1.5rem; padding: 1.5rem 1.75rem; }
+  .band-icon { align-self: center; width: 68px; height: 68px; border-radius: 20px; }
+  .band-icon .ico { width: 32px; height: 32px; }
+  .band-text { flex: 1 1 0; }
+  .band-figures { max-width: 50%; }
+  .page-band :is(.button, form) { flex: none; }
+}
+.page-cols, .card-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.card-grid { margin: 0 0 1rem; padding: 0; list-style: none; }
+.card-grid .account-main { flex: 1 1 12rem; }
+@media (min-width: 992px) {
+  .page-cols, .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page-cols > :is(.page-wide, div:only-child, .empty-state:only-child) { grid-column: 1 / -1; }
+}
+/* The account history needs five columns, so the form stands beside it only on a wider screen. */
+.flow-cols { align-items: start; }
+@media (min-width: 992px) and (max-width: 1199.98px) { .flow-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 1200px) { .flow-cols { grid-template-columns: 22rem minmax(0, 1fr); } }
+.page-panel, .goal-card, .card-grid > .account-row { min-width: 0; padding: 1.25rem; background: var(--ft-surface); border: 1px solid var(--ft-border); border-radius: var(--ft-radius); box-shadow: var(--ft-shadow); }
+.page-panel { margin-bottom: 1rem; }
+/* A long flow name wraps, but not letter by letter. */
+.page-section .table td:not(.text-nowrap, :last-child) { min-width: 9rem; overflow-wrap: anywhere; }
+.page-readable { max-width: 52rem; }
+.page-cols section.table-card { padding: 1.25rem; }
+.creation-panel + p { margin-top: 1rem; }
+.asset-mark { position: relative; }
+.card-grid > .asset-mark { padding-left: 1.75rem; }
+.asset-mark::before { content: ""; position: absolute; left: .75rem; top: 1.25rem; bottom: 1.25rem; width: 4px; border-radius: 99px; background: var(--asset); }
+/* The percent stands beside the name, everything else below it over the full width. */
+.goal-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: .4rem 1rem; padding-bottom: 3.75rem; }
+.goal-progress { display: grid; gap: .4rem; }
+.goal-card .goal-progress { display: contents; }
+.goal-card > *, .goal-card .goal-progress > * { grid-column: 1 / -1; margin: 0; }
+.goal-card > .goal-name { grid-column: 1; }
+.goal-card .goal-percent { grid-area: 1 / 2; align-self: center; }
+.goal-name :is(h3, p) { margin: 0; overflow-wrap: anywhere; }
+.goal-percent { font-size: 1.8rem; line-height: 1.2; }
+.goal-more { position: absolute; right: 0; bottom: .6rem; }
+.goal-more a { gap: .35rem; font-weight: 600; text-decoration: none; }
+.goal-more .ico { width: 16px; height: 16px; }
+.goal-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .15rem 1rem; margin: 0; }
+.goal-facts dt { font-size: .9rem; font-weight: 400; color: var(--ft-muted); }
+.goal-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+@media (min-width: 576px) { .goal-facts { grid-template: auto auto / none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
 
 /* Page area */
 main { flex: 1 0 auto; width: 100%; max-width: 64rem; margin: 0 auto; padding: 1.25rem 1rem 1.5rem; }
@@ -195,8 +258,6 @@ p { max-width: 65ch; overflow-wrap: anywhere; }
 .login-panel { width: 100%; max-width: 28rem; margin: 0 auto; }
 .creation-panel { max-width: 40rem; }
 .empty-state { margin-bottom: 1.5rem; border-style: dashed; border-color: var(--ft-border-strong); box-shadow: none; }
-.overview-card { max-width: 40rem; margin: 0 auto 1rem; padding: clamp(1rem, 4vw, 1.75rem); text-align: center; background: var(--ft-surface); border: 1px solid var(--ft-border); border-radius: var(--ft-radius); box-shadow: var(--ft-shadow); }
-.overview-card p { margin-left: auto; margin-right: auto; }
 .donut-wrap { container-type: inline-size; position: relative; width: min(100%, 360px); margin: 0 auto 1rem; }
 .donut-wrap canvas { display: none; }
 .donut-wrap.ready { aspect-ratio: 1; }
@@ -210,7 +271,6 @@ p { max-width: 65ch; overflow-wrap: anywhere; }
 .line-wrap.ready { height: 240px; margin-bottom: 1rem; }
 .line-wrap.ready canvas { display: block; }
 .line-wrap:not(.ready) ~ .line-note { display: none; }
-.history-card { max-width: none; }
 #karsilastirma h3 { margin-top: 1.5rem; }
 .compare-list { margin: 0 0 1rem; }
 .compare-list dt { font-weight: 400; color: var(--ft-muted); }
@@ -281,15 +341,13 @@ p { max-width: 65ch; overflow-wrap: anywhere; }
 .form-field input::placeholder { color: var(--ft-muted); opacity: 1; }
 .table-card { margin-bottom: 1rem; }
 .creation-panel + .creation-panel, .page-section { margin-top: 1.5rem; }
+.page-cols > :is(.creation-panel, .page-section) { max-width: none; margin-top: 0; }
 .holding-list { margin: .25rem 0; padding-left: 1.1rem; overflow-wrap: anywhere; }
 .row-action { display: inline-flex; align-items: center; min-height: 44px; }
 .badge-auto { display: inline-block; padding: .1rem .55rem; margin-left: .35rem; font-size: .8rem; font-weight: 600; line-height: 1.4; white-space: nowrap; border: 1px solid var(--ft-border-strong); border-radius: 99px; background: var(--ft-surface-2); color: var(--ft-text); vertical-align: middle; }
 .recurring-side { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; }
 .inline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .inline-actions form { margin: 0; }
-.notifications-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem 1rem; margin-bottom: 1rem; }
-.notifications-header h1 { margin-bottom: 0; }
-.notifications-header form { margin: 0; }
 .notification-unread { border-left: 4px solid var(--ft-primary); }
 .badge-unread { display: inline-block; padding: .1rem .55rem; font-size: .78rem; font-weight: 700; line-height: 1.4; white-space: nowrap; border-radius: 99px; background: var(--ft-primary); color: var(--ft-on-primary); vertical-align: middle; }
 .badge-stale { display: inline-block; padding: .1rem .55rem; margin-left: .35rem; font-size: .78rem; font-weight: 700; line-height: 1.4; white-space: nowrap; border-radius: 99px; background: var(--ft-warn-bg); color: var(--ft-warn-text); vertical-align: middle; }
@@ -297,22 +355,19 @@ p { max-width: 65ch; overflow-wrap: anywhere; }
 .stale-note a { color: inherit; font-weight: 600; }
 .account-valuation { text-align: right; }
 .account-valuation p { margin: 0; }
-.price-refresh { max-width: 40rem; margin-bottom: 1.25rem; }
+.price-refresh { margin-bottom: 1rem; }
 .price-refresh .muted { margin: 0; }
 .price-refresh > .muted { margin-top: .5rem; }
 .price-refresh [role="status"] { margin: 0 0 1rem; }
-.price-cards { display: grid; gap: 1.25rem; max-width: 40rem; }
 .pagination-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem 1rem; margin-top: 1rem; }
 .account-row > .balance { margin-left: auto; }
-.goal-progress { flex: 1 0 100%; min-width: 0; margin-bottom: 1rem; }
-.account-row > .goal-progress { margin-bottom: 0; }
-.goal-progress p { margin: 0; }
-:is(.goal-progress, .account-bars, .goal-bars) progress { display: block; width: 100%; max-width: 40rem; height: .75rem; margin: .25rem 0 .5rem; appearance: none; border: 1px solid var(--ft-border-strong); border-radius: 99px; overflow: hidden; background: var(--ft-border); }
+.goal-progress p { max-width: none; margin: 0; }
+:is(.goal-progress, .account-bars, .goal-bars) progress { display: block; width: 100%; height: .75rem; margin: .25rem 0 .5rem; appearance: none; border: 1px solid var(--ft-border-strong); border-radius: 99px; overflow: hidden; background: var(--ft-border); }
 /* One rule per engine: an unknown selector drops its whole rule. */
 :is(.goal-progress, .account-bars, .goal-bars) progress::-webkit-progress-bar { background: var(--ft-border); }
 :is(.goal-progress, .account-bars, .goal-bars) progress::-webkit-progress-value { background: var(--asset, var(--ft-primary)); border-radius: 99px; }
 :is(.goal-progress, .account-bars, .goal-bars) progress::-moz-progress-bar { background: var(--asset, var(--ft-primary)); border-radius: 99px; }
-:is(.goal-progress, .account-options) .badge-stale { margin-left: 0; }
+:is(.goal-progress, .goal-name, .account-options) .badge-stale { margin-left: 0; }
 .account-options legend { margin-bottom: .5rem; font-size: 1rem; font-weight: 600; }
 .account-options label { display: flex; align-items: center; gap: .75rem; min-height: 44px; padding: .5rem 0; border-bottom: 1px solid var(--ft-border); cursor: pointer; }
 .account-options label:has(:disabled) { color: var(--ft-muted); cursor: not-allowed; }

@@ -1,9 +1,10 @@
-{% extends 'prototype/base.html' %}
+{% extends 'prototype/page_band.html' %}
 {% block title %}Başlangıç kurulumu{% endblock %}
-{% block content %}
-<p class="eyebrow">İlk kurulum</p>
-<h1>Başlangıç kurulumu</h1>
-<p class="intro">Raporlama para biriminizi seçin ve isterseniz başlangıç hesaplarınızı tek adımda ekleyin. Bu adımı şimdi atlayabilirsiniz.</p>
+{% block heading %}Başlangıç kurulumu{% endblock %}
+{% block band_text %}
+<p>Raporlama para biriminizi seçin ve isterseniz başlangıç hesaplarınızı tek adımda ekleyin. Bu adımı şimdi atlayabilirsiniz.</p>
+{% endblock %}
+{% block page %}
 <section class="creation-panel" aria-label="Başlangıç ayarları">
   <form method="post" action="{% url 'onboarding' %}" class="account-form">
     {% csrf_token %}

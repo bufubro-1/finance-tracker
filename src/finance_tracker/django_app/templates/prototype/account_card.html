@@ -1,4 +1,4 @@
-<li class="account-row">
+<li class="account-row{% if unit %} asset-mark sw-{{ unit|lower }}{% endif %}">
   <div class="account-main">
     <p class="eyebrow">Kaydedildi · Deneme hesabı{% if kind_label %} · {{ kind_label }}{% endif %}{% if unit_label %} · {{ unit_label }}{% endif %}</p>
     <h3>{{ name }}</h3>

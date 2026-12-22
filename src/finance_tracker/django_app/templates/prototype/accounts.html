@@ -1,10 +1,18 @@
-{% extends 'prototype/base.html' %}
+{% extends 'prototype/page_band.html' %}
 {% block title %}Hesaplar{% endblock %}
-{% block content %}
-<p class="eyebrow">Birikim hesaplarınız</p>
-<h1>Hesaplar</h1>
-<p class="intro">Hesap adlarını, para birimlerini ve bakiyelerini bir arada görün.</p>
-<p class="inline-actions"><a class="button" href="{% url 'create_account' %}">Hesap oluştur</a><a class="row-action" href="{% url 'prices' %}">Fiyatlar</a></p>
+{% block heading %}Hesaplar{% endblock %}
+{% block band_text %}
+<p>Hesap adlarını, para birimlerini ve bakiyelerini bir arada görün.</p>
+<p><a class="row-action" href="{% url 'prices' %}">Fiyatlar</a></p>
+{% endblock %}
+{% block band_side %}
+<dl class="band-figures">
+  <div><dt>Etkin</dt><dd>{{ accounts|length }}</dd></div>
+  {% if archived %}<div><dt>Arşiv</dt><dd>{{ archived|length }}</dd></div>{% endif %}
+</dl>
+<a class="button" href="{% url 'create_account' %}">Hesap oluştur</a>
+{% endblock %}
+{% block page %}
 {% if saved %}<div class="success-state" role="status">Deneme hesabınız kaydedildi. Açılış bakiyesini aşağıda ve Ana ekranda görebilirsiniz.</div>{% endif %}
 {% if renamed %}<div class="success-state" role="status">Hesap adı güncellendi.</div>{% endif %}
 {% if archived_notice %}<div class="success-state" role="status">Hesap arşivlendi.</div>{% endif %}
@@ -12,8 +20,8 @@
 {% if accounts %}
 <section aria-labelledby="saved-heading">
   <h2 id="saved-heading">Kaydedilen deneme hesapları</h2>
-  <ul class="account-list">
-    {% for account in accounts %}{% include 'prototype/account_card.html' with name=account.name currency=account.currency balance=account.balance unit_balance=account.unit_balance unit_label=account.unit_label value=account.value price_date=account.price_date stale=account.stale price_overflow=account.price_overflow effective_date=account.effective_date automatic_date=account.automatic_date id=account.id kind_label=account.kind_label updated=account.updated holdings=account.holdings only %}{% endfor %}
+  <ul class="card-grid">
+    {% for account in accounts %}{% include 'prototype/account_card.html' with unit=account.unit name=account.name currency=account.currency balance=account.balance unit_balance=account.unit_balance unit_label=account.unit_label value=account.value price_date=account.price_date stale=account.stale price_overflow=account.price_overflow effective_date=account.effective_date automatic_date=account.automatic_date id=account.id kind_label=account.kind_label updated=account.updated holdings=account.holdings only %}{% endfor %}
   </ul>
   {% if total_overflow %}
   <p role="status">Toplam tutar desteklenen sınırı aşıyor; hesap değerleri yukarıda ayrı ayrı gösterilir.</p>
@@ -48,7 +56,7 @@
 {% if archived %}
 <section class="page-section" aria-labelledby="archived-heading">
   <h2 id="archived-heading">Arşiv</h2>
-  <ul class="account-list">
+  <ul class="card-grid">
     {% for account in archived %}
     <li class="account-row">
       <div class="account-main">
