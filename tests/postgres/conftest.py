@@ -4,6 +4,7 @@ FINANCE_TRACKER_TEST_POSTGRES_{HOST,PORT,USER,PASSWORD}[,_DATABASE maintenance d
 Missing or unreachable: skip, unless FINANCE_TRACKER_REQUIRE_POSTGRES=1, which fails instead (CI).
 """
 
+from functools import partial
 import os
 from pathlib import Path
 import shutil
@@ -50,10 +51,11 @@ def maintenance():
 def make_db(maintenance):
     created = []
 
-    def make():
+    def make(template=None):
         name = "ft_t003_" + uuid.uuid4().hex[:12]
+        copy = f' TEMPLATE "{template}"' if template else ""
         with _connect(maintenance) as connection:
-            connection.execute(f'CREATE DATABASE "{name}"')
+            connection.execute(f'CREATE DATABASE "{name}"{copy}')
         created.append(name)
         return name
     yield make
@@ -62,28 +64,43 @@ def make_db(maintenance):
             connection.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
 
 
+def _run_pg(cwd, db, script, *, success=True, timeout=120):
+    env = {k: v for k, v in os.environ.items() if k.startswith("FINANCE_TRACKER_TEST_POSTGRES_")}
+    env.update(
+        PATH=os.environ["PATH"], FT_PG_DB=db, DJANGO_SETTINGS_MODULE="pg_settings",
+        PYTHONPATH=os.pathsep.join([str(ROOT / "src"), str(Path(__file__).parent)]),
+    )
+    result = subprocess.run([sys.executable, "-c", script], env=env, cwd=cwd,
+                            capture_output=True, text=True, timeout=timeout)
+    if success:
+        assert result.returncode == 0, result.stdout + result.stderr
+    return result
+
+
 @pytest.fixture
 def run_pg(tmp_path):
-    def run(db, script, *, success=True, timeout=120):
-        env = {k: v for k, v in os.environ.items() if k.startswith("FINANCE_TRACKER_TEST_POSTGRES_")}
-        env.update(
-            PATH=os.environ["PATH"], FT_PG_DB=db, DJANGO_SETTINGS_MODULE="pg_settings",
-            PYTHONPATH=os.pathsep.join([str(ROOT / "src"), str(Path(__file__).parent)]),
-        )
-        result = subprocess.run([sys.executable, "-c", script], env=env, cwd=tmp_path,
-                                capture_output=True, text=True, timeout=timeout)
-        if success:
-            assert result.returncode == 0, result.stdout + result.stderr
-        return result
-    return run
+    return partial(_run_pg, tmp_path)
+
+
+@pytest.fixture(scope="session")
+def migrated_template(maintenance, tmp_path_factory):
+    """Migrated once; `migrated` copies it. Never connect to it: CREATE DATABASE refuses a busy source."""
+    name = "ft_t003_" + uuid.uuid4().hex[:12]
+    with _connect(maintenance) as connection:
+        connection.execute(f'CREATE DATABASE "{name}"')
+    try:
+        _run_pg(tmp_path_factory.mktemp("template"), name,
+                "import django; django.setup()\nfrom django.core.management import call_command\n"
+                "call_command('migrate', interactive=False, verbosity=0)")
+        yield name
+    finally:
+        with _connect(maintenance) as connection:
+            connection.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
 
 
 @pytest.fixture
-def migrated(make_db, run_pg):
-    db = make_db()
-    run_pg(db, "import django; django.setup()\nfrom django.core.management import call_command\n"
-               "call_command('migrate', interactive=False, verbosity=0)")
-    return db
+def migrated(make_db, migrated_template):
+    return make_db(migrated_template)
 
 
 @pytest.fixture
