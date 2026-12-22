@@ -69,9 +69,26 @@
   <a class="button" href="{% url 'create_account' %}">Hesap oluştur</a>
 </section>
 {% endif %}
+{% if accounts or history.points %}
+<section class="overview-card" aria-labelledby="history-heading">
+  <h2 id="history-heading">Varlık geçmişi</h2>
+  {% if history.drawable %}
+  <div class="line-wrap" data-history><canvas id="history-chart" role="img" aria-label="Varlık geçmişi çizgi grafiği. {{ history.summary }}"></canvas></div>
+  {% if history.has_incomplete %}<p class="muted line-note">İçi boş nokta: o gün bazı değerler eksikti, bu yüzden çizgi orada kesilir.</p>{% endif %}
+  <p class="muted">{{ history.summary }}</p>
+  {% else %}
+  <p class="muted">Çizgi grafik en az iki günün kaydı olunca görünür. Uygulamayı açtığınız her gün için bir nokta kaydedilir.</p>
+  {% endif %}
+  <div class="overview-actions"><a class="row-action" href="{% url 'history' %}">Geçmiş</a></div>
+</section>
+{% endif %}
 {% endblock %}
-{% block scripts %}{% if accounts %}
-{{ chart|json_script:"overview-data" }}
+{% block scripts %}{% if accounts or history.drawable %}
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}" defer></script>
+{% endif %}{% if accounts %}
+{{ chart|json_script:"overview-data" }}
 <script src="{% static 'prototype/overview.js' %}" defer></script>
+{% endif %}{% if history.drawable %}
+{{ history|json_script:"history-data" }}
+<script src="{% static 'prototype/history.js' %}" defer></script>
 {% endif %}{% endblock %}

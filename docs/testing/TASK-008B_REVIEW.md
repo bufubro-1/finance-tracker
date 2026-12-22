@@ -1,6 +1,6 @@
 # TASK-008B review — Valuation revisions and distribution
 
-Status: **In Review. Independent technical review Approve in round 1. Owner acceptance is pending in the joint review under [DEC-051](../DECISION_LOG.md#dec-051-recovery-distribution-and-history-preparation-choices).**
+Status: **Accepted by the owner on 2026-12-22 in the joint review under [DEC-051](../DECISION_LOG.md#dec-051-recovery-distribution-and-history-preparation-choices); independent technical review Approve in round 1.**
 
 ## Scope
 
@@ -27,7 +27,7 @@ No schema change and no new dependency.
 | Full suite with `FINANCE_TRACKER_REQUIRE_POSTGRES=1` (PostgreSQL 17) | PASSED | 557 passed. One sentence and its two assertions changed afterwards; the overview, price and account tests passed again (98). |
 | Migration check, `git diff --check` | PASSED | No model change; the suite runs the migration check. No whitespace errors. |
 | Mutations by the orchestrator | PASSED | 16 of 16 caught: share rounding, zero and overflow rules, unknown values, history order, limit and status, default grouping. |
-| Browser check | PARTIAL | The implementer checked rendered pages at 320 px in both themes. The signed-in browser pass runs with TASK-010, because it changes the same pages. |
+| Browser check | PASSED | Signed in on the loopback prototype with synthetic data, together with TASK-010: both groupings and the price history at 320, 375 and 1024 px, without sideways scrolling or console errors. |
 
 Existing tests that expected one slice per account keep their assertions through `group="account"`. The check that no percentage appears moved to the pages with only zero or unknown values, because the approved behavior now shows shares.
 
@@ -36,6 +36,7 @@ Existing tests that expected one slice per account keep their assertions through
 | Round | Reviewer | Outcome |
 |---|---|---|
 | 1 | Independent review | **Approve** with four Minor findings. Fixed: the sentence about unknown values was wrong for an account from before DEC-048 that holds a second asset. Left: swatches without a chart when a type passes the limit, two repeated literals, and no test for a chain of three prices, which TASK-010 adds. |
+| Whole batch | Independent review | No finding. In 320 random histories both groupings summed to the known values. |
 
 ## Limitations
 

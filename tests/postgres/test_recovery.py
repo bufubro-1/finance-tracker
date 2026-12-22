@@ -14,10 +14,12 @@ from django.core.management import call_command, CommandError
 from finance_tracker.django_app import recovery
 from finance_tracker.django_app.identity.models import AdminEnrollmentCode, Invitation
 from finance_tracker.django_app.models import (
-    Asset, Notification, PriceObservation, RecurringOccurrence, SavingsMovement)
+    Asset, MovementConfirmation, Notification, PriceObservation, RecurringOccurrence, SavingsMovement,
+    SnapshotLine, WealthSnapshot)
 from finance_tracker.django_app.recovery import RecoveryError, create_backup, restore_backup, undo_restore
 from finance_tracker.django_app.services import (
-    create_recurring_flow, record_money_flow, record_price, resolve_due_occurrences)
+    capture_snapshots, compare_snapshots, confirm_interval, create_recurring_flow, record_money_flow, record_price,
+    resolve_due_occurrences)
 
 PASS = "synthetic-backup-passphrase-7A"
 DB = connection.settings_dict
@@ -48,7 +50,8 @@ def restore(path, seconds=100, **kw):
     kw = {"safety_directory": SAFE, "confirm": LIVE} | kw
     return restore_backup(path, passphrase=PASS, clock=at(0, seconds), **kw)
 def seed():
-    """Two owners with cash, gold, prices, movements, one posted recurring flow and its notification."""
+    """Two owners with cash, gold, prices, movements, one posted recurring flow and its notification,
+    and two saved points of wealth with a confirmed interval between them."""
     owners = [user("a"), user("b")]
     for n, owner in enumerate(owners):
         set_reporting_currency(owner, "USD")
@@ -63,7 +66,12 @@ def seed():
                           submission_key=uuid4(), clock=lambda: T0)
         create_recurring_flow(owner, account_id=cash.pk, name="Haftalık", direction="add", amount="25.00", weekday=1,
                               month_day=None, start_date=T0.date(), submission_key=uuid4(), clock=lambda: T0)
+        capture_snapshots(owner, clock=lambda: T0)
         resolve_due_occurrences(owner, clock=at())
+        capture_snapshots(owner, clock=at())
+        interval = {"start": T0.date(), "end": T1.date(), "clock": at()}
+        confirm_interval(owner, expected_digest=compare_snapshots(owner, **interval)["digest"], **interval)
+    assert (WealthSnapshot.objects.count(), SnapshotLine.objects.count(), MovementConfirmation.objects.count()) == (4, 8, 2)
     assert Notification.objects.count() == 2 and SavingsMovement.objects.count() == 4
     connections.close_all()
     return owners
@@ -141,6 +149,11 @@ assert invitations["open"].revoked_at is not None and invitations["open"].used_a
 assert invitations["used"].revoked_at is None and invitations["used"].used_at == now
 assert invitations["revoked"].revoked_at == T0
 assert totals(owners) == saved_totals
+# The saved history is part of the comparison above and still works: 25.00 was added, so nothing is left over.
+assert all(saved["django_app_" + name] for name in ("wealthsnapshot", "snapshotline", "movementconfirmation"))
+history = compare_snapshots(owners[0], start=T0.date(), end=T1.date(), clock=at())
+assert (history["confirmed"], history["change_minor"], history["net_minor"], history["attribution"].residual_minor) == (True, 2500, 2500, 0)
+raw_fails("append-only", "DELETE FROM django_app_wealthsnapshot")
 # Ids continue after the restored rows and the database-level rules survive.
 create_savings_account(owners[1], name="Yeni", unit="USD", opening_balance="1.00", submission_key=uuid4(), clock=at())
 raw_fails("append-only", "UPDATE django_app_balanceobservation SET cash_minor = 5")

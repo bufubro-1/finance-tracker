@@ -1,0 +1,94 @@
+{% extends 'prototype/base.html' %}
+{% load static %}
+{% block title %}Geçmiş{% endblock %}
+{% block content %}
+<p class="eyebrow">Varlık geçmişi</p>
+<h1>Geçmiş</h1>
+<p class="intro">Her nokta, gösterdiği günün kayıtlarıyla saklanır; geçmiş günlerin noktaları sonradan değişmez.</p>
+{% if points.rows %}
+<section class="overview-card history-card" aria-labelledby="chart-heading">
+  <h2 id="chart-heading">Kayıtlı ara toplamlar</h2>
+  {% if history.drawable %}
+  <div class="line-wrap" data-history><canvas id="history-chart" role="img" aria-label="Varlık geçmişi çizgi grafiği. {{ history.summary }}"></canvas></div>
+  {% if history.has_incomplete %}<p class="muted line-note">İçi boş nokta: o gün bazı değerler eksikti, bu yüzden çizgi orada kesilir.</p>{% endif %}
+  {% else %}
+  <p class="muted">Çizgi grafik en az iki günün kaydı olunca görünür. Uygulamayı açtığınız her gün için bir nokta kaydedilir.</p>
+  {% endif %}
+</section>
+<section class="table-card" aria-labelledby="table-heading">
+  <h2 id="table-heading">Noktalar</h2>
+  <div class="table-scroll price-history">
+    <table class="wealth-table">
+      <caption class="sr-only">Kayıtlı ara toplamlar, en yeni önce</caption>
+      <thead><tr><th scope="col">Tarih</th><th scope="col">Ara toplam</th><th scope="col">Durum</th></tr></thead>
+      <tbody>
+      {% for row in points.rows %}
+        <tr>
+          <th scope="row">{{ row.date|date:"Y-m-d" }}{% if row.generated_local %}<div class="muted">Oluşturma: {{ row.generated_local }}</div>{% endif %}{% if row.updates %}<div class="muted">{{ row.updates }} kez güncellendi</div>{% endif %}</th>
+          <td>{% if row.subtotal != None %}{{ row.currency }} {{ row.subtotal }}{% elif row.over_limit %}Desteklenen sınırın üstünde{% else %}Bilinmiyor{% endif %}</td>
+          <td>{% if row.unknown_count %}<div>Eksik: {{ row.unknown_count }}</div>{% endif %}{% if row.stale %}<span class="badge-stale">Eski fiyat</span>{% elif row.over_limit %}—{% elif not row.unknown_count %}Tam{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">“Eksik”, o gün değeri bilinmeyen kayıtların sayısıdır; ara toplama dahil değildir. “Eski fiyat”, 7 günden eski bir fiyatın kullanıldığını gösterir.</p>
+</section>
+{% if points.num_pages > 1 %}
+<div class="pagination-bar" role="region" aria-label="Sayfalama">
+  {% if points.previous_page %}<a class="logout-button" href="{% url 'history' %}?page={{ points.previous_page }}">Önceki</a>{% endif %}
+  <span class="muted">Sayfa {{ points.page }} / {{ points.num_pages }}</span>
+  {% if points.next_page %}<a class="logout-button" href="{% url 'history' %}?page={{ points.next_page }}">Sonraki</a>{% endif %}
+</div>
+{% endif %}
+{% else %}
+<section class="empty-state" aria-labelledby="empty-history-heading">
+  <h2 id="empty-history-heading">Henüz kayıtlı nokta yok</h2>
+  <p>Arşivde olmayan bir hesabınız varken Genel Bakış veya Geçmiş sayfasını açtığınızda o günün toplamı kaydedilir. O an kaydedilemezse sonraki açılışta yeniden denenir. İlk noktadan önceki günler için nokta oluşturulmaz.</p>
+</section>
+{% endif %}
+{% if points.last_two or error %}
+<section id="karsilastirma" class="creation-panel page-section" aria-labelledby="compare-heading">
+  <h2 id="compare-heading">İki tarihi karşılaştır</h2>
+  {% if error %}<div class="form-errors" role="alert">{{ error }}</div>{% endif %}
+  {% if confirmed_notice %}<div class="success-state" role="status">Onay kaydedildi.</div>{% endif %}
+  {% if points.last_two %}
+  <form method="get" action="{% url 'history' %}#karsilastirma" class="account-form">
+    <div class="form-field"><label for="id_baslangic">Başlangıç tarihi</label><input type="date" id="id_baslangic" name="baslangic" value="{{ start_text }}" aria-describedby="compare-help" required></div>
+    <div class="form-field"><label for="id_bitis">Bitiş tarihi</label><input type="date" id="id_bitis" name="bitis" value="{{ end_text }}" aria-describedby="compare-help" required></div>
+    <p id="compare-help" class="field-help">Tabloda noktası olan iki tarih seçin.</p>
+    <div class="form-actions"><button class="button" type="submit">Karşılaştır</button></div>
+  </form>
+  {% endif %}
+  {% if comparison %}
+  <h3>{{ comparison.start|date:"Y-m-d" }} – {{ comparison.end|date:"Y-m-d" }}</h3>
+  <dl class="compare-list">
+    <dt>Kayıtlı değişim</dt><dd>{% if comparison.change != None %}{{ comparison.currency }} {{ comparison.change }}{% else %}Bilinmiyor{% endif %}</dd>
+    <dt>Bildirilen net katkı</dt><dd>{% if comparison.net != None %}{{ comparison.currency }} {{ comparison.net }}{% else %}Bilinmiyor{% endif %}</dd>
+    <dt>Kalan fark (kâr veya getiri değildir)</dt><dd>{% if comparison.residual != None %}{{ comparison.currency }} {{ comparison.residual }}{% else %}Bilinmiyor{% endif %}</dd>
+  </dl>
+  {% if comparison.reasons %}
+  <p>Kalan fark şu nedenle bilinmiyor:</p>
+  <ul class="holding-list">{% for reason in comparison.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>
+  {% endif %}
+  <p class="muted">Net katkı, başlangıç gününden sonraki ve bitiş gününe kadarki para giriş ve çıkışlarıdır. Kalan fark; fiyat değişimi, düzeltme ve kaydedilmemiş işlemler gibi diğer etkileri birlikte içerir.</p>
+  {% if comparison.confirmed %}
+  <p class="muted">Bu aralıktaki tüm para giriş ve çıkışlarının kayıtlı olduğunu onayladınız. Kayıtlar değişirse yeniden onay gerekir.</p>
+  {% else %}
+  <form method="post" action="{% url 'confirm_interval' %}#karsilastirma">
+    {% csrf_token %}
+    <input type="hidden" name="baslangic" value="{{ start_text }}">
+    <input type="hidden" name="bitis" value="{{ end_text }}">
+    <input type="hidden" name="digest" value="{{ comparison.digest }}">
+    <button class="button" type="submit">Bu aralıktaki tüm para giriş ve çıkışları kayıtlı</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if history.drawable %}
+{{ history|json_script:"history-data" }}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}" defer></script>
+<script src="{% static 'prototype/history.js' %}" defer></script>
+{% endif %}{% endblock %}

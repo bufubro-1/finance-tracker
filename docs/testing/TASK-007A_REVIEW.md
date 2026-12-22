@@ -1,6 +1,6 @@
 # TASK-007A review — Essential PostgreSQL backup and restore
 
-Status: **In Review. Independent technical review Approve in round 3. Owner acceptance is pending in the joint review under [DEC-051](../DECISION_LOG.md#dec-051-recovery-distribution-and-history-preparation-choices).**
+Status: **Accepted by the owner on 2026-12-22 in the joint review under [DEC-051](../DECISION_LOG.md#dec-051-recovery-distribution-and-history-preparation-choices); independent technical review Approve in round 3.**
 
 ## Scope
 
@@ -36,7 +36,8 @@ No schema change and no new Python dependency.
 | 1 | Independent review | **Needs fixes.** Four Important findings, all accepted: an unencrypted file with a recomputed hash was accepted as a backup; a write during the last comparison could vanish from live; a failure right after the commit was reported as if nothing had changed; undo revived ended sessions, and SETUP did not tell the operator to repeat later suspensions and key resets. One Minor finding, an unparsed time in the manifest, was fixed with them. |
 | 2 | Independent review of the fixes | **Needs fixes.** All five are addressed. One new Important finding: when the target name already existed, a swap that did not happen was reported as done. Three corrections to SETUP. |
 | 3 | Independent review of the fixes | **Approve** with four Minor findings: a test that did not guard the kept candidate, overlapping undo runs, and two sentences in SETUP. |
-| After round 3 | Orchestrator | Fixed all four, with tests for the first two. This last change is covered by the review of the whole batch, not by round 3. |
+| After round 3 | Orchestrator | Fixed all four, with tests for the first two. This last change was not part of round 3. |
+| Whole batch | Independent review | No finding in the backup and restore code, including the change after round 3. Triggers, keys, defaults and sequences of migrations 0011 and 0012 were the same after a restore. |
 
 ## Limitations
 

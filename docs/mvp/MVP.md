@@ -22,8 +22,8 @@ Make the user's financial position easy to understand at a glance with clear cha
 | Reporting currency | Chosen per user in the first-run step, USD by default ([DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup)) (TRY, USD, EUR, GBP, JPY, KWD). Locked once records exist (FR-002). |
 | MVP asset types | TL cash and deposits, USD, EUR, gold. |
 | Gold units | Grams only, in a gold account that holds nothing else ([DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup)). Coins and karats are no longer offered. |
-| Later assets | Funds, stocks, other currencies and precious metals, offered as options after the MVP, with prices fetched from an API. Not in the MVP. |
-| Prices | Entered manually with a date. A price older than 7 days is flagged as stale (OQ-003, price freshness only). |
+| Later assets | Funds, stocks, other currencies and precious metals, offered as options after the MVP, with prices fetched from an API. Not in the MVP. Fetched prices for the MVP assets are in ([DEC-052](../DECISION_LOG.md#dec-052-fetched-prices-in-the-mvp)). |
+| Prices | Fetched from Frankfurter for USD, EUR, TRY and gold, at most every 30 minutes when a page opens, or entered manually with a date when no fetched price exists ([DEC-052](../DECISION_LOG.md#dec-052-fetched-prices-in-the-mvp)). A price older than 7 days is flagged as stale (OQ-003, price freshness only). |
 | Precision and rounding | OQ-002 defaults: integer minor units; at most 8 fractional digits for quantities and prices; half-even rounding per holding; indicative monthly saving rounds up. |
 
 ## Recording and planning

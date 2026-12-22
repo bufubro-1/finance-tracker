@@ -16,6 +16,7 @@ from .fields import ExactDecimalField
 
 ACCOUNT_KINDS = {"savings": "Birikim", "investment": "Yatırım"}
 ASSET_CURRENCIES = SUPPORTED_CURRENCIES
+PRICE_SOURCES = {"manual": "Elle", "api": "API"}
 GOLD_UNITS = {"gram": "Gram altın", "ceyrek": "çeyrek altın", "yarim": "yarım altın", "tam": "tam altın"}
 COIN_KARATS = (14, 18, 22, 24)  # DEC-044; gram gold has no karat (0)
 MOVEMENT_KINDS = {
@@ -39,6 +40,7 @@ OBSERVATION_ORIGINS = [
 RECURRING_DIRECTIONS = ("add", "withdraw")
 RECURRING_OCCURRENCE_STATUSES = ("posted", "failed", "undone")
 NOTIFICATION_KINDS = ("recurring_posted", "recurring_failed")
+SNAPSHOT_ISSUES = ("", "missing_balance", "missing_price", "overflow")
 
 
 class UserSettings(models.Model):
@@ -46,6 +48,9 @@ class UserSettings(models.Model):
     reporting_currency = models.CharField(max_length=3)
     minor_unit_scale = models.PositiveSmallIntegerField()
     timezone = models.CharField(max_length=64, default=DEFAULT_TIMEZONE, db_default=DEFAULT_TIMEZONE)
+    # Last price round, and last one in which every call succeeded (FR-055); equal after a good round.
+    prices_checked_at = models.DateTimeField(null=True, editable=False)
+    prices_succeeded_at = models.DateTimeField(null=True, editable=False)
 
     class Meta:
         constraints = [models.CheckConstraint(
@@ -209,7 +214,7 @@ class HoldingObservation(models.Model):
 
 
 class PriceObservation(models.Model):
-    """Append-only dated manual unit price in owner's reporting currency (FR-005)."""
+    """Append-only dated unit price, manual or fetched, in owner's reporting currency (FR-005, FR-055)."""
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     asset = models.ForeignKey(Asset, on_delete=models.PROTECT, related_name="prices")
     batch = models.ForeignKey(UpdateBatch, on_delete=models.PROTECT, related_name="prices")
@@ -220,10 +225,12 @@ class PriceObservation(models.Model):
         "self", null=True, editable=False, on_delete=models.PROTECT, related_name="successor",
     )
     reason = models.CharField(max_length=200, blank=True)
+    source = models.CharField(max_length=6, default="manual", db_default="manual", editable=False)  # PRICE_SOURCES
 
     class Meta:
         constraints = [
             models.CheckConstraint(condition=models.Q(unit_price__gt=0), name="price_unit_price_positive"),
+            models.CheckConstraint(condition=models.Q(source__in=list(PRICE_SOURCES)), name="price_known_source"),
             models.UniqueConstraint(
                 fields=["asset", "effective_date"], condition=models.Q(supersedes__isnull=True),
                 name="price_one_root_per_date",
@@ -410,5 +417,124 @@ class Notification(models.Model):
             models.Index(
                 fields=["owner", "-id"],
                 name="notification_owner_newest_idx",
+            ),
+        ]
+
+
+class WealthSnapshot(models.Model):
+    """Append-only wealth of one owner on one date; only a point of the current date gets a newer revision (BR-019)."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    as_of_date = models.DateField()
+    generated_at = models.DateTimeField(editable=False)
+    currency = models.CharField(max_length=3, editable=False)
+    minor_unit_scale = models.PositiveSmallIntegerField(editable=False)
+    calculation_version = models.PositiveSmallIntegerField(editable=False)
+    subtotal_minor = models.BigIntegerField(null=True, editable=False)  # known values; null: above the supported limit
+    unknown_count = models.PositiveIntegerField(editable=False)
+    stale_count = models.PositiveIntegerField(editable=False)
+    source_digest = models.CharField(max_length=64, editable=False)
+    supersedes = models.OneToOneField(
+        "self", null=True, editable=False, on_delete=models.PROTECT, related_name="successor",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "as_of_date"], condition=models.Q(supersedes__isnull=True),
+                name="snapshot_one_root_per_date",
+            ),
+            models.UniqueConstraint(fields=["id", "owner"], name="snapshot_id_owner"),  # composite-FK target
+            models.UniqueConstraint(
+                fields=["id", "owner", "as_of_date"], name="snapshot_chain_key",
+            ),  # composite-FK target: successor keeps owner and date
+            models.CheckConstraint(
+                condition=models.Q(supersedes__isnull=True) | models.Q(supersedes__lt=models.F("id")),
+                name="snapshot_supersedes_older",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(subtotal_minor__isnull=True)
+                | models.Q(subtotal_minor__gte=0, subtotal_minor__lte=MAX_MINOR),
+                name="snapshot_subtotal_range",
+            ),
+        ]
+
+
+class SnapshotLine(models.Model):
+    """Append-only frozen value and sources of one account (and asset) inside a snapshot."""
+    snapshot = models.ForeignKey(WealthSnapshot, on_delete=models.PROTECT, related_name="lines")
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="+")
+    account_name = models.CharField(max_length=100, editable=False)
+    unit = models.CharField(max_length=4, editable=False)  # ACCOUNT_UNITS
+    asset = models.ForeignKey(Asset, null=True, on_delete=models.PROTECT, related_name="+")  # null: cash or no record
+    quantity = ExactDecimalField(max_digits=38, decimal_places=8, null=True, editable=False)
+    unit_price = ExactDecimalField(max_digits=38, decimal_places=8, null=True, editable=False)
+    price_date = models.DateField(null=True, editable=False)
+    value_minor = models.BigIntegerField(null=True, editable=False)
+    observation_date = models.DateField(null=True, editable=False)
+    balance_observation = models.ForeignKey(
+        BalanceObservation, null=True, editable=False, on_delete=models.PROTECT, related_name="+",
+    )
+    holding_observation = models.ForeignKey(
+        HoldingObservation, null=True, editable=False, on_delete=models.PROTECT, related_name="+",
+    )
+    price_observation = models.ForeignKey(
+        PriceObservation, null=True, editable=False, on_delete=models.PROTECT, related_name="+",
+    )
+    stale = models.BooleanField(default=False, editable=False)
+    issue = models.CharField(max_length=15, blank=True, editable=False)  # SNAPSHOT_ISSUES
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["snapshot", "account"], condition=models.Q(asset__isnull=True),
+                name="snapshotline_one_cash_line",
+            ),
+            models.UniqueConstraint(fields=["snapshot", "account", "asset"], name="snapshotline_one_asset_line"),
+            models.CheckConstraint(condition=models.Q(issue__in=SNAPSHOT_ISSUES), name="snapshotline_known_issue"),
+            models.CheckConstraint(
+                condition=models.Q(issue="", value_minor__gte=0, value_minor__lte=MAX_MINOR, value_minor__isnull=False)
+                | (~models.Q(issue="") & models.Q(value_minor__isnull=True)),
+                name="snapshotline_value_or_issue",
+            ),
+            # A composite foreign key with a NULL column checks nothing, so a source always comes with its date.
+            models.CheckConstraint(
+                condition=models.Q(
+                    issue="missing_balance", quantity__isnull=True, observation_date__isnull=True, asset__isnull=True,
+                    balance_observation__isnull=True, holding_observation__isnull=True, price_observation__isnull=True,
+                )
+                | (~models.Q(issue="missing_balance") & models.Q(quantity__isnull=False, observation_date__isnull=False) & (
+                    models.Q(balance_observation__isnull=False, holding_observation__isnull=True, asset__isnull=True,
+                             price_observation__isnull=True)
+                    | models.Q(balance_observation__isnull=True, holding_observation__isnull=False, asset__isnull=False)
+                )),
+                name="snapshotline_one_source",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(price_observation__isnull=True, unit_price__isnull=True, price_date__isnull=True)
+                | models.Q(price_observation__isnull=False, unit_price__isnull=False, price_date__isnull=False),
+                name="snapshotline_price_with_date",
+            ),
+        ]
+
+
+class MovementConfirmation(models.Model):
+    """Append-only owner statement that every money flow between two points is recorded (BR-018).
+
+    It counts only while the digest computed from the current records equals source_digest.
+    """
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    start_snapshot = models.ForeignKey(WealthSnapshot, on_delete=models.PROTECT, related_name="+")
+    end_snapshot = models.ForeignKey(WealthSnapshot, on_delete=models.PROTECT, related_name="+")
+    source_digest = models.CharField(max_length=64, editable=False)
+    confirmed_at = models.DateTimeField(editable=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "start_snapshot", "end_snapshot", "source_digest"], name="confirmation_once",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(start_snapshot=models.F("end_snapshot")), name="confirmation_distinct_snapshots",
             ),
         ]

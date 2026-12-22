@@ -66,6 +66,8 @@ Provisioning prompts for a development-only password twice using hidden input an
 
 Open `http://127.0.0.1:8000`; use `http://localhost:8000` for anything involving the Admin (see below). The launcher forces loopback and development settings, accepts an optional `--port`, and does not run migrations or provision users. Use Ctrl+C to stop it. On later starts, reuse the database path and activate the environment. Reuse the same signing key to retain sessions across restarts.
 
+Prices are entered by hand unless you set `FINANCE_TRACKER_PRICE_PROVIDER=frankfurter` before starting. Opening a page then fetches reference prices of the held currencies and gold at most every 30 minutes. The request carries only currency codes and dates ([DEC-052](DECISION_LOG.md#dec-052-fetched-prices-in-the-mvp)).
+
 Invite-only membership uses three operator commands, run in a shell with the same environment, including `DJANGO_SETTINGS_MODULE`:
 
 ~~~bash
@@ -153,6 +155,7 @@ TASK-022B implements explicit release selection through `DJANGO_SETTINGS_MODULE=
 | `DB_PORT` | Integer from 1 to 65535. Defaults to 5432. |
 | `STATIC_ROOT` | Required dedicated absolute directory for public static assets. Exclude the filesystem root and parent traversal. Keep it separate from secrets and private records. The settings do not create or serve it. |
 | `TRUST_PROXY_HTTPS` | Exactly `true` or `false`, default `false`. Enable only after TASK-020 verifies the private proxy boundary and `X-Forwarded-Proto` handling. |
+| `PRICE_PROVIDER` | Empty, the default, keeps fetched prices off; `frankfurter` turns them on. The server then needs outbound HTTPS to `api.frankfurter.dev`. No key is used. |
 
 `FINANCE_TRACKER_DJANGO_SECRET_KEY_FILE` is the development alternative to the inline signing key. A value and its `_FILE` alternative are mutually exclusive, even if one is blank. Secret files are readable, owner-owned regular UTF-8 files of at most 4096 bytes, inaccessible to group and other users. Modes `0600` and `0400` are supported. Symlinks and special files are rejected. One terminal LF or CRLF is stripped. Protect parent directories as well.
 

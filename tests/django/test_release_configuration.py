@@ -109,6 +109,9 @@ def test_missing_release_inputs_fail_without_development_fallback(run_django, re
     ("DB_PORT", "0"),
     ("DB_PORT", "65536"),
     ("TRUST_PROXY_HTTPS", "PRIVATE-SENTINEL"),
+    ("PRICE_PROVIDER", "PRIVATE-SENTINEL"),
+    ("PRICE_PROVIDER", "Frankfurter"),
+    ("PRICE_PROVIDER", " "),
     ("STATIC_ROOT", "relative-PRIVATE-SENTINEL"),
     ("STATIC_ROOT", "/"),
     ("STATIC_ROOT", "/tmp/../PRIVATE-SENTINEL"),
@@ -135,6 +138,29 @@ assert not development.SESSION_COOKIE_SECURE and not development.CSRF_COOKIE_SEC
 assert development.SECRET_KEY != release.SECRET_KEY
 assert development.DATABASES is not release.DATABASES
 ''', env=release_env)
+
+
+@pytest.mark.parametrize("value", [None, "", "frankfurter"])
+def test_price_provider_is_off_unless_named_and_each_entrypoint_reads_its_own_input(run_django, release_env, value):
+    release, prototype = PREFIX + "PRICE_PROVIDER", "FINANCE_TRACKER_PRICE_PROVIDER"
+    script = """
+import finance_tracker.django_app.settings_common as common
+import finance_tracker.django_app.settings_release as release
+import finance_tracker.django_app.settings as development
+assert common.PRICE_PROVIDER == ""
+print(repr((release.PRICE_PROVIDER, development.PRICE_PROVIDER)))
+"""
+    for name, expected in ((release, (value or "", "")), (prototype, ("", value or ""))):
+        env = release_env if value is None else {**release_env, name: value}
+        assert run_django(script, env=env).stdout.strip() == repr(expected)
+
+
+@pytest.mark.parametrize("value", ["PRIVATE-SENTINEL", "Frankfurter", " "])
+def test_invalid_prototype_price_provider_is_refused_privately(run_django, prototype_env, value):
+    env = {**prototype_env, "FINANCE_TRACKER_PRICE_PROVIDER": value}
+    result = run_django("import finance_tracker.django_app.settings", env=env, success=False)
+    assert result.returncode != 0 and "FINANCE_TRACKER_PRICE_PROVIDER" in result.stderr
+    assert "PRIVATE-SENTINEL" not in result.stdout + result.stderr
 
 
 @pytest.mark.parametrize("host,origin", [

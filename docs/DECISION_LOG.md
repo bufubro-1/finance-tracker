@@ -342,6 +342,24 @@ Remove the exception when a fixed Pillow release is available and locked, or whe
 
 **History (TASK-010).** A point is dated on the day it describes, not the day it was generated; the generation time is recorded separately. After a period without visits, points appear for each day with a recorded balance and for each month end, using only records effective by that day. Nothing is created before the first point, and a saved point of an earlier day never changes. The line chart sits under the donut on Genel Bakış, and a separate **Geçmiş** page holds the table and the comparison of two dates. The navigation keeps four items.
 
+## DEC-052 Fetched prices in the MVP
+
+- **Status** — Accepted owner decision, 2026-12-22, made during preparation of TASK-010. Implementation pending.
+- **Approval and scope** — The owner asked for current API prices inside TASK-010, chose the provider, the refresh interval and the priority below, and approved the requirement, security and baseline changes with the plan.
+- **Related records** — Amends the manual-price rule of [DEC-036](#dec-036-mvp-content-decisions) and the correction reason of [DEC-049](#dec-049-recurring-flow-notification-and-price-preparation-choices). FR-005, FR-055, BR-013, BR-017, BR-025, BR-027, [Security](../SECURITY.md), [MVP content](mvp/MVP.md), [Data Model](design/DATA_MODEL.md), [Project Schedule](planning/PROJECT_SCHEDULE.md).
+
+**Provider.** Prices of USD, EUR, TRY and gold come from the public Frankfurter service, without a key. A request carries only the two currency codes and the dates. Gold per gram is the troy-ounce rate divided by 31.1034768, so it is a reference value and not a jeweller's price. The service has no availability guarantee. Only assets the MVP already offers are fetched; stocks, funds and other assets stay later work.
+
+**Refresh.** Opening a page fetches prices when the last attempt is older than 30 minutes, and **Şimdi güncelle** asks at once. A row is saved only when the price changed. The owner considers 30 minutes a temporary value for the MVP; review it when TASK-032 adds a scheduler. Nothing is fetched while the application is not used.
+
+**Priority.** For the same date a fetched price replaces a manual one, which stays in the price history. A date that has a fetched price takes no manual price. Manual entry remains for dates without a fetched price and while the provider is off or unreachable.
+
+**Independence.** The provider is off unless the operator turns it on. Calculations use only saved prices, so a slow or failed request leaves the page working and changes no figure. Tests use a fake.
+
+**Contributions in another unit.** A movement outside the reporting currency counts at the saved price in effect on its date. Without one, or with one older than 7 days on that date, attribution is unknown.
+
+**Plan.** TASK-010 grows from 6 h to 14 h and the baseline from 312 h to 320 h, or 40 weeks at 8 h/week. Cumulative positions become M-003 198, M-004 224, M-008 260 and M-007 320; the later Gemini package ends at 344 h. Versions do not move.
+
 ## Governance approval evidence
 
 **Phase 3 agent harness, 2026-11-28.** In the dated “Phase 3 — Advanced AI Agent Harness Engineering” owner authorization and review, the owner authorized implementation and later accepted the reviewed eight-file diff. The scope was `AGENTS.md`, `docs/README.md`, and the `AGENT_WORKFLOW.md`, `AI_REVIEW.md`, `CONTEXT_MANAGEMENT.md`, `DELEGATION.md`, `TOOL_POLICY.md`, and `VERIFICATION.md` guides under `docs/agents/`. The owner requested integration and push and separately authorized staging and committing. The original private owner messages support the historical authorization and were checked locally. They were unavailable in the independent review evidence. Git revision `34487113a8c1ef52a538152d1cd17999e309a025` corroborates the file scope and integration.

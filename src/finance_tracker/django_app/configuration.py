@@ -54,6 +54,14 @@ def required(env, name):
     return value
 
 
+def price_provider(env, name):
+    """Empty keeps fetched prices off (DEC-052)."""
+    value = env.get(name, "")
+    if value not in ("", "frankfurter"):
+        invalid(name, "must be empty or exactly frankfurter")
+    return value
+
+
 def host(value):
     """Exact DNS names or IP literals, never URL, port, wildcard or suffix rules."""
     candidate = value[1:-1] if value.startswith("[") and value.endswith("]") else value
@@ -149,6 +157,7 @@ def release_configuration(env):
         "WEBAUTHN_RP_ID": rp_id, "WEBAUTHN_ORIGIN": webauthn_origin,
         "DATABASES": {"default": db}, "STATIC_ROOT": static_root,
         "SECURE_PROXY_SSL_HEADER": ("HTTP_X_FORWARDED_PROTO", "https") if proxy == "true" else None,
+        "PRICE_PROVIDER": price_provider(env, prefix + "PRICE_PROVIDER"),
     }
 
 

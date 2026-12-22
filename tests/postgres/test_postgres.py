@@ -1196,3 +1196,303 @@ with connection.cursor() as c:
     c.execute("select to_regclass('django_app_priceobservation')")
     assert c.fetchone()[0] is not None
 ''')
+
+
+FETCH = RACE + r'''
+import time
+from datetime import timedelta
+from django.test import override_settings
+from finance_tracker.django_app.models import Asset, PriceObservation
+from finance_tracker.django_app.services import record_price, refresh_prices
+override_settings(PRICE_PROVIDER="frankfurter").enable()
+FETCH_RATES = "finance_tracker.django_app.price_provider.fetch_rates"
+a = user("a")
+set_reporting_currency(a, "TRY")
+account(a, "Euro", "10.00", "EUR")
+eur = Asset.objects.get(owner=a, currency="EUR")
+def prices():
+    return list(PriceObservation.objects.filter(owner=a).order_by("pk").values_list("unit_price", "source", "reason"))
+def round_times():
+    row = UserSettings.objects.get(owner=a)
+    return row.prices_checked_at, row.prices_succeeded_at
+def blocked():
+    with connection.cursor() as c:
+        c.execute("select pg_stat_clear_snapshot()")  # a transaction otherwise keeps its first view of activity
+        c.execute("select count(*) from pg_stat_activity where datname=current_database() and wait_event_type='Lock'")
+        return c.fetchone()[0]
+'''
+
+
+def test_two_refreshes_that_claim_at_the_same_moment_make_one_round(migrated, run_pg):
+    run_pg(migrated, FETCH + r'''
+calls = []
+def fetch(base, quote, start, end):
+    calls.append(connection.in_atomic_block)
+    return {TODAY: Decimal("45")}
+with patch(FETCH_RATES, fetch):
+    # Both have read the settings and wait on the claim when the row is released.
+    with transaction.atomic():
+        UserSettings.objects.select_for_update().get(owner=a)
+        threads = [in_thread(lambda: refresh_prices(a, clock=clock)) for _ in range(2)]
+        deadline = time.time() + 15
+        while blocked() < 2:
+            assert time.time() < deadline, [box for _, box in threads]
+            time.sleep(0.05)
+    [thread.join(30) for thread, _ in threads]
+assert calls == [False], calls
+assert sorted(box["value"] for _, box in threads) == ["recent", "saved"], threads
+assert prices() == [(Decimal("45"), "api", "")] and round_times() == (NOW, NOW)
+''')
+
+
+def test_no_lock_is_held_during_the_call_and_the_fetched_price_wins(migrated, run_pg):
+    run_pg(migrated, FETCH + r'''
+started, release, calls = threading.Event(), threading.Event(), []
+def fetch(base, quote, start, end):
+    calls.append(connection.in_atomic_block)
+    started.set()
+    assert release.wait(30)
+    return {TODAY: Decimal("45")}
+with patch(FETCH_RATES, fetch):
+    thread, box = in_thread(lambda: refresh_prices(a, clock=clock))
+    assert started.wait(15)
+    # While the call is still open: another tab makes no call, and a manual price for the same date is accepted.
+    assert refresh_prices(a, clock=clock) == "recent"
+    with connection.cursor() as c:
+        c.execute("SET lock_timeout = '3s'")
+    record_price(a, asset_id=eur.pk, expected_latest_id=0, unit_price="44", effective_date=TODAY,
+                 submission_key=uuid4(), clock=clock)
+    release.set(); thread.join(30)
+assert box["value"] == "saved" and calls == [False], (box, calls)
+assert prices() == [(Decimal("44"), "manual", ""), (Decimal("45"), "api", "API fiyatı")]
+assert round_times() == (NOW, NOW)
+''')
+
+
+def test_a_round_that_was_overtaken_waits_for_the_lock_and_then_writes_nothing(migrated, run_pg):
+    run_pg(migrated, FETCH + r'''
+newer = NOW + timedelta(seconds=61)
+started, release, answers = threading.Event(), threading.Event(), {}
+def fetch(base, quote, start, end):
+    if threading.current_thread() is not threading.main_thread():
+        started.set()
+        assert release.wait(30)
+        return {TODAY: Decimal("45")}
+    return {TODAY: Decimal("46")}
+with patch(FETCH_RATES, fetch):
+    thread, box = in_thread(lambda: refresh_prices(a, clock=clock))
+    assert started.wait(15)
+    # The newer round has claimed and holds the asset lock; the older one must look again after it gets the lock.
+    with transaction.atomic():
+        Asset.objects.select_for_update().get(pk=eur.pk)
+        release.set()
+        deadline = time.time() + 15
+        while not blocked():
+            assert time.time() < deadline, box
+            time.sleep(0.05)
+        assert UserSettings.objects.filter(owner=a).update(prices_checked_at=newer) == 1
+    thread.join(30)
+assert box["value"] == "recent" and prices() == [] and round_times() == (newer, None), box
+with patch(FETCH_RATES, return_value={TODAY: Decimal("46")}):
+    assert refresh_prices(a, clock=lambda: newer + timedelta(hours=1)) == "saved"
+assert prices() == [(Decimal("46"), "api", "")]
+''')
+
+
+def test_price_source_integrity_and_migration_0011_with_rows(migrated, run_pg):
+    run_pg(migrated, FETCH + r'''
+from django.core.management import call_command
+record_price(a, asset_id=eur.pk, expected_latest_id=0, unit_price="44.12345678", effective_date=TODAY,
+             submission_key=uuid4(), clock=clock)
+with patch(FETCH_RATES, return_value={TODAY: Decimal("45")}):
+    assert refresh_prices(a, clock=clock) == "saved"
+batch = PriceObservation.objects.filter(owner=a).first().batch
+SOURCE_INSERT = ("INSERT INTO django_app_priceobservation "
+                 "(owner_id, asset_id, batch_id, unit_price, effective_date, recorded_at, reason, source) "
+                 "VALUES (%s,%s,%s,1,%s,now(),'',%s)")
+raw_fails("price_known_source", SOURCE_INSERT, (a.pk, eur.pk, batch.pk, "2026-12-01", "other"))
+def columns():
+    with connection.cursor() as c:
+        c.execute("select id, unit_price, effective_date, recorded_at, supersedes_id, reason "
+                  "from django_app_priceobservation order by id")
+        return c.fetchall()
+def append_only():
+    raw_fails("append-only", "UPDATE django_app_priceobservation SET reason='x'")
+    raw_fails("append-only", "DELETE FROM django_app_priceobservation")
+    raw_fails("append-only", "TRUNCATE django_app_priceobservation CASCADE")
+before = columns()
+append_only()
+call_command("migrate", "django_app", "0010", interactive=False, verbosity=0)
+assert columns() == before
+append_only()
+call_command("migrate", interactive=False, verbosity=0)
+assert columns() == before
+append_only()
+# Rows written before 0011 count as manual, and so does an insert that names no source.
+assert {source for _, source, _ in prices()} == {"manual"} and round_times() == (None, None)
+''')
+
+
+SNAPSHOT = RACE + r'''
+import time
+from datetime import timedelta
+from finance_tracker.django_app import services
+from finance_tracker.django_app.models import (
+    Asset, HoldingObservation, MovementConfirmation, PriceObservation, SnapshotLine, WealthSnapshot)
+from finance_tracker.django_app.services import (
+    HoldingChange, capture_snapshots, compare_snapshots, confirm_interval, record_money_flow, record_price)
+def wealth(name):
+    """100.00 TRY and 10 EUR x 45 = 550.00 on 10 December."""
+    owner = user(name)
+    set_reporting_currency(owner, "TRY")
+    cash, euro = account(owner, "TL", "100.00", "TRY"), account(owner, "Euro", "10.00", "EUR")
+    eur = Asset.objects.get(owner=owner, currency="EUR")
+    record_price(owner, asset_id=eur.pk, expected_latest_id=0, unit_price="45", effective_date=TODAY,
+                 submission_key=uuid4(), clock=clock)
+    return owner, cash, euro, eur
+def subtotals(owner):
+    return list(WealthSnapshot.objects.filter(owner=owner).order_by("pk").values_list("as_of_date", "subtotal_minor"))
+'''
+
+
+def test_a_commit_between_two_queries_of_a_capture_cannot_mix_versions(migrated, run_pg):
+    run_pg(migrated, SNAPSHOT + r'''
+def capture_with_a_commit_inside(name, isolation, table, write):
+    owner, *rest = wealth(name)
+    fired = []
+    def between(execute, sql, params, many, context):
+        if sql.startswith("SET TRANSACTION"):
+            sql = sql.replace("REPEATABLE READ", isolation)
+        elif f'FROM "django_app_{table}"' in sql and not fired:
+            thread, box = in_thread(lambda: write(owner, *rest))
+            thread.join(30)
+            fired.append(box["value"])
+        return execute(sql, params, many, context)
+    with connection.execute_wrapper(between):
+        capture_snapshots(owner, clock=clock)
+    assert len(fired) == 1 and not isinstance(fired[0], Exception), fired
+    return owner
+def exchange(owner, cash, euro, eur):
+    """One commit moves 50 TRY into 1 EUR after the capture read the cash and before it reads the holdings."""
+    return record_balance_update(owner, changes=[
+        BalanceChange(cash.pk, 1, "50.00", TODAY, "Düzeltme"),
+        BalanceChange(euro.pk, 1, None, TODAY, "Düzeltme", (HoldingChange(eur.pk, "11"),)),
+    ], submission_key=uuid4(), clock=clock)
+def reprice(owner, cash, euro, eur):
+    latest = PriceObservation.objects.get(asset=eur).pk
+    return record_price(owner, asset_id=eur.pk, expected_latest_id=latest, unit_price="46", effective_date=TODAY,
+                        submission_key=uuid4(), clock=clock)
+# The account rows changed meanwhile, so PostgreSQL refuses the stale point; the next read saves the new state.
+owner = capture_with_a_commit_inside("a", "REPEATABLE READ", "holdingobservation", exchange)
+assert subtotals(owner) == [], subtotals(owner)
+capture_snapshots(owner, clock=clock)
+assert subtotals(owner) == [(TODAY, 54500)]  # 50 + 11 x 45
+# The same steps with the default isolation save a total that never existed: 100 + 11 x 45.
+owner = capture_with_a_commit_inside("b", "READ COMMITTED", "holdingobservation", exchange)
+assert subtotals(owner) == [(TODAY, 59500)], subtotals(owner)
+# A price commit touches no account: the point keeps the one state it started with, and the next read revises it.
+owner = capture_with_a_commit_inside("c", "REPEATABLE READ", "priceobservation", reprice)
+assert subtotals(owner) == [(TODAY, 55000)], subtotals(owner)
+capture_snapshots(owner, clock=clock)
+assert subtotals(owner) == [(TODAY, 55000), (TODAY, 56000)]  # 100 + 10 x 46
+''')
+
+
+def test_two_concurrent_captures_leave_one_point(migrated, run_pg):
+    run_pg(migrated, SNAPSHOT + r'''
+owner, cash, *_ = wealth("a")
+def both(when):
+    """Both transactions have read everything before either one inserts."""
+    ready, inserts = threading.Barrier(2, timeout=30), []
+    def meet(execute, sql, params, many, context):
+        if sql.startswith('INSERT INTO "django_app_wealthsnapshot"'):
+            inserts.append(1)
+            ready.wait()
+        return execute(sql, params, many, context)
+    def job():
+        with connection.execute_wrapper(meet):
+            return capture_snapshots(owner, clock=when)
+    assert race([job, job]) == [None, None] and len(inserts) == 2
+both(clock)
+assert subtotals(owner) == [(TODAY, 55000)] and SnapshotLine.objects.count() == 2
+# The same for a new revision of today, and for several dates at once after an absence over a month end.
+record_money_flow(owner, account_id=cash.pk, expected_version=1, direction="add", amount="1.00", submission_key=uuid4(), clock=clock)
+both(clock)
+assert subtotals(owner) == [(TODAY, 55000), (TODAY, 55100)] and SnapshotLine.objects.count() == 4
+later = lambda: datetime(2027, 1, 20, 12, 0, tzinfo=timezone.utc)
+both(later)
+assert subtotals(owner)[2:] == [(date(2026, 12, 31), 55100), (date(2027, 1, 20), 55100)] and SnapshotLine.objects.count() == 8
+# A duplicate line is a defect, not a lost race: it must not end the history in silence.
+real = services._new_snapshot
+def doubled(*args, **kwargs):
+    snapshot, lines = real(*args, **kwargs)
+    return snapshot, lines + [SnapshotLine(**{f.name: getattr(lines[0], f.name) for f in SnapshotLine._meta.concrete_fields if f.name not in ("id", "snapshot")})]
+with patch("finance_tracker.django_app.services._new_snapshot", doubled):
+    rejects(lambda: capture_snapshots(owner, clock=lambda: datetime(2027, 1, 21, 12, 0, tzinfo=timezone.utc)), IntegrityError, "snapshotline_one_cash_line")
+assert len(subtotals(owner)) == 4
+# A capture inside a caller's transaction would run at the wrong isolation level.
+def nested():
+    with transaction.atomic():
+        capture_snapshots(owner, clock=clock)
+rejects(nested, RuntimeError)
+''')
+
+
+def test_history_is_append_only_same_owner_and_migration_0012_reapplies(migrated, run_pg):
+    run_pg(migrated, SNAPSHOT + r'''
+from django.core.management import call_command
+owner, cash, euro, eur = wealth("a"); other, other_cash, other_euro, other_eur = wealth("b")
+next_day = lambda: NOW + timedelta(days=1)
+for who in (owner, other):
+    capture_snapshots(who, clock=clock); capture_snapshots(who, clock=next_day)
+start, end = TODAY, TODAY + timedelta(days=1)
+def confirm():
+    digest = compare_snapshots(owner, start=start, end=end, clock=next_day)["digest"]
+    return confirm_interval(owner, start=start, end=end, expected_digest=digest, clock=next_day)
+rows = race([confirm, confirm])  # a double click
+assert rows[0].pk == rows[1].pk and MovementConfirmation.objects.count() == 1, rows
+assert compare_snapshots(owner, start=start, end=end, clock=next_day)["attribution"].residual_minor == 0
+
+for table in ("wealthsnapshot", "snapshotline", "movementconfirmation"):
+    raw_fails("append-only", f"UPDATE django_app_{table} SET id = id")
+    raw_fails("append-only", f"DELETE FROM django_app_{table}")
+    raw_fails("append-only", f"TRUNCATE django_app_{table} CASCADE")
+
+def copy(table, source, **changes):
+    """Insert a copy of a row with some columns replaced, past the services."""
+    with connection.cursor() as c:
+        c.execute("select column_name from information_schema.columns where table_name=%s and column_name<>'id' order by ordinal_position", [table])
+        names = [name for name, in c.fetchall()]
+    return (f"INSERT INTO {table} ({', '.join(names)}) SELECT {', '.join('%s' if n in changes else n for n in names)} FROM {table} WHERE id=%s",
+            [changes[n] for n in names if n in changes] + [source])
+SNAP, LINE, CONF = "django_app_wealthsnapshot", "django_app_snapshotline", "django_app_movementconfirmation"
+first, last = WealthSnapshot.objects.filter(owner=owner).order_by("pk")
+theirs = WealthSnapshot.objects.filter(owner=other).order_by("pk").first()
+cash_line = SnapshotLine.objects.get(snapshot=first, account=cash); held_line = SnapshotLine.objects.get(snapshot=first, account=euro)
+raw_fails("snapshot_one_root_per_date", *copy(SNAP, first.pk))
+raw_fails("snapshot_supersedes_same_chain", *copy(SNAP, first.pk, supersedes_id=theirs.pk))
+raw_fails("snapshot_supersedes_same_chain", *copy(SNAP, last.pk, supersedes_id=first.pk))  # another date
+with connection.cursor() as c:  # an empty point, so the line copies meet no unique rule first
+    c.execute(*copy(SNAP, first.pk, as_of_date=date(2026, 1, 1)))
+empty = WealthSnapshot.objects.get(owner=owner, as_of_date=date(2026, 1, 1)).pk
+raw_fails("snapshotline_snapshot_same_owner", *copy(LINE, cash_line.pk, snapshot_id=theirs.pk))
+raw_fails("snapshotline_account_same_owner", *copy(LINE, cash_line.pk, snapshot_id=empty, account_id=other_cash.pk))
+raw_fails("snapshotline_asset_same_owner", *copy(LINE, held_line.pk, snapshot_id=empty, asset_id=other_eur.pk))
+raw_fails("snapshotline_balance_same_source", *copy(LINE, cash_line.pk, snapshot_id=empty, balance_observation_id=BalanceObservation.objects.get(account=other_cash).pk))
+raw_fails("snapshotline_holding_same_source", *copy(LINE, held_line.pk, snapshot_id=empty, holding_observation_id=HoldingObservation.objects.get(account=other_euro).pk))
+raw_fails("snapshotline_price_same_source", *copy(LINE, held_line.pk, snapshot_id=empty, price_observation_id=PriceObservation.objects.get(asset=other_eur).pk))
+raw_fails("confirmation_start_same_owner", *copy(CONF, rows[0].pk, start_snapshot_id=theirs.pk))
+raw_fails("confirmation_end_same_owner", *copy(CONF, rows[0].pk, end_snapshot_id=theirs.pk))
+raw_fails("confirmation_once", *copy(CONF, rows[0].pk))
+with connection.cursor() as c:
+    c.execute(*copy(LINE, cash_line.pk, snapshot_id=empty)); c.execute(*copy(LINE, held_line.pk, snapshot_id=empty))
+
+before = [list(model.objects.order_by("pk").values()) for model in (Account, BalanceObservation, HoldingObservation, PriceObservation)]
+call_command("migrate", "django_app", "0011", interactive=False, verbosity=0)
+with connection.cursor() as c:
+    c.execute("select count(*) from pg_tables where tablename in (%s,%s,%s)", [SNAP, LINE, CONF]); assert c.fetchone()[0] == 0
+call_command("migrate", interactive=False, verbosity=0)
+assert [list(model.objects.order_by("pk").values()) for model in (Account, BalanceObservation, HoldingObservation, PriceObservation)] == before
+assert WealthSnapshot.objects.count() == 0
+capture_snapshots(owner, clock=clock); raw_fails("append-only", f"DELETE FROM {SNAP}")
+''')

@@ -99,6 +99,16 @@ p { max-width: 65ch; overflow-wrap: anywhere; }
 .donut-total { font-size: clamp(1.4rem, 10cqw, 2.1rem); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
 .donut-total.total-lg { font-size: clamp(1.2rem, 7cqw, 1.7rem); }
 .donut-total.total-xl { font-size: clamp(.7rem, 4.2cqw, 1.1rem); }
+.line-wrap { position: relative; width: 100%; }
+.line-wrap canvas { display: none; }
+.line-wrap.ready { height: 240px; margin-bottom: 1rem; }
+.line-wrap.ready canvas { display: block; }
+.line-wrap:not(.ready) ~ .line-note { display: none; }
+.history-card { max-width: none; }
+#karsilastirma h3 { margin-top: 1.5rem; }
+.compare-list { margin: 0 0 1rem; }
+.compare-list dt { font-weight: 400; color: var(--ft-muted); }
+.compare-list dd { margin: 0 0 .6rem; font-size: 1.1rem; font-weight: 700; overflow-wrap: anywhere; }
 .unknown-note { color: var(--ft-muted); font-size: .9rem; }
 .donut-wrap:not(.ready) ~ .unknown-note { display: none; }
 .swatch { display: inline-block; width: .8rem; height: .8rem; margin-right: .5rem; border-radius: 3px; vertical-align: -1px; border: 1px solid var(--ft-border-strong); }
@@ -120,6 +130,7 @@ p { max-width: 65ch; overflow-wrap: anywhere; }
 .price-history td:nth-child(2) { overflow-wrap: anywhere; }
 .price-history tbody th { min-width: 5.6rem; }
 /* Narrow screens: date and status stay as narrow as their words allow, the exact price gets the rest. */
+.wealth-table .badge-stale { margin-left: 0; padding: .1rem .4rem; }
 @media (max-width: 575.98px) { .price-history :is(th, td):not(:nth-child(2)) { width: 1%; } }
 .overview-table { text-align: left; }
 .overview-table summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: .5rem; list-style: none; font-weight: 600; }
@@ -186,5 +197,9 @@ p { max-width: 65ch; overflow-wrap: anywhere; }
 .overview-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem 1rem; margin: 1rem 0; }
 .account-valuation { text-align: right; }
 .account-valuation p { margin: 0; }
+.price-refresh { max-width: 40rem; margin-bottom: 1.25rem; }
+.price-refresh .muted { margin: 0; }
+.price-refresh > .muted { margin-top: .5rem; }
+.price-refresh [role="status"] { margin: 0 0 1rem; }
 .price-cards { display: grid; gap: 1.25rem; max-width: 40rem; }
 .pagination-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem 1rem; margin-top: 1rem; }

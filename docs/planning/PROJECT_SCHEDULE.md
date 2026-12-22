@@ -1,6 +1,6 @@
 # Finance Tracker — Project Schedule
 
-Status: **Owner-approved planning baseline DEC-025**, documented 2026-11-05, **extended by DEC-039** on 2026-12-09  and **DEC-040** and **DEC-041** on 2026-12-10 and **DEC-044** on 2026-12-13 and **DEC-048** on 2026-12-20: **312 remaining development hours / 39 weeks at 8 hours/week**, including a **16-hour Early Working Prototype**. No calendar start/deadline is approved. M-009 is Completed — Accepted; all later milestones remain incomplete. See the [M-009 closure record](../testing/M-009_CLOSURE.md). The approved 264-hour DEC-025 baseline is preserved inside it: 16 hours allocated to accepted prototype leaves and 248 hours originally allocated after M-009, including TASK-022B's separately accepted 8 hours at current main `a338168`. DEC-039 adds 12 hours for TASK-039 and TASK-040. DEC-040 adds 16 hours for TASK-041 and TASK-042. DEC-041 adds 6 hours for TASK-043. DEC-044 re-estimates TASK-004A2 from 2 to 8 hours. These are baseline allocations, not current remaining or measured actual effort. Existing TASK-001 acceptance is historical and excluded from remaining effort.
+Status: **Owner-approved planning baseline DEC-025**, documented 2026-11-05, **extended by DEC-039** on 2026-12-09  and **DEC-040** and **DEC-041** on 2026-12-10 and **DEC-044** on 2026-12-13 and **DEC-048** on 2026-12-20 and **DEC-052** on 2026-12-22: **320 remaining development hours / 40 weeks at 8 hours/week**, including a **16-hour Early Working Prototype**. No calendar start/deadline is approved. M-009 is Completed — Accepted; all later milestones remain incomplete. See the [M-009 closure record](../testing/M-009_CLOSURE.md). The approved 264-hour DEC-025 baseline is preserved inside it: 16 hours allocated to accepted prototype leaves and 248 hours originally allocated after M-009, including TASK-022B's separately accepted 8 hours at current main `a338168`. DEC-039 adds 12 hours for TASK-039 and TASK-040. DEC-040 adds 16 hours for TASK-041 and TASK-042. DEC-041 adds 6 hours for TASK-043. DEC-044 re-estimates TASK-004A2 from 2 to 8 hours. DEC-048 adds 8 hours for TASK-044. DEC-052 re-estimates TASK-010 from 6 to 14 hours. These are baseline allocations, not current remaining or measured actual effort. Existing TASK-001 acceptance is historical and excluded from remaining effort.
 
 Intended later deployment: Raspberry Pi 5 (8 GB), CasaOS, Docker Compose and Cloudflare Tunnel with HTTPS. Compatibility assessment and authorized infrastructure/recovery rehearsal remain TASK-024/020 work, after the early local prototype.
 
@@ -12,7 +12,7 @@ Intended later deployment: Raspberry Pi 5 (8 GB), CasaOS, Docker Compose and Clo
 | Authentication, invitations, roles and Admin MFA | 48 |
 | Design port | 12 |
 | PostgreSQL observations and ownership | 20 |
-| Rules, account updates, movements, valuation and history | 42 |
+| Rules, account updates, movements, valuation and history | 50 |
 | Account money flow and notifications | 22 |
 | Single-unit accounts and first-run setup (DEC-048) | 8 |
 | Goals | 12 |
@@ -22,7 +22,7 @@ Intended later deployment: Raspberry Pi 5 (8 GB), CasaOS, Docker Compose and Clo
 | System verification | 24 |
 | Deployment rehearsal and release documentation | 36 |
 
-Prototype allocation: TASK-022A 8 h + TASK-025A 4 h + TASK-004A1 4 h =16 h, already in the packages above. Prototype 16 + subsequent work 248 + design port 12 + account money flow and notifications 22 + TASK-004A2 re-estimate 6 + single-unit accounts 8 =312 h. No parent/rollup, deferred task or later Gemini task is added. Uncertainty range **224–336 h / 28–42 weeks**; dependency/provider/hardware waits can increase elapsed time. Re-estimate after prototype and compatibility evidence; keep safeguards and seek approval for a changed baseline.
+Prototype allocation: TASK-022A 8 h + TASK-025A 4 h + TASK-004A1 4 h =16 h, already in the packages above. Prototype 16 + subsequent work 248 + design port 12 + account money flow and notifications 22 + TASK-004A2 re-estimate 6 + single-unit accounts 8 + TASK-010 re-estimate 8 =320 h. No parent/rollup, deferred task or later Gemini task is added. Uncertainty range **224–336 h / 28–42 weeks**; dependency/provider/hardware waits can increase elapsed time. Re-estimate after prototype and compatibility evidence; keep safeguards and seek approval for a changed baseline.
 
 | Milestone | Outcome | Remaining cumulative hours | Elapsed weeks at 8 h/week |
 |---|---|---|---|
@@ -30,12 +30,12 @@ Prototype allocation: TASK-022A 8 h + TASK-025A 4 h + TASK-004A1 4 h =16 h, alre
 | M-001 | Full secure foundation | 118 | 14.75 |
 | M-002 | Savings updates, classification and account money flow | 166 | 20.75 |
 | M-001A | Wealth dashboard and basic recovery | 182 | 22.75 |
-| M-003 | Historical wealth snapshots | 190 | 23.75 |
-| M-004 | Functional core | 216 | 27 |
-| M-008 | Monthly reporting and reminders | 252 | 31.5 |
-| M-007 | Initial release | 312 | 39 |
+| M-003 | Historical wealth snapshots | 198 | 24.75 |
+| M-004 | Functional core | 224 | 28 |
+| M-008 | Monthly reporting and reminders | 260 | 32.5 |
+| M-007 | Initial release | 320 | 40 |
 
-M-009 is the new early prototype; M-008 is the new report milestone. M-005 remains the later Gemini milestone, 24 further hours after M-007 if separately selected/authorized (336 remaining hours total including that later package). M-006's Telegram commitment is withdrawn; its ID is not reused.
+M-009 is the new early prototype; M-008 is the new report milestone. M-005 remains the later Gemini milestone, 24 further hours after M-007 if separately selected/authorized (344 remaining hours total including that later package). M-006's Telegram commitment is withdrawn; its ID is not reused.
 
 ## Executable serial baseline
 
@@ -66,18 +66,18 @@ One developer, eight hours/week; logical independence does not create extra capa
 | TASK-008A | 3.1.1 | 6 | TASK-004B, TASK-002 | 172 |
 | TASK-007A | 2.4.1 | 10 | TASK-003, TASK-008A | 182 |
 | TASK-008B | 3.1.2 | 2 | TASK-008A, TASK-028 | 184 |
-| TASK-010 | 3.3 | 6 | TASK-008B, TASK-028 | 190 |
-| TASK-011 | 4.1 | 4 | TASK-008A | 194 |
-| TASK-029 | 4.4 | 4 | TASK-011, TASK-003 | 198 |
-| TASK-013 | 4.3 | 4 | TASK-029, TASK-002 | 202 |
-| TASK-030 | 4.5 | 8 | TASK-025B, TASK-003 | 210 |
-| TASK-007B | 2.4.2 | 6 | TASK-007A, TASK-010, TASK-029, TASK-030 | 216 |
-| TASK-031 | 6.4 | 14 | TASK-010, TASK-013, TASK-030, TASK-007B | 230 |
-| TASK-032 | 6.5 | 12 | TASK-031 | 242 |
-| TASK-033 | 6.6 | 10 | TASK-032, TASK-025B | 252 |
-| TASK-019 | 7.1 | 24 | TASK-007B, TASK-013, TASK-030, TASK-033, TASK-043, TASK-023, TASK-027 | 276 |
-| TASK-020 | 7.2 | 24 | TASK-019, TASK-024 | 300 |
-| TASK-021 | 7.3 | 12 | TASK-020 | 312 |
+| TASK-010 | 3.3 | 14 | TASK-008B, TASK-028 | 198 |
+| TASK-011 | 4.1 | 4 | TASK-008A | 202 |
+| TASK-029 | 4.4 | 4 | TASK-011, TASK-003 | 206 |
+| TASK-013 | 4.3 | 4 | TASK-029, TASK-002 | 210 |
+| TASK-030 | 4.5 | 8 | TASK-025B, TASK-003 | 218 |
+| TASK-007B | 2.4.2 | 6 | TASK-007A, TASK-010, TASK-029, TASK-030 | 224 |
+| TASK-031 | 6.4 | 14 | TASK-010, TASK-013, TASK-030, TASK-007B | 238 |
+| TASK-032 | 6.5 | 12 | TASK-031 | 250 |
+| TASK-033 | 6.6 | 10 | TASK-032, TASK-025B | 260 |
+| TASK-019 | 7.1 | 24 | TASK-007B, TASK-013, TASK-030, TASK-033, TASK-043, TASK-023, TASK-027 | 284 |
+| TASK-020 | 7.2 | 24 | TASK-019, TASK-024 | 308 |
+| TASK-021 | 7.3 | 12 | TASK-020 | 320 |
 
 ## Milestone acceptance and admission gates
 
@@ -85,17 +85,17 @@ One developer, eight hours/week; logical independence does not create extra capa
 - **M-001:** Finish remaining foundation, identity, MFA, financial rules and PostgreSQL ownership foundation. Includes the four account hours already shown, so the DEC-025 target was 106 h rather than the previous proposal's 102 h; the DEC-039 design port moves it to 118 h. No recovery or real-data admission is inferred.
 - **M-001A:** W1-01–W1-04 at 182 h: synthetic wealth dashboard, exact dated values/warnings, atomic owned updates and basic validated PostgreSQL recovery.
 - **M-002/M-003:** Savings classification/unknown attribution and single-unit accounts and account money flow at 166 h (before M-001A under DEC-040; DEC-048 adds TASK-044), then immutable comparable wealth history. Detailed expense/trade ledgers are not prerequisites.
-- **M-004:** Linked goals, indicative projections, optional profile, owned CSV and expanded recovery at 216 h.
-- **M-008:** Immutable prior-month reports, configurable scheduling and generic reminder email at 252 h; no fresh-user-input or successful-email prerequisite to generation.
-- **M-007:** All mandatory MVP requirements and real-data admission gates have evidence, deployment/recovery rehearsal and owner acceptance at 312 h. Real users/sensitive data and deployment each still require applicable separate authorization. All earlier work remains synthetic.
+- **M-004:** Linked goals, indicative projections, optional profile, owned CSV and expanded recovery at 224 h.
+- **M-008:** Immutable prior-month reports, configurable scheduling and generic reminder email at 260 h; no fresh-user-input or successful-email prerequisite to generation.
+- **M-007:** All mandatory MVP requirements and real-data admission gates have evidence, deployment/recovery rehearsal and owner acceptance at 320 h. Real users/sensitive data and deployment each still require applicable separate authorization. All earlier work remains synthetic.
 
 ## Editable relative-week Gantt
 
-Synthetic anchor `2001-01-01` is rendering data only. Bars represent elapsed spacing at 8 effort hours/week: 14d=16 effort hours, 2142h=102 effort hours, 336h=16 effort hours, 714h=34 effort hours, 1008h=48 effort hours, 756h=36 effort hours and 1260h=60 effort hours. Total spacing is 273 days /39 weeks; these durations are not developer-hour estimates. Tables above control interpretation.
+Synthetic anchor `2001-01-01` is rendering data only. Bars represent elapsed spacing at 8 effort hours/week: 14d=16 effort hours, 2142h=102 effort hours, 336h=16 effort hours, 882h=42 effort hours, 1008h=48 effort hours, 756h=36 effort hours and 1260h=60 effort hours. Total spacing is 280 days /40 weeks; these durations are not developer-hour estimates. Tables above control interpretation.
 
 ```mermaid
 gantt
-    title Finance Tracker - approved prototype-first 312-hour planning baseline
+    title Finance Tracker - approved prototype-first 320-hour planning baseline
     dateFormat YYYY-MM-DD
     axisFormat W%W
     tickInterval 1week
@@ -110,7 +110,7 @@ gantt
     M-002 money flow :milestone, g, after flow, 0d
     Wealth and basic recovery - 16 hours :wealth, after flow, 336h
     M-001A dashboard :milestone, w, after wealth, 0d
-    Remaining core - 34 hours :core, after wealth, 714h
+    Remaining core - 42 hours :core, after wealth, 882h
     M-004 core :milestone, c, after core, 0d
     section Reporting and release
     Reports and reminders - 36 hours :report, after core, 756h
