@@ -656,6 +656,14 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Expected result:** The step appears once and can be skipped; the chosen currency locks after the first record. Each account holds only its unit; other units, coins, karats and unit changes are refused without writing. Non-reporting-currency accounts show their own amount and stay unknown in the total. Labels do not repeat the currency in every field.
 - **Status:** Executed for [TASK-044](TASK-044_REVIEW.md) — Passed; owner accepted 2026-12-20.
 
+### TC-079 — Fetched prices
+
+- **Level / release:** Integration / MVP.
+- **Requirements:** FR-055, FR-005.
+- **Setup and steps:** With a fake provider and fixed clocks, open pages before and after 30 minutes, ask for a refresh, return changed, equal, invalid, late and missing rates, and enter a manual price for a fetched date.
+- **Expected result:** One round per interval; only valid rates of the exact date are saved, with their source; a fetched price supersedes a manual one; failures leave pages working on saved prices; requests carry only currency codes and dates.
+- **Status:** Planned — Not Executed.
+
 ## Verification and regressions
 
 Use this plan to select cases, fixtures, environments and verification evidence for the scoped change. Use the [testing guide](TESTING.md) for local commands and the [Definition of Done](../DEFINITION_OF_DONE.md) to report completion evidence. Identify the affected acceptance criterion and the scenario or subset exercised.

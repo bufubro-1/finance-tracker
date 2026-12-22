@@ -24,6 +24,7 @@ Finance Tracker is in prototype development. There is no supported production re
 - Real users or sensitive data require release acceptance for authentication, authorization, Admin MFA, privacy, PostgreSQL integrity, recovery, and system and deployment verification.
 - Private-origin ingress and the reviewed HTTPS Tunnel are release design requirements. The application MUST NOT expose the database, CasaOS management UI, or Docker socket.
 - Keep reminder messages generic and addressed only to the intended verified User under an approved schedule. Exclude financial details, attachments, and bearer report access.
+- The only outbound application request is the optional price fetch of [DEC-052](docs/DECISION_LOG.md#dec-052-fetched-prices-in-the-mvp): HTTPS to one fixed host, off by default, carrying only currency codes and dates. It MUST NOT carry amounts, holdings, account names or identifiers.
 - Later Gemini use requires one-call consent for the exact minimized payload and question. Keep provider requests outside authoritative financial writes.
 
 Read the [Charter](docs/CHARTER.md), [Decision Log](docs/DECISION_LOG.md), [requirements](docs/requirements/SRS.md), and [approved architecture](docs/design/ARCHITECTURE.md) for the full controls and release gates.
