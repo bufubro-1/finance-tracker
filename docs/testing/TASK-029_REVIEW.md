@@ -32,7 +32,7 @@ No new dependency.
 | Concurrency on PostgreSQL | PASSED | Two goals race for one account: one wins, the other gets a normal error. Closing against linking leaves no open link. |
 | Backup and restore | PASSED | The recovery fixture now holds a goal with a linked account per owner, so the existing round trip covers both tables. |
 | Mutations by the orchestrator | PASSED | 17 of 18 caught: closing, archive, unknown and old values, ownership, replay, stale versions, taken accounts, overflow, rounding, refused forms. The survivor changes nothing: it drops a second owner filter that the goal, the account and the foreign keys already enforce. |
-| Browser check | PASSED | Signed in on the loopback prototype in Chromium with synthetic data, together with [TASK-013](TASK-013_REVIEW.md): 320, 375 and 1024 px, light and dark, without sideways scrolling or console errors. |
+| Browser check | PASSED | Signed in on the loopback prototype in Chromium with synthetic data and the price provider off. The goal pages at 320 and 1024 px in light and dark and at 375 px in dark, and the overview at 320 px dark and 375 px light: no sideways scrolling, no console errors. Releasing and linking an account, a withdrawal that lowers the progress, and an archived account that stops counting and counts again after unarchiving worked. |
 
 No existing assertion changed. The route lists in `test_admin.py` gained one route.
 
@@ -41,6 +41,7 @@ No existing assertion changed. The route lists in `test_admin.py` gained one rou
 | Round | Reviewer | Outcome |
 |---|---|---|
 | 1 | Independent review | **Approve** with three Minor findings. A refused account form can leave its message below the first screen; TASK-013 fixes it in the same template. The data model row was missing and is in this change. With every linked account archived the goal shows 0 and the note that they are not counted; kept, because DEC-053 says so. |
+| Whole batch | Independent review (Claude Opus) with TASK-013 | See [TASK-013](TASK-013_REVIEW.md); its fixes are in commit `00addb7`. |
 
 ## Limitations
 

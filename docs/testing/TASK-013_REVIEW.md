@@ -31,7 +31,7 @@ No schema change and no new dependency. Nothing is stored; the figure is compute
 | Full suite with `FINANCE_TRACKER_REQUIRE_POSTGRES=1` (PostgreSQL 17) | PASSED | 761 passed, again after the fix wave. |
 | Migration check, `git diff --check` | PASSED | No model change; the suite runs the migration check. No whitespace errors. |
 | Mutations by the orchestrator | PASSED | 9 of 9 caught: reached goals, remaining amount, local day, rounding, both notes, the indicative sentence, overdue goals and the form fragment. |
-| Browser check | PASSED | Signed in on the loopback prototype in Chromium with synthetic data and the price provider off: reached, running, overdue, incomplete and unlinked goals at 320, 375 and 1024 px, light and dark, without sideways scrolling or console errors. Releasing and linking an account, a withdrawal that lowers the progress, archiving and closing worked on the pages. The progress bar was also rendered in headless Firefox in both themes. |
+| Browser check | PASSED | Signed in on the loopback prototype in Chromium with synthetic data and the price provider off. The goal pages at 320 and 1024 px in light and dark and at 375 px in dark, and the overview at 320 px dark and 375 px light: no sideways scrolling, no console errors. Reached, running, overdue, incomplete and unlinked goals showed their texts, and a refused edit opened at its message. The progress bar was also rendered in headless Firefox in both themes. |
 
 No existing assertion changed.
 
