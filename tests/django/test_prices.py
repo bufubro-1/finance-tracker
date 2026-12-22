@@ -428,6 +428,10 @@ assert c_other.post(f"/fiyatlar/{unheld_try.pk}/", {
     "unit_price": "0.03", "effective_date": TODAY.isoformat(),
     "expected_latest_id": "0", "submission_key": str(uuid4()),
 }).status_code == 404
+assert c_other.post(f"/fiyatlar/{unheld_try.pk}/", {
+    "unit_price": "bad", "effective_date": TODAY.isoformat(),
+    "expected_latest_id": "0", "submission_key": str(uuid4()),
+}).status_code == 404
 
 # Reporting-currency asset is excluded and refused with not_found and 404 even if a holding row exists.
 rep_asset = Asset.objects.create(owner=other, kind="currency", currency="USD", unit="", karat=0)
@@ -444,6 +448,10 @@ rejects(lambda: record_price(
 ), code="not_found")
 assert c_other.post(f"/fiyatlar/{rep_asset.pk}/", {
     "unit_price": "1", "effective_date": TODAY.isoformat(),
+    "expected_latest_id": "0", "submission_key": str(uuid4()),
+}).status_code == 404
+assert c_other.post(f"/fiyatlar/{rep_asset.pk}/", {
+    "unit_price": "bad", "effective_date": TODAY.isoformat(),
     "expected_latest_id": "0", "submission_key": str(uuid4()),
 }).status_code == 404
 
@@ -637,6 +645,22 @@ gold_block = re.search(rf'<form[^>]*action="/fiyatlar/{gold.pk}/#fiyat-{gold.pk}
 assert 'value="1,5"' in eur_block and 'value="2026-12-19"' in eur_block
 assert 'aria-describedby=' in eur_block and f'id="id_asset_{eur.pk}_unit_price_error"' in eur_block
 assert 'value="1,5"' not in gold_block and 'errorlist' not in gold_block
+
+# Future effective_date gives the effective_date field error with input kept.
+with patch("finance_tracker.django_app.views.utc_now", side_effect=clock), \
+     patch("finance_tracker.django_app.services.utc_now", side_effect=clock):
+    fut_res = c.post(f"/fiyatlar/{eur.pk}/", {
+        **eur_tokens, "unit_price": "21.5", "effective_date": "2026-12-21",
+    })
+assert fut_res.status_code == 200 and "no-store" in fut_res["Cache-Control"]
+fut_html = fut_res.content.decode()
+fut_eur_block = re.search(rf'<form[^>]*action="/fiyatlar/{eur.pk}/#fiyat-{eur.pk}"[^>]*>(.*?)</form>', fut_html, re.S)[1]
+fut_gold_block = re.search(rf'<form[^>]*action="/fiyatlar/{gold.pk}/#fiyat-{gold.pk}"[^>]*>(.*?)</form>', fut_html, re.S)[1]
+assert 'value="21.5"' in fut_eur_block and 'value="2026-12-21"' in fut_eur_block
+fut_err = re.search(rf'<div id="id_asset_{eur.pk}_effective_date_error"[^>]*>(.*?)</div>', fut_eur_block, re.S)
+assert fut_err and "Fiyat tarihi gelecekte olamaz." in fut_err[1]
+assert 'value="2026-12-21"' not in fut_gold_block and 'errorlist' not in fut_gold_block
+assert PriceObservation.objects.filter(owner=owner, asset=eur).count() == 0
 
 # Valid POST saves price, redirects back with success message on THAT card only.
 with patch("finance_tracker.django_app.views.utc_now", side_effect=clock), \

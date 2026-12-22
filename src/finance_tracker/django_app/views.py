@@ -24,10 +24,10 @@ from .forms import (
 from .identity import services as identity
 from .identity.forms import InvitationForm, NewPasswordForm, VerifiedPasswordResetForm
 from .mfa_views import start_pending
-from .models import Account, Asset, RecurringFlow, SavingsMovement, UserSettings
+from .models import Account, RecurringFlow, SavingsMovement, UserSettings
 from .services import (
     EXCESS_WITHDRAWAL_MESSAGE, CreationError, CurrencyLockedError, UpdateError,
-    _amount_to_minor, account_detail_summary, account_history, account_recurring_flows,
+    _amount_to_minor, _priceable_assets, account_detail_summary, account_history, account_recurring_flows,
     complete_onboarding, create_recurring_flow as create_recurring_flow_service,
     create_savings_account, mark_notification_read as mark_notification_read_service,
     mark_notifications_read as mark_notifications_read_service,
@@ -625,7 +625,6 @@ def prices(request):
 @require_POST
 def record_price(request, asset_pk):
     require_owner(request.user)
-    asset = get_object_or_404(Asset, pk=asset_pk, owner=request.user)
     preferences = UserSettings.objects.filter(owner=request.user).first()
     currency = (
         preferences.reporting_currency
@@ -633,6 +632,7 @@ def record_price(request, asset_pk):
         and preferences.minor_unit_scale == PROTOTYPE_SCALE
         else None
     )
+    asset = get_object_or_404(_priceable_assets(request.user, currency), pk=asset_pk)
     today = owner_today(preferences, utc_now())
     form = PriceForm(
         request.POST,

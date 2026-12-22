@@ -113,6 +113,7 @@ p { max-width: 65ch; overflow-wrap: anywhere; }
 .account-list { list-style: none; margin: 0 0 1rem; padding: 0; background: var(--ft-surface); border: 1px solid var(--ft-border); border-radius: var(--ft-radius); box-shadow: var(--ft-shadow); }
 .account-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: 1rem 1.25rem; }
 .account-row + .account-row { border-top: 1px solid var(--ft-border); }
+.account-row > :last-child { margin-left: auto; }
 .account-main { min-width: 0; }
 .account-main h3 { margin: .1rem 0; overflow-wrap: anywhere; }
 .account-main p { margin: 0; }
@@ -167,8 +168,7 @@ p { max-width: 65ch; overflow-wrap: anywhere; }
 .stale-note { padding: .75rem 1rem; margin: .75rem 0; border-radius: var(--ft-radius-sm); background: var(--ft-warn-bg); color: var(--ft-warn-text); font-size: .9rem; }
 .stale-note a { color: inherit; font-weight: 600; }
 .overview-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem 1rem; margin: 1rem 0; }
-.account-valuation { margin-left: auto; text-align: right; }
+.account-valuation { text-align: right; }
 .account-valuation p { margin: 0; }
 .price-cards { display: grid; gap: 1.25rem; max-width: 40rem; }
-.price-cards > section { scroll-margin-top: 5rem; }
 .pagination-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem 1rem; margin-top: 1rem; }
