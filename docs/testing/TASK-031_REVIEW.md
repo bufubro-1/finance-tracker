@@ -1,6 +1,6 @@
 # TASK-031 review — Saved private monthly reports
 
-Status: **Accepted by the owner on 2026-12-23 in the joint review under [DEC-055](../DECISION_LOG.md#dec-055-profile-review-owned-export-monthly-report-and-the-sixth-section); independent technical review Approve in round 2.**
+Status: **Accepted by the owner on 2026-12-23 in the joint review under [DEC-055](../DECISION_LOG.md#dec-055-profile-review-owned-export-monthly-report-and-the-sixth-section); independent technical review Approve in round 2. Merged to `main` as `beeab03`; `v0.29.0` marks `beeab03`, the last of the three merges, which were pushed together, after the CI and ARM64 container workflows passed on it.**
 
 ## Scope
 

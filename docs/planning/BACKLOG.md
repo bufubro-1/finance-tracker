@@ -300,7 +300,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-030 — Optional profile and review dates
 
-- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.27.0`); integration evidence follows the merge. See the [TASK-030 review](../testing/TASK-030_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated (`v0.27.0`). See the [TASK-030 review](../testing/TASK-030_REVIEW.md).
 - **WBS / estimate:** 4.5 / 8 h, focused tests and notes included.
 - **Dependencies:** TASK-025B, TASK-003.
 - **Related requirements:** FR-040, FR-050; applicable tests in RTM.
@@ -309,7 +309,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-007B — Owned export and expanded recovery
 
-- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.28.0`); integration evidence follows the merge. See the [TASK-007B review](../testing/TASK-007B_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated (`v0.28.0`). See the [TASK-007B review](../testing/TASK-007B_REVIEW.md).
 - **WBS / estimate:** 2.4.2 / 6 h, focused tests and notes included.
 - **Dependencies:** TASK-007A, TASK-010, TASK-029, TASK-030.
 - **Related requirements:** FR-029, FR-030, FR-031, NFR-011; applicable tests in RTM.
@@ -318,7 +318,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-031 — Saved private monthly reports
 
-- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.29.0`); integration evidence follows the merge. See the [TASK-031 review](../testing/TASK-031_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated (`v0.29.0`). See the [TASK-031 review](../testing/TASK-031_REVIEW.md).
 - **WBS / estimate:** 6.4 / 14 h, focused tests and notes included.
 - **Dependencies:** TASK-010, TASK-013, TASK-030, TASK-007B.
 - **Related requirements:** FR-043, FR-044, FR-050; applicable tests in RTM.

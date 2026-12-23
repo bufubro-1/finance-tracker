@@ -1,6 +1,6 @@
 # TASK-030 review — Optional profile and review dates
 
-Status: **Accepted by the owner on 2026-12-23 in the joint review under [DEC-055](../DECISION_LOG.md#dec-055-profile-review-owned-export-monthly-report-and-the-sixth-section); independent technical review Approve in round 2.**
+Status: **Accepted by the owner on 2026-12-23 in the joint review under [DEC-055](../DECISION_LOG.md#dec-055-profile-review-owned-export-monthly-report-and-the-sixth-section); independent technical review Approve in round 2. Merged to `main` as `f445113`; `v0.27.0` marks `beeab03`, the last of the three merges, which were pushed together, after the CI and ARM64 container workflows passed on it.**
 
 ## Scope
 
