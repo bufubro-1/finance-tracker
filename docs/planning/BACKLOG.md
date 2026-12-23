@@ -300,7 +300,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-030 — Optional profile and review dates
 
-- **Type / priority / status:** Executable leaf / Must / In Progress (planned `v0.27.0`).
+- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.27.0`). See the [TASK-030 review](../testing/TASK-030_REVIEW.md).
 - **WBS / estimate:** 4.5 / 8 h, focused tests and notes included.
 - **Dependencies:** TASK-025B, TASK-003.
 - **Related requirements:** FR-040, FR-050; applicable tests in RTM.

@@ -8,9 +8,9 @@ import sys
 import pytest
 
 from finance_tracker.finance_rules import (
-    MAX_MINOR, Attribution, AttributionStatus, MovementKind, SavingStatus,
+    MAX_MINOR, PROFILE_REVIEW_DAYS, Attribution, AttributionStatus, MovementKind, SavingStatus,
     GoalProgress, WealthTotal, attribute_change, currency_scale, distribution_shares, goal_progress, holding_value_minor,
-    indicative_monthly_saving, local_date, monthly_opportunities,
+    indicative_monthly_saving, is_profile_review_due, local_date, monthly_opportunities,
     net_external_contributions, parse_decimal, parse_money_minor, total_wealth,
 )
 
@@ -408,3 +408,18 @@ def test_goal_progress(target, values, expected):
 def test_goal_progress_rejects_bad_values_and_overflow(target, values):
     with pytest.raises(ValueError):
         goal_progress(target, values)
+
+
+# --- profile review (DEC-055, BR-013) -----------------------------------------
+def test_profile_review_is_due_after_more_than_30_days():
+    reviewed = date(2026, 12, 1)
+    assert PROFILE_REVIEW_DAYS == 30
+    assert [is_profile_review_due(reviewed, reviewed + timedelta(days=days)) for days in (-1, 0, 30, 31)] == [
+        False, False, False, True]
+
+
+@pytest.mark.parametrize("bad", [None, "2026-12-01", datetime(2026, 12, 1)])
+def test_profile_review_needs_plain_dates(bad):
+    for pair in ((bad, date(2026, 12, 1)), (date(2026, 12, 1), bad)):
+        with pytest.raises(ValueError):
+            is_profile_review_due(*pair)

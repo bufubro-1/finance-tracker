@@ -55,6 +55,7 @@ FINANCIAL = {
     "notifications", "mark_notifications_read", "mark_notification_read",
     "prices", "record_price", "refresh_prices", "history", "confirm_interval",
     "goals", "create_goal", "goal_detail", "close_goal", "set_goal_accounts",
+    "profile", "confirm_profile",
 }
 ADMIN = {"admin_members", "admin_suspend", "admin_reactivate", "admin_invitations",
          "admin_revoke", "admin_health", "admin_keys", "admin_step_up", "admin_remove_key"}
@@ -87,7 +88,7 @@ for name in ADMIN:
 for name in FINANCIAL:
     if name in {"rename_account", "archive_account", "undo_money_flow", "stop_recurring_flow",
                 "mark_notifications_read", "mark_notification_read", "record_price", "refresh_prices",
-                "confirm_interval", "close_goal", "set_goal_accounts"}:
+                "confirm_interval", "close_goal", "set_goal_accounts", "confirm_profile"}:
         assert as_admin.get(path_for(name)).status_code == 405, name
         assert as_admin.post(path_for(name), {}).status_code == 403, name
     else:
@@ -98,6 +99,7 @@ assert as_admin.post(path_for("create_recurring_flow"), {}).status_code == 403
 assert as_admin.post(path_for("edit_recurring_flow"), {}).status_code == 403
 assert as_admin.post(path_for("create_goal"), {}).status_code == 403
 assert as_admin.post(path_for("goal_detail"), {}).status_code == 403
+assert as_admin.post(path_for("profile"), {}).status_code == 403
 member.refresh_from_db()
 assert member.is_active and not Invitation.objects.exists() and not Account.objects.exists()
 for call in (lambda: services.revoke_invitation("n@example.invalid", actor=member),

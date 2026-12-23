@@ -526,7 +526,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-040, FR-050.
 - **Setup and steps:** Omit profile; add estimates; view; confirm unchanged; edit.
 - **Expected result:** Core/reports work without profile; views do not refresh review date; estimates never create balances or actual savings.
-- **Status:** Planned — Not Executed.
+- **Status:** Exercised by [TASK-030](TASK-030_REVIEW.md); awaiting owner acceptance. The report step waits for TASK-031.
 
 ### TC-063 — Scheduler dates, downtime and replay
 
@@ -606,7 +606,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-050, FR-011.
 - **Setup and steps:** Carry forward observations, view pages, confirm profile unchanged, omit prices and generate snapshot/report.
 - **Expected result:** Independent dates and missing/stale flags persist; only explicit review refreshes review time.
-- **Status:** Executed for [TASK-008A](TASK-008A_REVIEW.md) for prices and holdings — Passed; owner accepted 2026-12-22. Snapshots exercised by [TASK-010](TASK-010_REVIEW.md); owner accepted 2026-12-22. The profile and report steps wait for their tasks.
+- **Status:** Executed for [TASK-008A](TASK-008A_REVIEW.md) for prices and holdings — Passed; owner accepted 2026-12-22. Snapshots exercised by [TASK-010](TASK-010_REVIEW.md); owner accepted 2026-12-22. The profile step is exercised by [TASK-030](TASK-030_REVIEW.md); awaiting owner acceptance. The report step waits for TASK-031.
 
 ### TC-073 — Sanitized health
 
