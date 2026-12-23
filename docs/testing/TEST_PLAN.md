@@ -270,7 +270,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-030.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Invalid candidates leave live data intact; stop writers, verify restored ownership/figures, invalidate sessions and pause outbound jobs before reviewed resumption.
-- **Status:** Exercised by [TASK-007A](TASK-007A_REVIEW.md), except paused outbound jobs: none exist before TASK-032 and TASK-033, so only recurring flows are shown not to post twice. Owner accepted 2026-12-22.
+- **Status:** Exercised by [TASK-007A](TASK-007A_REVIEW.md), except paused outbound jobs: none exist before TASK-032 and TASK-033, so only recurring flows are shown not to post twice. Owner accepted 2026-12-22. [TASK-007B](TASK-007B_REVIEW.md) repeats it with goals, a profile, history, a suspended User and an Admin key; awaiting owner acceptance.
 
 ### TC-031 — Private CSV export
 
@@ -278,7 +278,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-031.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** No other user, credentials or tokens appear; neutralize spreadsheet formulas; CSV is not a disaster-recovery backup.
-- **Status:** Planned — Not Executed.
+- **Status:** Exercised by [TASK-007B](TASK-007B_REVIEW.md); awaiting owner acceptance. The files were not opened in Excel.
 
 ### TC-032 — Durable integration-independent core
 
@@ -398,7 +398,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-029, FR-030, NFR-011.
 - **Setup and steps:** Back up during synthetic writes; restore after stopping writers with safety backup and rollback path.
 - **Expected result:** Coherent values/owners/snapshots restore; revoke sessions and pause jobs; measure approved recovery target and disclose recovery point.
-- **Status:** Partly exercised by [TASK-007A](TASK-007A_REVIEW.md): consistency during writes, safety backup, swap and undo. Outbound jobs, recovery-time targets and the recovery point remain for TASK-007B and TASK-020.
+- **Status:** Partly exercised by [TASK-007A](TASK-007A_REVIEW.md): consistency during writes, safety backup, swap and undo. [TASK-007B](TASK-007B_REVIEW.md) repeats it with the newer records and measures the time; awaiting owner acceptance. Outbound jobs wait for TASK-032 and TASK-033, recovery targets and the recovery point for TASK-020.
 
 ### TC-047 — Numeric/date boundaries
 
@@ -494,7 +494,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-036, NFR-008, FR-031, NFR-013.
 - **Setup and steps:** Exercise user A/B read/write, report, export, goal link, cache and scheduler paths using guessed IDs and cross-owner references.
 - **Expected result:** No cross-user values, existence details or writes; server owner context and database relationships agree.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`. Scoped subset exercised by [TASK-003](TASK-003_REVIEW.md): cross-owner raw-insert rejection and foreign-id indistinguishability for balance observations only; requires PostgreSQL 17.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`. Scoped subset exercised by [TASK-003](TASK-003_REVIEW.md): cross-owner raw-insert rejection and foreign-id indistinguishability for balance observations only; requires PostgreSQL 17. [TASK-007B](TASK-007B_REVIEW.md) covers the export path.
 
 ### TC-059 — Manual observations and revisions
 
@@ -574,7 +574,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-011, FR-012, FR-029, FR-030, FR-037.
 - **Setup and steps:** Exercise W1-01 through W1-04 using PostgreSQL synthetic fixtures; value, restart, back up and restore.
 - **Expected result:** 128-hour milestone scope passes; full security/real-data release gate is still pending.
-- **Status:** Planned — Not Executed. [TASK-004A2](TASK-004A2_REVIEW.md) exercised only the incomplete total for an unpriced holding. [TASK-007A](TASK-007A_REVIEW.md) exercised W1-03.
+- **Status:** Planned — Not Executed. [TASK-004A2](TASK-004A2_REVIEW.md) exercised only the incomplete total for an unpriced holding. [TASK-007A](TASK-007A_REVIEW.md) exercised W1-03; [TASK-007B](TASK-007B_REVIEW.md) repeats it with the newer records.
 
 ### TC-069 — Immutable coherent snapshots
 

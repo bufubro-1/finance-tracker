@@ -7,7 +7,7 @@ from uuid import uuid4
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, PasswordResetConfirmView, PasswordResetView
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
@@ -20,6 +20,7 @@ from .account_rules import (
     ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, PROTOTYPE_SCALE, SUPPORTED_CURRENCIES,
     format_minor, quantity_text,
 )
+from .exports import export_archive
 from .financial_profile import (
     INVALID_PROFILE_MESSAGE, UNSUPPORTED_CURRENCY_MESSAGE, confirm_profile as confirm_profile_service,
     profile_summary, save_profile as save_profile_service,
@@ -913,7 +914,7 @@ def close_goal(request, pk):
     return redirect(f"{reverse('goals')}?closed=1")
 
 
-def _render_profile(request, *, form=None, confirm_error=None, reopen=False):
+def _render_profile(request, *, form=None, confirm_error=None, reopen=False, export_error=None):
     preferences = UserSettings.objects.filter(owner=request.user).first()
     currency = _supported_currency(preferences)
     # No prepare_read: the page shows no balance, price or history.
@@ -938,7 +939,8 @@ def _render_profile(request, *, form=None, confirm_error=None, reopen=False):
         "reopen": reopen,
         "saved": request.method == "GET" and request.GET.get("saved") == "1",
         "reviewed": request.method == "GET" and request.GET.get("reviewed") == "1",
-    })
+        "export_error": export_error,
+    }, status=503 if export_error else 200)
 
 
 @never_cache
@@ -976,3 +978,21 @@ def confirm_profile(request):
     except UpdateError as error:
         return _render_profile(request, confirm_error=str(error), reopen=error.code == "stale")
     return redirect(f"{reverse('profile')}?reviewed=1")
+
+
+@never_cache
+@require_safe
+@login_required
+def export_data(request):
+    require_owner(request.user)
+    instant = utc_now()
+    try:
+        content = export_archive(request.user, clock=lambda: instant)
+    except UpdateError as error:
+        if error.code != "busy":
+            raise
+        return _render_profile(request, export_error=str(error))
+    day = owner_today(UserSettings.objects.filter(owner=request.user).first(), instant)
+    return HttpResponse(content, content_type="application/zip", headers={
+        "Content-Disposition": f'attachment; filename="finance-tracker-{day.isoformat()}.zip"',
+    })

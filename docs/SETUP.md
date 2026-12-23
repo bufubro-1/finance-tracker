@@ -161,6 +161,19 @@ TASK-022B implements explicit release selection through `DJANGO_SETTINGS_MODULE=
 
 Both settings modes keep `DEBUG=False` and configure Turkish messages, CSRF middleware, HttpOnly sessions, SameSite=Lax, and frame and content-type protections. Release adds secure cookies and HTTPS redirection, disables forwarded-host trust, and leaves HSTS disabled pending the reviewed deployment. The application console logger emits fixed level and HTTP-status metadata without request content, environment values, SQL, or exception text. Configuration errors identify the input and fixed guidance without revealing its value or secret-file path. Production server, proxy, and host logging require their own review. See the [configuration code](../src/finance_tracker/django_app/configuration.py) and [TASK-022B review](testing/TASK-022B_REVIEW.md).
 
+## A User's own records as CSV
+
+**Profil > Verilerinizi indirin** gives a User one `finance-tracker-YYYY-MM-DD.zip` with a CSV file per record type. It is not a backup: it cannot be restored and it is not encrypted. The backup of the next section stays an operator command that no page offers.
+
+- The files are UTF-8 with a byte-order mark, separated by commas, with a decimal point and no thousands separator. Times are ISO 8601 in UTC. An empty cell means unknown or not applicable, never zero.
+- `durum` tells current rows from replaced (`eski_surum`) and undone (`geri_alindi`) ones; the results of recurring flows keep the stored codes `posted`, `failed` and `undone`. A balance is the state on its date, so balances of different dates must not be added up.
+- The lines in `gecmis_satirlari.csv` have no state of their own: `nokta_id` leads to the point in `gecmis_noktalari.csv`.
+- `islem_id` and `geri_alma_islem_id` only join the rows of one submission. The other `_id` columns point to the `id` of the matching file.
+- Text that a spreadsheet could run as a formula gets an added `'` at that place: at the start, or after a semicolon or a line break inside the text.
+- In Excel, import through the Data tab and choose text columns. A double click can turn `12.05` into a date.
+- `aralik_onaylari.csv` lists every confirmation given. Whether one still counts after later corrections is shown on the Geçmiş page.
+- A download first posts the recurring flows that are due. It makes no price request and saves no history point. When the database is busy the page says so and no file is sent.
+
 ## PostgreSQL backup and restore
 
 Host operators back up and restore the whole PostgreSQL database with two management commands (TASK-007A). There is no web route, and the application Admin has no access to them. Use synthetic data until M-007 is accepted.

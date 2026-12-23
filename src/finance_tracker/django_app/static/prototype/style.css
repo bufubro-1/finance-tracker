@@ -329,6 +329,7 @@ p { max-width: 65ch; overflow-wrap: anywhere; }
 .form-actions { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
 .errorlist { color: var(--ft-error); padding-left: 1.25rem; margin: 0; overflow-wrap: anywhere; }
 .form-errors { padding: .8rem 1rem; border-left: 3px solid var(--ft-error); border-radius: var(--ft-radius-sm); background: var(--ft-error-bg); color: var(--ft-text); }
+.form-errors + p { margin-top: 1rem; }
 [data-webauthn-status]:empty { display: none; }
 
 /* Admin tables */
