@@ -175,7 +175,11 @@ assert {name: plan[name] for name in plan if name != "id"} == {
     "etkin": "evet", "ayin_gunu": "21", "saat": "09:30:00", "bu_zamandan_sonra": "2026-12-20T12:00:00+00:00", "duraklatilma_zamani": ""}
 assert {name: job[name] for name in job if name != "id"} == {
     "tur": "report", "donem_baslangici": "2026-11-01", "vade_zamani": "2026-12-21T06:30:00+00:00", "durum": "done",
-    "rapor_id": str(MonthlyReport.objects.get().pk), "sonuc_zamani": "2026-12-21T12:00:00+00:00"}
+    "rapor_id": str(MonthlyReport.objects.get().pk), "deneme_sayisi": "0", "son_deneme_zamani": "", "sonuc_zamani": "2026-12-21T12:00:00+00:00"}
+JobOccurrence.objects.create(owner=owner, kind="reminder", period_start=date(2026, 12, 1), due_at=CLOCK(), status="failed", attempts=2, claimed_at=CLOCK(), resolved_at=NEXT())
+_, reminder = tables()["zamanlanmis_isler.csv"]
+assert (reminder["tur"], reminder["durum"], reminder["deneme_sayisi"], reminder["son_deneme_zamani"], reminder["rapor_id"]) == ("reminder", "failed", "2", "2026-12-20T12:00:00+00:00", "")
+JobOccurrence.objects.filter(kind="reminder").delete()
 JobOccurrence.objects.update(status="failed", report=None); ReportSchedule.objects.update(enabled=False, paused_at=NEXT())
 plan, = tables()["rapor_zamanlama.csv"]; job, = tables()["zamanlanmis_isler.csv"]
 assert (plan["etkin"], plan["duraklatilma_zamani"], job["durum"], job["rapor_id"]) == ("hayir", "2026-12-21T12:00:00+00:00", "failed", "")

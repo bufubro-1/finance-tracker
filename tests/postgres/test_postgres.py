@@ -1887,7 +1887,7 @@ out = race([lambda: save(other, 16), lambda: save(other, 17)])
 assert codes(out) == ["saved", "stale"] and ReportSchedule.objects.filter(owner=other).count() == 1, out
 
 mine, theirs = make(owner).report, make(other).report
-INSERT_JOB = "INSERT INTO django_app_joboccurrence (owner_id, kind, period_start, due_at, status, report_id, resolved_at) VALUES (%s,%s,%s,now(),%s,%s,now())"
+INSERT_JOB = "INSERT INTO django_app_joboccurrence (owner_id, kind, period_start, due_at, status, report_id, attempts, resolved_at) VALUES (%s,%s,%s,now(),%s,%s,0,now())"
 raw_fails("job_report_same_owner_and_period", INSERT_JOB, (owner.pk, "report", DECEMBER, "done", theirs.pk))
 raw_fails("job_report_same_owner_and_period", INSERT_JOB, (owner.pk, "report", date(2026, 11, 1), "done", mine.pk))
 raw_fails("job_done_has_report", INSERT_JOB, (owner.pk, "report", DECEMBER, "done", None))
@@ -1906,4 +1906,102 @@ call_command("migrate", interactive=False, verbosity=0)
 assert ReportSchedule.objects.count() == JobOccurrence.objects.count() == 0 and list(MonthlyReport.objects.order_by("pk").values()) == reports
 save(owner); assert run_due_reports(clock=later)["done"] == 1 and MonthlyReport.objects.count() == 2
 raw_fails("job_report_same_owner_and_period", INSERT_JOB, (other.pk, "report", DECEMBER, "done", mine.pk))
+''')
+
+
+REMINDERS = JOBS + r'''
+import sys, time as clock_time, types
+from django.core.mail.backends.base import BaseEmailBackend
+from django.test import override_settings
+from psycopg.pq import TransactionStatus
+from finance_tracker.django_app.schedule import run_due_reminders
+due = lambda: datetime(2027, 1, 12, 6, 0, tzinfo=timezone.utc)  # three days before 15 January 09:00 in Istanbul
+sent, states, fault = [], [], {}
+def note(): states.append((connection.in_atomic_block, connection.connection.info.transaction_status))
+class Backend(BaseEmailBackend):
+    def open(self):
+        note()
+        if fault: raise fault["open"]
+    def send_messages(self, messages):
+        note()
+        clock_time.sleep(0.3)  # the other run meets the claim meanwhile
+        sent.extend(m.to for m in messages)
+        return len(messages)
+sys.modules["fake_mail"] = types.ModuleType("fake_mail"); sys.modules["fake_mail"].Backend = Backend
+override_settings(EMAIL_BACKEND="fake_mail.Backend", REMINDER_EMAIL_FROM="x@sender.invalid", WEBAUTHN_ORIGIN="https://finance.invalid").enable()
+def outcome(**changed): return {"sent": 0, "failed": 0, "uncertain": 0, "errors": 0} | changed
+def verified(name):
+    owner, *_ = wealth(name); save(owner)
+    User.objects.filter(pk=owner.pk).update(email_verified=True); owner.refresh_from_db()
+    return owner
+'''
+
+
+def test_parallel_runs_send_one_reminder_outside_any_transaction(migrated, run_pg):
+    run_pg(migrated, REMINDERS + r'''
+from django.db import transaction
+owner = verified("a")
+def together(prefix):
+    """Both runs reach this statement before either one makes it."""
+    ready, met = threading.Barrier(2, timeout=30), set()
+    def meet(execute, sql, params, many, context):
+        if sql.startswith(prefix) and threading.get_ident() not in met:
+            met.add(threading.get_ident())
+            ready.wait()
+        return execute(sql, params, many, context)
+    def job():
+        with connection.execute_wrapper(meet):
+            return run_due_reminders(clock=due)
+    out = race([job, job])
+    assert len(met) == 2 and outcome(sent=1) in out and outcome() in out, out
+    assert sent == [[owner.email]], sent
+    sent.clear()
+    return JobOccurrence.objects.get()
+job = together('INSERT INTO "django_app_joboccurrence"')
+assert (job.owner, job.kind, job.period_start, job.status, job.attempts, job.report_id) == (owner, "reminder", DECEMBER, "sent", 1, None)
+JobOccurrence.objects.all().delete()
+fault["open"] = TimeoutError(); assert run_due_reminders(clock=due) == outcome(failed=1); fault.clear()
+# Two retries at once: only one of them gets the second attempt.
+job = together('UPDATE "django_app_joboccurrence" SET "due_at"')
+assert (job.status, job.attempts) == ("sent", 2)
+assert states and set(states) == {(False, TransactionStatus.IDLE)}, states
+JobOccurrence.objects.all().delete()
+with transaction.atomic():  # the claim could not be committed first, so nothing is sent
+    assert run_due_reminders(clock=due) == outcome(errors=1)
+assert not sent and not JobOccurrence.objects.exists()
+''')
+
+
+def test_reminder_integrity_and_migration_0018(migrated, run_pg):
+    run_pg(migrated, REMINDERS + r'''
+from django.core.management import call_command
+owner = verified("a"); report = make(owner).report
+INSERT = ("INSERT INTO django_app_joboccurrence (owner_id, kind, period_start, due_at, status, report_id, attempts, claimed_at, resolved_at) "
+          "VALUES (%s,%s,%s,now(),%s,%s,%s,%s,%s)")
+def add(kind, status, report_id=None, attempts=1, claimed=due(), resolved=due(), month=DECEMBER):
+    return INSERT, (owner.pk, kind, month, status, report_id, attempts, claimed, resolved)
+for bad in (add("reminder", "sent", report.pk), add("reminder", "done"), add("reminder", "sent", attempts=0), add("reminder", "sent", attempts=4),
+            add("reminder", "sent", claimed=None), add("report", "sent", report.pk, 0, None), add("report", "sent", None, 0, None),
+            add("report", "done", report.pk, 1, None), add("report", "done", report.pk, 0), add("other", "sent")):
+    raw_fails("job_done_has_report", *bad)
+raw_fails("job_resolved_unless_sending", *add("reminder", "sending"))
+raw_fails("job_resolved_unless_sending", *add("reminder", "sent", resolved=None))
+raw_fails("job_resolved_unless_sending", *add("report", "done", report.pk, 0, None, None))
+with connection.cursor() as cursor:
+    cursor.execute(*add("report", "done", report.pk, 0, None))
+    cursor.execute(*add("reminder", "sending", resolved=None)); cursor.execute(*add("reminder", "sent", month=date(2026, 11, 1)))
+raw_fails("job_once_per_period", *add("reminder", "failed"))
+def rows():
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT id, owner_id, kind, period_start, due_at, status, report_id, resolved_at FROM django_app_joboccurrence")
+        return cursor.fetchall()
+before = [row for row in rows() if row[2] == "report"]
+call_command("migrate", "django_app", "0017", interactive=False, verbosity=0)
+assert len(before) == 1 and rows() == before  # the reminder rows are gone
+raw_fails("job_done_has_report", "UPDATE django_app_joboccurrence SET status = 'sent'")
+raw_fails("resolved_at", "UPDATE django_app_joboccurrence SET resolved_at = NULL")
+call_command("migrate", interactive=False, verbosity=0)
+job = JobOccurrence.objects.get()
+assert rows() == before and (job.attempts, job.claimed_at) == (0, None)
+raw_fails("job_done_has_report", "UPDATE django_app_joboccurrence SET attempts = 1")
 ''')

@@ -311,6 +311,8 @@ def health():
             "active_schedules": ReportSchedule.objects.filter(enabled=True, paused_at__isnull=True).count(),
             "paused_schedules": ReportSchedule.objects.filter(paused_at__isnull=False).count(),
             "failed_reports": JobOccurrence.objects.filter(kind="report", status="failed").count(),
+            "failed_reminders": JobOccurrence.objects.filter(kind="reminder", status="failed").count(),
+            "uncertain_reminders": JobOccurrence.objects.filter(kind="reminder", status="uncertain").count(),
         }
         return {
             "database_ok": True,

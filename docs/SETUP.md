@@ -76,6 +76,8 @@ python -m django run_scheduled_jobs
 
 A User turns the schedule on under **Raporlar**. Start the command every few minutes, for example from a host timer; nothing in the application starts it, and the timer of the server comes with TASK-020. Running it again or twice at once makes no second report. After a longer stop it makes only the latest missed report ([DEC-056](DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification)). It prints counts only. An unexpected error gives a non-zero exit code; the other Users still get their reports, and the next run retries.
 
+After the reports the same command sends the reminder emails that are due. This is off: `REMINDER_EMAIL_FROM` in `settings_common.py` is blank and no mail server is configured. The provider and the sender are chosen before TASK-020 (OQ-009). A failed or unclear email does not make the command fail; Raporlar and the Admin health page show it.
+
 Invite-only membership uses three operator commands, run in a shell with the same environment, including `DJANGO_SETTINGS_MODULE`:
 
 ~~~bash

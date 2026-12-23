@@ -345,7 +345,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-033 — Generic reminder email
 
-- **Type / priority / status:** Executable leaf / Must / In Progress.
+- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.31.0`). See the [TASK-033 review](../testing/TASK-033_REVIEW.md).
 - **WBS / estimate:** 6.6 / 10 h, focused tests and notes included.
 - **Dependencies:** TASK-032, TASK-025B.
 - **Related requirements:** FR-042, NFR-003, NFR-010; applicable tests in RTM.

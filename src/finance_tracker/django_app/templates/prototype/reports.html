@@ -40,6 +40,7 @@
   <p>Sıradaki rapor: <strong>{{ schedule.next_local }}</strong> ({{ schedule.next_period|date:"F Y" }}).{% if schedule.next_exists %} {{ schedule.next_period|date:"F Y" }} raporu zaten var, yeniden oluşturulmaz.{% endif %}</p>
   {% endif %}
   <p class="muted">Seçtiğiniz gün ve saatte bir önceki ayın raporu oluşturulur. Geçmiş zamanlar için rapor oluşturulmaz.</p>
+  {% if schedule.reminder %}<p class="{% if schedule.reminder == 'failed' or schedule.reminder == 'uncertain' %}stale-note{% else %}muted{% endif %}">{% if schedule.reminder == 'off' %}Hatırlatma e-postası şimdilik gönderilmiyor.{% elif schedule.reminder == 'failed' %}Sıradaki raporun hatırlatma e-postası gönderilemedi.{% elif schedule.reminder == 'uncertain' %}Sıradaki raporun hatırlatma e-postası ulaşmamış olabilir; yeniden gönderilmez.{% elif schedule.reminder == 'unverified' %}E-posta adresiniz doğrulanmadığı için hatırlatma e-postası gönderilmez.{% else %}Rapordan 3 gün önce hatırlatma e-postası gönderilir.{% endif %}</p>{% endif %}
   {# The fragment leads to an id that only a refused page has: the browser keeps it over the redirect of a saved form. #}
   <form method="post" action="{% url 'save_report_schedule' %}#zamanlama-hatasi" class="account-form">
     {% csrf_token %}

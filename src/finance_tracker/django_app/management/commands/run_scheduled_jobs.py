@@ -4,12 +4,12 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError, connection
 
 from ...identity.management.commands._member import UNAVAILABLE
-from ...schedule import resume_schedules, run_due_reports
+from ...schedule import resume_schedules, run_due_reminders, run_due_reports
 from ...services import utc_now
 
 
 class Command(BaseCommand):
-    help = "Make the monthly reports that are due, once each; start it every few minutes. Prints counts only."
+    help = "Make the monthly reports that are due, once each, and send the due reminder emails; start it every few minutes. Prints counts only."
 
     def add_arguments(self, parser):
         parser.add_argument("--resume", action="store_true", help=(
@@ -23,9 +23,21 @@ class Command(BaseCommand):
             if options["resume"]:
                 self.stdout.write(f"Schedules resumed: {resume_schedules(clock=utc_now)}")
                 return
-            counts = run_due_reports(clock=utc_now)
         except DatabaseError:
             raise CommandError(UNAVAILABLE) from None
-        self.stdout.write("Reports: " + ", ".join(f"{number} {outcome}" for outcome, number in counts.items()))
-        if counts["errors"]:
-            raise CommandError("Some reports could not be made because of an unexpected error; the next run retries them.")
+        problems = []
+        # Reports first, so that a slow mail server never delays them; a fault in one part does not stop the other.
+        for name, run, problem in (
+            ("Reports", run_due_reports, "Some reports could not be made because of an unexpected error; the next run retries them."),
+            ("Reminders", run_due_reminders, "Some reminders could not be processed because of an unexpected error."),
+        ):
+            try:
+                counts = run(clock=utc_now)
+            except DatabaseError:
+                problems.append(UNAVAILABLE)
+                continue
+            self.stdout.write(f"{name}: " + ", ".join(f"{number} {outcome}" for outcome, number in counts.items()))
+            if counts["errors"]:
+                problems.append(problem)
+        if problems:
+            raise CommandError(" ".join(dict.fromkeys(problems)))

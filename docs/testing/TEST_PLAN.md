@@ -390,7 +390,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-042, FR-043, FR-024, NFR-010.
 - **Setup and steps:** Fake SMTP and later Gemini timeout, auth, quota, transient and ambiguous outcomes.
 - **Expected result:** Core and report generation continue; bounded/redacted failures; no blind ambiguous resend or background AI.
-- **Status:** Planned — Not Executed.
+- **Status:** The email part is exercised by [TASK-033](TASK-033_REVIEW.md) with fakes, for the reminder; owner review pending. The Gemini part is later.
 
 ### TC-046 — Backup consistency and recovery
 
@@ -398,7 +398,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-029, FR-030, NFR-011.
 - **Setup and steps:** Back up during synthetic writes; restore after stopping writers with safety backup and rollback path.
 - **Expected result:** Coherent values/owners/snapshots restore; revoke sessions and pause jobs; measure approved recovery target and disclose recovery point.
-- **Status:** Partly exercised by [TASK-007A](TASK-007A_REVIEW.md): consistency during writes, safety backup, swap and undo. [TASK-007B](TASK-007B_REVIEW.md) repeats it with the newer records and measures the time; owner accepted 2026-12-23. [TASK-032](TASK-032_REVIEW.md) adds paused report schedules; owner review pending. The reminder waits for TASK-033, recovery targets and the recovery point for TASK-020.
+- **Status:** Partly exercised by [TASK-007A](TASK-007A_REVIEW.md): consistency during writes, safety backup, swap and undo. [TASK-007B](TASK-007B_REVIEW.md) repeats it with the newer records and measures the time; owner accepted 2026-12-23. [TASK-032](TASK-032_REVIEW.md) adds paused report schedules; owner review pending. [TASK-033](TASK-033_REVIEW.md) shows that a restored database does not send an old reminder again. Recovery targets and the recovery point wait for TASK-020.
 
 ### TC-047 — Numeric/date boundaries
 
@@ -534,7 +534,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-041, FR-043.
 - **Setup and steps:** Inject month/year/DST boundaries, missed periods, parallel ticks, schedule edits and retry after report commit.
 - **Expected result:** Approved OQ-005 occurrence policy holds; unique report per scheduled occurrence; no dependence on reminder success.
-- **Status:** Exercised by [TASK-032](TASK-032_REVIEW.md) for reports; no dependence on the reminder waits for TASK-033; owner review pending.
+- **Status:** Exercised by [TASK-032](TASK-032_REVIEW.md) for reports and by [TASK-033](TASK-033_REVIEW.md) for the reminder; owner review pending.
 
 ### TC-064 — Email content and failure privacy
 
@@ -542,7 +542,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-042, NFR-003, NFR-010.
 - **Setup and steps:** Inspect fake envelope, subject, body, links and logs; fail or ambiguously acknowledge SMTP.
 - **Expected result:** Verified destination and generic text only; no financial data or report bearer tokens; reporting continues independently.
-- **Status:** Planned — Not Executed.
+- **Status:** Exercised by [TASK-033](TASK-033_REVIEW.md) with fakes; owner review pending. No real mail server was used.
 
 ### TC-065 — HTTPS/private origin boundary
 
@@ -558,7 +558,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-043.
 - **Setup and steps:** Generate prior-local-month report with no fresh update, absent profile and failed email; reopen after correcting inputs.
 - **Expected result:** Report still exists with warnings; prior values remain; optional regeneration creates a distinct revision behind owner authentication.
-- **Status:** Exercised by [TASK-031](TASK-031_REVIEW.md), except the failed email, which waits for TASK-033; owner accepted 2026-12-23.
+- **Status:** Exercised by [TASK-031](TASK-031_REVIEW.md), owner accepted 2026-12-23. [TASK-033](TASK-033_REVIEW.md) adds the failed email; owner review pending.
 
 ### TC-067 — Update replay and concurrent edits
 

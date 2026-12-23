@@ -573,21 +573,32 @@ class ReportSchedule(models.Model):
 
 
 class JobOccurrence(models.Model):
-    """The one final result of a scheduled job for an owner and month (BR-022)."""
+    """A scheduled job of an owner and month, once each: a report's final result or the attempts at its reminder (BR-022)."""
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
-    kind = models.CharField(max_length=10, editable=False)  # "report"
+    kind = models.CharField(max_length=10, editable=False)  # "report", "reminder"
     period_start = models.DateField(editable=False)
     due_at = models.DateTimeField(editable=False)
-    status = models.CharField(max_length=10, editable=False)  # "done", "failed"
+    status = models.CharField(max_length=10, editable=False)  # report: "done", "failed"; reminder: see below
     report = models.ForeignKey(MonthlyReport, null=True, editable=False, on_delete=models.PROTECT, related_name="+")
-    resolved_at = models.DateTimeField(editable=False)
+    attempts = models.PositiveSmallIntegerField(default=0, editable=False)  # 0 for reports
+    claimed_at = models.DateTimeField(null=True, editable=False)  # start of a reminder's last attempt
+    resolved_at = models.DateTimeField(null=True, editable=False)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["owner", "kind", "period_start"], name="job_once_per_period"),
             models.CheckConstraint(
-                condition=models.Q(status="done", report__isnull=False) | models.Q(status="failed", report__isnull=True),
+                condition=models.Q(kind="report", attempts=0, claimed_at__isnull=True) & (
+                    models.Q(status="done", report__isnull=False) | models.Q(status="failed", report__isnull=True)
+                )
+                | models.Q(kind="reminder", attempts__gte=1, attempts__lte=3, claimed_at__isnull=False, report__isnull=True,
+                           status__in=["sending", "sent", "failed", "uncertain"]),
                 name="job_done_has_report",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status="sending", resolved_at__isnull=True)
+                | (~models.Q(status="sending") & models.Q(resolved_at__isnull=False)),
+                name="job_resolved_unless_sending",
             ),
         ]
 
