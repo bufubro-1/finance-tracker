@@ -1,9 +1,10 @@
-{% extends 'prototype/base.html' %}
+{% extends 'prototype/page_band.html' %}
 {% block title %}Hesap oluştur{% endblock %}
-{% block content %}
-<p class="eyebrow">Birikim hesaplarınız</p>
-<h1>Hesap oluştur</h1>
-<p class="intro">Bir hesap adı, birim ve başlangıç tutarı girin. Bu hesap yalnızca giriş yaptığınız kullanıcıya ait olacak.</p>
+{% block heading %}Hesap oluştur{% endblock %}
+{% block band_text %}
+<p>Bir hesap adı, birim ve başlangıç tutarı girin. Bu hesap yalnızca giriş yaptığınız kullanıcıya ait olacak.</p>
+{% endblock %}
+{% block page %}
 <section class="creation-panel" aria-label="Hesap bilgileri">
   <form method="post" action="{% url 'create_account' %}" class="account-form">
     {% csrf_token %}

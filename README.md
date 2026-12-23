@@ -14,7 +14,7 @@ Use both runtimes on loopback with synthetic data. Real users and sensitive data
 
 Use Linux, Python 3.14.x, `venv`, and pip. The [setup guide](docs/SETUP.md) covers dependency installation, a private synthetic database, and the development login. After setup, start Django with `python -m finance_tracker.django_app` and open `http://127.0.0.1:8000`.
 
-Sign in with the locally provisioned synthetic user. Open **Hesaplar → Birikim hesabı oluştur**, enter a synthetic name and USD amount such as `1000.00`, then visit **Genel Bakış** to see the subtotal.
+Sign in with the locally provisioned synthetic user. Open **Hesaplar → Birikim hesabı oluştur**, enter a synthetic name and USD amount such as `1000.00`, then visit **Ana ekran** to see the subtotal.
 
 ## Repository map
 

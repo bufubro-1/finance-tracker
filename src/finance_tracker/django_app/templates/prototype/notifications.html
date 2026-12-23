@@ -1,23 +1,25 @@
-{% extends 'prototype/base.html' %}
+{% extends 'prototype/page_band.html' %}
 {% block title %}Bildirimler{% endblock %}
-{% block content %}
-<div class="notifications-header">
-  <div>
-    <p class="eyebrow">Otomatik tekrarlayan akışlar</p>
-    <h1>Bildirimler</h1>
-  </div>
-  {% if has_unread %}
-  <form method="post" action="{% url 'mark_notifications_read' %}">
-    {% csrf_token %}
-    <input type="hidden" name="up_to_id" value="{{ latest_id }}">
-    <input type="hidden" name="page" value="{{ page }}">
-    <button type="submit" class="logout-button">Tümünü okundu işaretle</button>
-  </form>
-  {% endif %}
-</div>
+{% block heading %}Bildirimler{% endblock %}
+{% block band_text %}
+<p>Otomatik tekrarlayan akışlar</p>
+{% endblock %}
+{% block band_side %}
+<dl class="band-figures"><div><dt>Okunmamış</dt><dd>{{ unread_notification_count }}</dd></div></dl>
+{% if has_unread %}
+<form method="post" action="{% url 'mark_notifications_read' %}">
+  {% csrf_token %}
+  <input type="hidden" name="up_to_id" value="{{ latest_id }}">
+  <input type="hidden" name="page" value="{{ page }}">
+  <button type="submit" class="button">Tümünü okundu işaretle</button>
+</form>
+{% endif %}
+{% endblock %}
+{% block page %}
 {% if busy %}
 <div class="form-errors" role="alert">Bildirim şu anda güncellenemedi. Lütfen tekrar deneyin.</div>
 {% endif %}
+<div class="page-readable">
 {% if notifications %}
 <ul class="account-list">
   {% for item in notifications %}
@@ -55,4 +57,5 @@
   <p>Henüz bildirim yok.</p>
 </div>
 {% endif %}
+</div>
 {% endblock %}

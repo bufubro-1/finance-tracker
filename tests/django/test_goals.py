@@ -180,7 +180,7 @@ posted("/hedefler/ekle/", fields(submission_key=uuid4()), 302)
 html = page("/hedefler/")
 assert "Önce bir hesap oluşturun" in html and "/hedefler/ekle/" not in html
 assert not Goal.objects.exists()
-assert "Hedefler" not in page("/")
+assert ">Hedefler</h2>" not in page("/")  # no goal card; the navigation and the door stay
 # An archived account still locks the currency, so its owner may have goals and sees them.
 acc = account(unit="EUR")
 set_account_archived(owner, account_id=acc.pk, expected_version=acc.version, archived=True, clock=CLOCK)
@@ -348,9 +348,10 @@ detail = f"/hedefler/{item.pk}/"
 for path in ("/", "/hedefler/", detail):
     html = page(path)
     assert "&lt;b&gt;Ev&lt;/b&gt;" in html and "<b>Ev</b>" not in html
-    assert "USD 1,250,000.50" in re.sub(r"<[^>]+>", "", html) and "2027-06-01" in html, path
+    assert "USD 1,250,000.50" in re.sub(r"<[^>]+>", "", html), path
+    assert "2027-06-01" in html or path == "/"  # the compact card leaves the date to the goal pages
     assert html.count("<nav") == 1
-    assert re.findall(r'<a href="([^"]*)" aria-current="page"', html) == ["/"], path
+    assert re.findall(r'<a href="([^"]*)" aria-current="page"', html) == ["/" if path == "/" else "/hedefler/"], path
 assert detail in page("/") and detail in page("/hedefler/")
 html = page(detail)
 assert 'name="target" value="1250000.50"' in html and 'name="target_date" value="2027-06-01"' in html
@@ -453,10 +454,10 @@ price(euro, "20", date(2026, 12, 20))
 item = goal().goal
 def state():
     capture_snapshots(owner, clock=CLOCK)
-    return ([recorded_accounts(owner, group=group, clock=CLOCK) for group in ("type", "account")],
+    return (recorded_accounts(owner, clock=CLOCK),
             list(Account.objects.order_by("pk").values()), list(WealthSnapshot.objects.order_by("pk").values()))
 before = state()
-assert before[0][0]["total_balance"] == "1,205.00" and len(before[2]) == 1  # 1000 + 10 x 20 + 5 (TC-012)
+assert before[0]["total_balance"] == "1,205.00" and len(before[2]) == 1  # 1000 + 10 x 20 + 5 (TC-012)
 link(item, cash, euro); assert state() == before
 link(item, late); assert state() == before
 close_goal(owner, goal_id=item.pk, expected_version=3, clock=CLOCK); assert state() == before
@@ -630,36 +631,50 @@ link(item, big, more); assert shown(item, "percent", "overflow") == (None, True)
 for path in ("/", "/hedefler/", f"/hedefler/{item.pk}/"):
     html = page(path)
     assert "desteklenen sınırı aşıyor" in html and "<progress" not in html, path
+# An old price is named although there is no percent it could qualify.
+euro = account(name="Euro", unit="EUR", amount="10"); price(euro, "20", date(2026, 12, 1))
+link(item, big, euro); assert shown(item, "percent", "overflow", "stale") == (None, True, True)
+for path in ("/hedefler/", f"/hedefler/{item.pk}/"):
+    section = re.search(r'<div class="goal-progress">.*?</div>', page(path), re.S)[0]
+    assert section.count('<span class="badge-stale">Eski fiyat</span>') == 1 and "hesaplandı" not in section, path
 ''')
 
 
 def test_progress_is_the_same_on_every_page_with_its_text(run_django, migrated_prototype):
     run_django(WEB + r'''
 cash, euro, stored = account(), account(name="Euro", unit="EUR", amount="10"), account(name="Eski kumbara")
-item = goal(name="<b>Ev</b>", target="3000.00").goal
+item = goal(name="<b>Ev</b>", target="3000.50").goal
 detail = f"/hedefler/{item.pk}/"
 def texts():
-    for path in ("/", "/hedefler/", detail):
+    for path in ("/hedefler/", detail):
         html = page(path)
         section = re.search(r'<div class="goal-progress">.*?</div>', html, re.S)[0]
         yield section, " ".join(re.sub(r"<[^>]+>", "", section).split())
+def facts():
+    """The rows of the goal's card on Hedefler."""
+    return re.findall(r"<dt>(.*?)</dt><dd>(.*?)</dd>", re.search(r'<dl class="goal-facts">.*?</dl>', page("/hedefler/"), re.S)[0])
+TARGET = ("Hedef", "USD 3,000.50")
+assert facts() == [TARGET]
 for section, text in texts():
     assert "Hesap bağlayın" in text and "<progress" not in section and f'href="{detail}#hesaplar"' in section
 link(item, euro)
 for section, text in texts():
     assert "değeri bilinmiyor" in text and "<progress" not in section and "0.00" not in text and "%" not in text
+assert facts() == [TARGET, ("Hesaplar", "Euro")]
 link(item, cash, euro, stored); archive(stored)
+assert facts() == [("Biriken", "USD 1,000.00"), TARGET, ("Hesaplar", "Ana, Eski kumbara, Euro")]
 for section, text in texts():
     bar = re.search(r"<progress[^>]*>", section)[0]
     assert 'max="1000"' in bar and 'value="333"' in bar and 'aria-label="&lt;b&gt;Ev&lt;/b&gt; ilerlemesi"' in bar
-    for fact in ("%33.3", "USD 1,000.00", "USD 2,000.00", "Bilinen değerlerle", "Eski kumbara"):
+    for fact in ("%33.3", "USD 1,000.00", "USD 2,000.50", "Bilinen değerlerle", "Eski kumbara"):
         assert fact in text, (fact, text)
     assert "sayılmıyor" in text and "Eski fiyat" not in text and "Hedefin üzerinde" not in text
 price(euro, "250", date(2026, 12, 1))
 for section, text in texts():
-    assert "%100.0" in text and "Hedefin üzerinde: USD 500.00" in text and "Eski fiyat" in text
+    assert "%100.0" in text and "Hedefin üzerinde: USD 499.50" in text and "Eski fiyat" in text
     assert "Bilinen değerlerle" not in text
 close_goal(owner, goal_id=item.pk, expected_version=3)
+assert facts() == [TARGET]
 for path in ("/hedefler/", detail):
     html = page(path)
     assert "goal-progress" not in html and "Hesap bağlayın" not in html and 'name="accounts"' not in html
@@ -825,7 +840,7 @@ PLAN, NOTE = "Aylık önerilen birikim: USD 0.34 · 3 ay", "Yalnızca gösterged
 FUNDED, LATE, LEFT = "Hedefe ulaşıldı", "Süresi geçti", "Kalan: USD"
 MISSING, OLD = "Eksik değerlerle hesaplandı", "Eski fiyatlarla hesaplandı"
 def check(yes, no):
-    for path in ("/", "/hedefler/", f"/hedefler/{item.pk}/"):
+    for path in ("/hedefler/", f"/hedefler/{item.pk}/"):
         with patch("finance_tracker.django_app.views.utc_now", CLOCK):
             html = page(path)
         text = " ".join(re.sub(r"<[^>]+>", "", html.split("<main", 1)[1]).split())
@@ -872,4 +887,77 @@ for action, done in ((detail + "hesaplar/", detail + "?saved=1"), (detail, detai
     assert 'role="status"' in html and f'id="{target}"' not in html and f'id="{target}"' not in page(detail), action
 html = page(detail + "?saved=1")  # above the progress block, which fills a small first screen
 assert html.index("Değişiklikler kaydedildi.") < html.index('class="goal-progress"')
+''')
+
+
+HUB = WEB + r'''
+from html import unescape
+from unittest.mock import patch
+def hub(who=client):
+    # The link of the heading, then (link, text, value of the bar) of every row, then all text of the goal card.
+    with patch("finance_tracker.django_app.views.utc_now", CLOCK):
+        html = page("/", who)
+    card = re.search(r'<section class="[^"]*" aria-labelledby="goal-card-heading">.*?</section>', html, re.S)[0]
+    text = lambda part: " ".join(unescape(re.sub(r"<[^>]+>", " ", part)).split())
+    rows = [(re.search(r'href="([^"]*)"', row)[1], text(row), re.findall(r'<progress max="1000" value="(\d+)"', row))
+            for row in re.findall(r"<li>(.*?)</li>", card, re.S)]
+    return text(re.search(r'<header>.*?(<a href="/hedefler/".*?</a>)', card, re.S)[1]), rows, text(card)
+'''
+
+
+def test_compact_goals_keep_every_state(run_django, migrated_prototype):
+    run_django(HUB + r'''
+limit = "92233720368547758.07"
+cash, euro = account(), account(name="Euro", unit="EUR", amount="10")
+item = goal(name="<b>Ev</b>", target="1001.00", target_date=date(2027, 2, 1)).goal
+detail = f"/hedefler/{item.pk}/"
+INDICATIVE = "Yalnızca göstergedir; gelirinizi ve yatırım getirisini hesaba katmaz."
+def only():
+    _, ((href, text, bar),), whole = hub()
+    assert href == detail and text.startswith("<b>Ev</b> "), (href, text)
+    assert whole.count(INDICATIVE) == ("Aylık öneri" in text), whole  # said once, and only beside a suggestion
+    return text.removeprefix("<b>Ev</b> "), bar
+def change(target, day):
+    edit(item, version=row(item.pk)["version"], target=target, target_date=day, name="<b>Ev</b>")
+assert only() == ("Hesap bağlayın Hedef USD 1,001.00", [])
+link(item, euro); assert only() == ("Bilinmiyor Bağlı hesapların değeri bilinmiyor Hedef USD 1,001.00", [])
+link(item, cash); assert only() == ("%99.9 Aylık öneri USD 0.34 · 3 ay Hedef USD 1,001.00", ["999"])
+link(item, cash, euro)
+assert only() == ("%99.9 Aylık öneri USD 0.34 · 3 ay · Bilinen değerlerle Hedef USD 1,001.00", ["999"])
+price(euro, "0.01", date(2026, 12, 1)); change("1001.10", date(2027, 2, 1))
+assert only() == ("Eski fiyat %99.9 Aylık öneri USD 0.34 · 3 ay Hedef USD 1,001.10", ["999"])
+change("1001.10", date(2026, 12, 19))
+assert only() == ("Süresi geçti Eski fiyat %99.9 Kalan USD 1.00 Hedef USD 1,001.10", ["999"])
+change("1000.00", date(2026, 12, 19)); link(item, cash)
+assert only() == ("%100.0 Hedefe ulaşıldı Hedef USD 1,000.00", ["1000"])
+link(item); assert only() == ("Süresi geçti Hesap bağlayın Hedef USD 1,000.00", [])  # late although nothing is linked
+change(limit, date(2027, 2, 1)); link(item, account(name="Bir", amount=limit), account(name="İki", amount="0.01"))
+assert only() == (f"Bilinmiyor Bağlı hesapların toplamı desteklenen sınırı aşıyor Hedef USD 92,233,720,368,547,758.07", [])
+# An archived account is not counted, and the row says so in every state.
+NOTE = "Arşivdeki hesap sayılmıyor"
+old, gold = account(name="Eski", amount="700"), account(name="Altın", unit="gold", amount="1")
+change("1001.00", date(2027, 2, 1)); link(item, old, cash); archive(old)
+assert only() == (f"%99.9 Aylık öneri USD 0.34 · 3 ay · {NOTE} Hedef USD 1,001.00", ["999"])
+link(item, old, cash, gold)
+assert only() == (f"%99.9 Aylık öneri USD 0.34 · 3 ay · Bilinen değerlerle · {NOTE} Hedef USD 1,001.00", ["999"])
+link(item, old, gold); assert only() == (f"Bilinmiyor Bağlı hesapların değeri bilinmiyor · {NOTE} Hedef USD 1,001.00", [])
+link(item, old); assert only() == (f"%0.0 Aylık öneri USD 333.67 · 3 ay · {NOTE} Hedef USD 1,001.00", ["0"])
+change("1001.00", date(2026, 12, 19))
+assert only() == (f"Süresi geçti %0.0 Kalan USD 1,001.00 · {NOTE} Hedef USD 1,001.00", ["0"])
+''')
+
+
+def test_hub_shows_the_four_nearest_goals(run_django, migrated_prototype):
+    run_django(HUB + r'''
+cash = account(); account(other)
+goal(other, name="YABANCI")
+head, rows, text = hub()
+assert rows == [] and "Etkin hedef yok" in text and head == "Hedefler"
+made = {day: goal(name=f"Hedef {day}", target_date=date(2027, 1, day)).goal for day in (4, 2, 3, 1)}
+head, rows, text = hub()
+assert [row[0] for row in rows] == [f"/hedefler/{made[day].pk}/" for day in (1, 2, 3, 4)] and head == "Hedefler"
+link(goal(name="Son", target="2000.00", target_date=date(2028, 1, 1)).goal, cash)  # its suggestion is not on this page
+head, rows, text = hub()
+assert "göstergedir" not in text
+assert len(rows) == 4 and head == "Tümü (5) hedef" and "Son" not in text and "YABANCI" not in text
 ''')

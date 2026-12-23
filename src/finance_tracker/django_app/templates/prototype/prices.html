@@ -1,21 +1,22 @@
-{% extends 'prototype/base.html' %}
+{% extends 'prototype/page_band.html' %}
 {% block title %}Fiyatlar{% endblock %}
-{% block content %}
-<p class="eyebrow">Birim fiyatlar</p>
-<h1>Fiyatlar</h1>
-<p class="intro">Raporlama para biriminiz dışındaki varlıklar için tarihli birim fiyat girin. Aynı tarih için yeni fiyat girdiğinizde önceki kayıt korunur.</p>
+{% block heading %}Fiyatlar{% endblock %}
+{% block band_text %}
+<p>Raporlama para biriminiz dışındaki varlıklar için tarihli birim fiyat girin. Aynı tarih için yeni fiyat girdiğinizde önceki kayıt korunur.</p>
+{% endblock %}
+{% block band_side %}
+{% if cards and show_refresh %}<form method="post" action="{% url 'refresh_prices' %}">{% csrf_token %}<button class="button" type="submit">Şimdi güncelle</button></form>{% endif %}
+{% endblock %}
+{% block page %}
 {% if cards %}
 {% if show_refresh %}
 <section class="price-refresh" aria-label="Fiyat güncelleme">
   {% if refresh_text %}<div class="{% if round_unfinished or refresh_result == 'failed' %}stale-note{% elif refresh_result == 'recent' %}muted{% else %}success-state{% endif %}" role="status">{{ refresh_text }}</div>{% endif %}
-  <div class="inline-actions">
-    <form method="post" action="{% url 'refresh_prices' %}">{% csrf_token %}<button class="button" type="submit">Şimdi güncelle</button></form>
-    <p class="muted">Son kontrol: {{ checked_local|default:"henüz yapılmadı" }}{% if round_unfinished %} · Son başarılı kontrol: {{ succeeded_local|default:"henüz yok" }}{% endif %}</p>
-  </div>
+  <p class="muted">Son kontrol: {{ checked_local|default:"henüz yapılmadı" }}{% if round_unfinished %} · Son başarılı kontrol: {{ succeeded_local|default:"henüz yok" }}{% endif %}</p>
   <p class="muted">Kaynak: Frankfurter referans kurları. Gram altın, ons fiyatından hesaplanır; kuyumcu fiyatı değildir.</p>
 </section>
 {% endif %}
-<div class="price-cards">
+<div class="page-cols">
   {% for card in cards %}
   <section id="fiyat-{{ card.asset_id }}" class="creation-panel" aria-labelledby="price-heading-{{ card.asset_id }}">
     <h2 id="price-heading-{{ card.asset_id }}">{{ card.question }}</h2>

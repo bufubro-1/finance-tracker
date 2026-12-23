@@ -29,7 +29,8 @@ const document = {
   getElementById: (id) => (id === "history-chart" ? {} : id === "history-data" ? { textContent: payload } : null),
 };
 const window = {
-  getComputedStyle: () => ({ getPropertyValue: (name) => " " + colours[root.theme][name] + " " }),
+  // The band is a dark island: only the wrapper knows its own colours.
+  getComputedStyle: (element) => ({ getPropertyValue: (name) => (element === root ? "root" : " " + colours[root.theme][name] + " ") }),
   matchMedia: () => ({ matches: motion !== "full" }),
 };
 if (withChart !== "no") window.Chart = Chart;

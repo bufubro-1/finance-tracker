@@ -1,12 +1,13 @@
-{% extends 'prototype/base.html' %}
+{% extends 'prototype/page_band.html' %}
 {% load static %}
 {% block title %}Geçmiş{% endblock %}
-{% block content %}
-<p class="eyebrow">Varlık geçmişi</p>
-<h1>Geçmiş</h1>
-<p class="intro">Her nokta, gösterdiği günün kayıtlarıyla saklanır; geçmiş günlerin noktaları sonradan değişmez.</p>
+{% block heading %}Geçmiş{% endblock %}
+{% block band_text %}
+<p>Her nokta, gösterdiği günün kayıtlarıyla saklanır; geçmiş günlerin noktaları sonradan değişmez.</p>
+{% endblock %}
+{% block page %}
 {% if points.rows %}
-<section class="overview-card history-card" aria-labelledby="chart-heading">
+<section class="page-panel" aria-labelledby="chart-heading">
   <h2 id="chart-heading">Kayıtlı ara toplamlar</h2>
   {% if history.drawable %}
   <div class="line-wrap" data-history><canvas id="history-chart" role="img" aria-label="Varlık geçmişi çizgi grafiği. {{ history.summary }}"></canvas></div>
@@ -15,6 +16,10 @@
   <p class="muted">Çizgi grafik en az iki günün kaydı olunca görünür. Uygulamayı açtığınız her gün için bir nokta kaydedilir.</p>
   {% endif %}
 </section>
+{% endif %}
+<div class="page-cols">
+{% if points.rows %}
+<div>
 <section class="table-card" aria-labelledby="table-heading">
   <h2 id="table-heading">Noktalar</h2>
   <div class="table-scroll price-history">
@@ -41,14 +46,15 @@
   {% if points.next_page %}<a class="logout-button" href="{% url 'history' %}?page={{ points.next_page }}">Sonraki</a>{% endif %}
 </div>
 {% endif %}
+</div>
 {% else %}
 <section class="empty-state" aria-labelledby="empty-history-heading">
   <h2 id="empty-history-heading">Henüz kayıtlı nokta yok</h2>
-  <p>Arşivde olmayan bir hesabınız varken Genel Bakış veya Geçmiş sayfasını açtığınızda o günün toplamı kaydedilir. O an kaydedilemezse sonraki açılışta yeniden denenir. İlk noktadan önceki günler için nokta oluşturulmaz.</p>
+  <p>Arşivde olmayan bir hesabınız varken Ana ekran veya Geçmiş sayfasını açtığınızda o günün toplamı kaydedilir. O an kaydedilemezse sonraki açılışta yeniden denenir. İlk noktadan önceki günler için nokta oluşturulmaz.</p>
 </section>
 {% endif %}
 {% if points.last_two or error %}
-<section id="karsilastirma" class="creation-panel page-section" aria-labelledby="compare-heading">
+<section id="karsilastirma" class="creation-panel" aria-labelledby="compare-heading">
   <h2 id="compare-heading">İki tarihi karşılaştır</h2>
   {% if error %}<div class="form-errors" role="alert">{{ error }}</div>{% endif %}
   {% if confirmed_notice %}<div class="success-state" role="status">Onay kaydedildi.</div>{% endif %}
@@ -86,6 +92,7 @@
   {% endif %}
 </section>
 {% endif %}
+</div>
 {% endblock %}
 {% block scripts %}{% if history.drawable %}
 {{ history|json_script:"history-data" }}

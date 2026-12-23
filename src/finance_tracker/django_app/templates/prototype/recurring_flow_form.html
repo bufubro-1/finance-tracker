@@ -1,10 +1,12 @@
-{% extends 'prototype/base.html' %}
+{% extends 'prototype/page_band.html' %}
 {% block title %}{{ heading }} · {{ account.name }}{% endblock %}
-{% block content %}
-<p class="eyebrow">{{ account.name }} · Birim: {{ unit_label }}</p>
-<h1>{{ heading }}</h1>
-<p class="intro">Düzenli para girişi veya çıkışı tanımlayın. İlk işlem bugünden sonraki ilk eşleşen günde, ayrıca onay sormadan otomatik olarak eklenir.</p>
-<p><a href="{% url 'account_detail' account.id %}">Hesaba dön</a></p>
+{% block heading %}{{ heading }}{% endblock %}
+{% block band_text %}
+<p>{{ account.name }} · Birim: {{ unit_label }}</p>
+<p>Düzenli para girişi veya çıkışı tanımlayın. İlk işlem bugünden sonraki ilk eşleşen günde, ayrıca onay sormadan otomatik olarak eklenir.</p>
+<p><a class="row-action" href="{% url 'account_detail' account.id %}">Hesaba dön</a></p>
+{% endblock %}
+{% block page %}
 {% if is_archived %}
 <p class="muted">Bu hesap arşivlenmiştir; tekrarlayan akış eklenemez veya düzenlenemez.</p>
 {% elif mode == "edit" and flow.stopped_at %}

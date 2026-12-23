@@ -2258,40 +2258,26 @@ def account_detail_summary(owner, account_id, *, clock=utc_now):
         }
 
 
-DISTRIBUTION_TITLES = {"type": "Varlık türüne göre dağılım", "account": "Hesaba göre dağılım"}
+def _distribution(parts, currency, *, total_overflow):
+    """Chart slices from (names and unit of a slice, its valued accounts).
 
-
-def _distribution(accounts, group, currency, *, total_overflow):
-    """Group valued accounts (id, name, unit, minor) into chart slices; also swatch numbers by account id.
-
-    An account without a known value gets neither. Without a usable total there are no shares, and a type
-    sum above the limit leaves no slices: the other types alone would look like the whole.
+    Without a usable total there are no shares, and a sum above the limit leaves no slices:
+    the others alone would look like the whole.
     """
-    known = [account for account in accounts if account["minor"] is not None]
-    if group == "account":
-        parts = [(account["name"], [account]) for account in known]
-    else:
-        parts = [(label, [account for account in known if account["unit"] == unit])
-                 for unit, label in ACCOUNT_UNITS.items()]
-        parts = [(label, members) for label, members in parts if members]
-    # Swatches cycle through six chart colours; the list and tooltip tell slices apart.
-    swatches = {account["id"]: number % 6 + 1 for number, (_, members) in enumerate(parts) for account in members}
     sums = [sum(account["minor"] for account in members) for _, members in parts]
     if any(minor > MAX_MINOR for minor in sums):
-        return [], swatches
+        return []
     shares = None if total_overflow else distribution_shares(sums)
     return [
-        {"name": label, "minor": minor, "text": f"{currency} {format_minor(minor)}",
+        {**facts, "minor": minor, "text": f"{currency} {format_minor(minor)}",
          "share": f"%{shares[number]}" if shares else None}
-        for number, ((label, _), minor) in enumerate(zip(parts, sums))
-    ], swatches
+        for number, ((facts, _), minor) in enumerate(zip(parts, sums))
+    ]
 
 
-def recorded_accounts(owner, *, group="type", clock=utc_now):
-    """One owner-scoped query set supplies cards, valuation, the exact wealth total and its distribution."""
+def recorded_accounts(owner, *, clock=utc_now):
+    """One owner-scoped query set supplies cards, valuation, the exact wealth total and both distributions."""
     require_owner(owner)
-    if group not in tuple(DISTRIBUTION_TITLES):
-        raise ValueError("group must be 'type' or 'account'.")
     _resolve_for_read(owner, clock=clock)
     with transaction.atomic():
         preferences = UserSettings.objects.filter(owner=owner).first()
@@ -2413,6 +2399,7 @@ def recorded_accounts(owner, *, group="type", clock=utc_now):
                 "unit_balance": unit_balance,
                 "value": val_text,
                 "minor": val_minor,
+                "swatch": account.unit if val_minor is not None else None,  # colour key; None is unknown
                 "parts": _total_parts(positions),
                 "price_date": price_date,
                 "stale": own.stale,
@@ -2450,9 +2437,14 @@ def recorded_accounts(owner, *, group="type", clock=utc_now):
         }
         for _, (asset, price_row) in sorted(stale_assets.items())
     ]
-    slices, swatches = _distribution(cards, group, reporting_currency, total_overflow=total_overflow)
-    for card in cards:
-        card["swatch"] = swatches.get(card["id"])
+    known = [card for card in cards if card["minor"] is not None]
+    by_type = [({"name": label, "unit": unit}, [card for card in known if card["unit"] == unit])
+               for unit, label in ACCOUNT_UNITS.items()]
+    slices = _distribution([part for part in by_type if part[1]], reporting_currency, total_overflow=total_overflow)
+    account_slices = _distribution(
+        [({"name": card["name"], "unit": card["unit"], "id": card["id"]}, [card]) for card in known],
+        reporting_currency, total_overflow=total_overflow,
+    )
     # Display strings come from the server; the browser only uses the integers for arc size (BR-011).
     summary = "; ".join(f"{item['name']} {item['text']}" for item in slices) or (
         "Toplam desteklenen sınırı aşıyor" if total_overflow else "Bilinen bakiye yok"
@@ -2466,8 +2458,8 @@ def recorded_accounts(owner, *, group="type", clock=utc_now):
         "cash_complete": not unknown_cash,
         "unpriced_holdings": unpriced_holdings, "stale_prices": stale_prices,
         "currency": reporting_currency,
-        "chart": {"slices": slices, "unknown": unknown}, "chart_summary": f"{DISTRIBUTION_TITLES[group]}: {summary}",
-        "group": group,
+        "chart": {"slices": slices, "unknown": unknown}, "chart_summary": f"Varlık türüne göre dağılım: {summary}",
+        "account_slices": account_slices,
         "archived": archived,
         "today": today,
     }

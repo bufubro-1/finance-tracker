@@ -1,17 +1,24 @@
-{% extends 'prototype/base.html' %}
+{% extends 'prototype/page_band.html' %}
 {% block title %}{{ goal.name }} · Hedefler{% endblock %}
-{% block content %}
-<p class="eyebrow">Hedef{% if goal.is_closed %} · Kapatıldı{% endif %}</p>
-<h1>{{ goal.name }}</h1>
-<p class="balance"><span class="currency">{{ currency }}</span> {{ goal.target }}</p>
-<p class="muted">Son tarih: {{ goal.target_date|date:"Y-m-d" }}{% if goal.overdue %} <span class="badge-stale">Süresi geçti</span>{% endif %}</p>
+{% block heading %}{{ goal.name }}{% endblock %}
+{% block band_text %}
+<p>Hedef{% if goal.is_closed %} · Kapatıldı{% endif %}</p>
 <p><a class="row-action" href="{% url 'goals' %}">Hedeflere dön</a></p>
+{% endblock %}
+{% block band_side %}
+<dl class="band-figures">
+  <div><dt>Hedef</dt><dd><span class="currency">{{ currency }}</span> {{ goal.target }}</dd></div>
+  <div><dt>Son tarih</dt><dd>{{ goal.target_date|date:"Y-m-d" }}{% if goal.overdue %} <span class="badge-stale">Süresi geçti</span>{% endif %}</dd></div>
+</dl>
+{% endblock %}
+{% block page %}
 {% if saved %}<div class="success-state" role="status">Değişiklikler kaydedildi.</div>{% endif %}
-{% include 'prototype/goal_card.html' with progress_only=True %}
+{% if goal.progress %}<div class="page-panel">{% include 'prototype/goal_card.html' with progress_only=True %}</div>{% endif %}
 {% if goal.is_closed %}
 {% if form.errors or accounts_error %}<div class="form-errors" role="alert" tabindex="-1"><p>Kapatılmış hedef düzenlenemez.</p></div>{% endif %}
 <p class="muted">Bu hedef kapatıldı; düzenlenemez ve yeniden açılamaz.</p>
 {% else %}
+<div class="page-cols">
 <section class="creation-panel" id="hesaplar" aria-labelledby="accounts-heading">
   <h2 id="accounts-heading">Hesapları bağla</h2>
   {% if accounts_error %}<div class="form-errors" id="hesap-hatasi" role="alert" tabindex="-1"><p>{{ accounts_error }}</p>{% if reopen %}<p><a class="row-action" href="{% url 'goal_detail' goal.id %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
@@ -48,7 +55,7 @@
     <div class="form-actions"><button class="button" type="submit">Değişiklikleri kaydet</button></div>
   </form>
 </section>
-<section class="creation-panel" aria-label="Hedefi kapat">
+<section class="creation-panel page-wide" aria-label="Hedefi kapat">
   <details class="overview-table"{% if close_error %} open{% endif %}>
     <summary>Hedefi kapat</summary>
     {% if close_error %}<div class="form-errors" id="kapatma-hatasi" role="alert" tabindex="-1"><p>{{ close_error }}</p>{% if reopen %}<p><a class="row-action" href="{% url 'goal_detail' goal.id %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
@@ -60,5 +67,6 @@
     </form>
   </details>
 </section>
+</div>
 {% endif %}
 {% endblock %}

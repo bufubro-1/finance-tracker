@@ -1,6 +1,6 @@
 # TASK-011 review — Goal lifecycle
 
-Status: **In Review. Independent technical review Approve in round 2. Owner acceptance is pending in the joint review under [DEC-053](../DECISION_LOG.md#dec-053-goal-placement-archived-links-and-joint-review).**
+Status: **Accepted by the owner on 2026-12-23 in the joint review under [DEC-053](../DECISION_LOG.md#dec-053-goal-placement-archived-links-and-joint-review); independent technical review Approve in round 2.**
 
 ## Scope
 

@@ -1,9 +1,17 @@
-{% extends 'prototype/base.html' %}
+{% extends 'prototype/page_band.html' %}
 {% block title %}Hedefler{% endblock %}
-{% block content %}
-<p class="eyebrow">Birikim hedefleriniz</p>
-<h1>Hedefler</h1>
-<p class="intro">Hedef paranızı kilitlemez ve toplam varlığınızı değiştirmez.</p>
+{% block heading %}Hedefler{% endblock %}
+{% block band_text %}
+<p>Hedef paranızı kilitlemez ve toplam varlığınızı değiştirmez.</p>
+{% endblock %}
+{% block band_side %}
+<dl class="band-figures">
+  <div><dt>Etkin</dt><dd>{{ goals.active|length }}</dd></div>
+  <div><dt>Ulaşılan</dt><dd>{{ reached_count }}</dd></div>
+</dl>
+{% if has_accounts %}<a class="button" href="{% url 'create_goal' %}">Hedef oluştur</a>{% endif %}
+{% endblock %}
+{% block page %}
 {% if created %}<div class="success-state" role="status">Hedef oluşturuldu.</div>{% endif %}
 {% if closed %}<div class="success-state" role="status">Hedef kapatıldı.</div>{% endif %}
 {% if not has_accounts %}
@@ -13,11 +21,10 @@
   <a class="button" href="{% url 'create_account' %}">Hesap oluştur</a>
 </section>
 {% else %}
-<p><a class="button" href="{% url 'create_goal' %}">Hedef oluştur</a></p>
 <section aria-labelledby="active-heading">
-  <h2 id="active-heading">Etkin hedefler</h2>
+  <h2 id="active-heading" class="sr-only">Etkin hedefler</h2>
   {% if goals.active %}
-  <ul class="account-list">{% for goal in goals.active %}{% include 'prototype/goal_card.html' %}{% endfor %}</ul>
+  <ul class="card-grid">{% for goal in goals.active %}{% include 'prototype/goal_card.html' %}{% endfor %}</ul>
   {% else %}
   <p class="muted">Etkin hedef yok. Bir tutar ve son tarih belirleyerek hedef oluşturun.</p>
   {% endif %}
@@ -25,7 +32,7 @@
 {% if goals.closed %}
 <section class="page-section" aria-labelledby="closed-heading">
   <h2 id="closed-heading">Kapatılan hedefler</h2>
-  <ul class="account-list">{% for goal in goals.closed %}{% include 'prototype/goal_card.html' %}{% endfor %}</ul>
+  <ul class="card-grid">{% for goal in goals.closed %}{% include 'prototype/goal_card.html' %}{% endfor %}</ul>
 </section>
 {% endif %}
 {% endif %}

@@ -10,9 +10,9 @@
   <link rel="stylesheet" href="{% static 'prototype/style.css' %}">
 </head>
 <body>
-  <a class="skip-link" href="#content">İçeriğe geç</a>
+  <a class="skip-link" href="#{% block skip_target %}content{% endblock %}">İçeriğe geç</a>
   <div class="development-banner">Yerel geliştirme prototipi · Yalnızca örnek veriler · Kişisel bilgi girmeyin</div>
-  <div class="app-shell">
+  <div class="app-shell{% if not admin_nav and user.is_authenticated and not user.is_staff and not user.is_superuser %} user-shell{% endif %}">
     {% if admin_nav %}
     <nav class="app-nav" aria-label="Yönetim gezinmesi">
       <ul>
@@ -25,26 +25,18 @@
     {% elif user.is_authenticated and not user.is_staff and not user.is_superuser %}
     <nav class="app-nav" aria-label="Ana gezinme">
       <ul>
-        <li><a href="{% url 'dashboard' %}"{% if active_page == 'dashboard' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h6v8H4z"/><path d="M14 4h6v5h-6z"/><path d="M14 13h6v7h-6z"/><path d="M4 16h6v4H4z"/></svg><span>Genel Bakış</span></a></li>
-        <li><a href="{% url 'accounts' %}"{% if active_page == 'accounts' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 8V5a1 1 0 0 0-1-1H6a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6"/><path d="M20 12v4h-4a2 2 0 0 1 0-4z"/></svg><span>Hesaplar</span></a></li>
-        <li><a href="{% url 'create_account' %}"{% if active_page == 'create' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 12h6"/><path d="M12 9v6"/></svg><span>Hesap ekle</span></a></li>
-        <li><a href="{% url 'notifications' %}"{% if active_page == 'notifications' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></svg><span>Bildirimler</span>{% with unread=unread_notification_count %}{% if unread %}<span class="nav-badge" aria-hidden="true">{% if unread > 99 %}99+{% else %}{{ unread }}{% endif %}</span><span class="sr-only"> {{ unread }} okunmamış bildirim</span>{% endif %}{% endwith %}</a></li>
+        <li><a href="{% url 'dashboard' %}"{% if active_page == 'dashboard' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h6v8H4z"/><path d="M14 4h6v5h-6z"/><path d="M14 13h6v7h-6z"/><path d="M4 16h6v4H4z"/></svg><span>Ana ekran</span></a></li>
+        <li class="sec-accounts"><a href="{% url 'accounts' %}"{% if active_page == 'accounts' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 8V5a1 1 0 0 0-1-1H6a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6"/><path d="M20 12v4h-4a2 2 0 0 1 0-4z"/></svg><span>Hesaplar</span></a></li>
+        <li class="sec-goals wide-only"><a href="{% url 'goals' %}"{% if active_page == 'goals' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Hedefler</span></a></li>
+        <li class="sec-prices wide-only"><a href="{% url 'prices' %}"{% if active_page == 'prices' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg><span>Fiyatlar</span></a></li>
+        <li class="sec-history wide-only"><a href="{% url 'history' %}"{% if active_page == 'history' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Geçmiş</span></a></li>
+        <li class="bar-only"><a href="{% url 'create_account' %}"{% if active_page == 'create' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 12h6"/><path d="M12 9v6"/></svg><span>Hesap ekle</span></a></li>
+        <li class="sec-notifications"><a href="{% url 'notifications' %}"{% if active_page == 'notifications' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></svg><span>Bildirimler</span>{% with unread=unread_notification_count %}{% if unread %}<span class="nav-badge" aria-hidden="true">{% if unread > 99 %}99+{% else %}{{ unread }}{% endif %}</span><span class="sr-only"> {{ unread }} okunmamış bildirim</span>{% endif %}{% endwith %}</a></li>
       </ul>
     </nav>
     {% endif %}
     <div class="app-body">
-      <header class="topbar">
-        <a class="brand" href="{% if admin_nav %}{% url 'admin_members' %}{% else %}{% url 'dashboard' %}{% endif %}"><span class="logo" aria-hidden="true">₺</span>Finance Tracker</a>
-        <div class="header-actions">
-          <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" hidden><svg class="ico ico-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M3 12h1m8-9v1m8 8h1m-9 8v1m-6.4-15.4l.7.7m12.1-.7l-.7.7m0 11.4l.7.7m-12.1-.7l-.7.7"/></svg><svg class="ico ico-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1-8.313-12.454z"/></svg><span class="label">Koyu tema</span></button>
-          {% if user.is_authenticated %}
-          <form method="post" action="{% url 'logout' %}" class="logout-form">
-            {% csrf_token %}
-            <button type="submit" class="logout-button"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 8v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-2"/><path d="M9 12h12l-3-3"/><path d="M18 15l3-3"/></svg><span class="label">Çıkış yap</span></button>
-          </form>
-          {% endif %}
-        </div>
-      </header>
+      {% block topbar %}{% include 'prototype/topbar.html' %}{% endblock %}
       <main id="content" tabindex="-1"{% if not admin_nav and not user.is_authenticated or user.is_staff and not admin_nav %} class="centered"{% endif %}>{% block content %}{% endblock %}</main>
       <footer>Yerel geliştirme prototipi · Kayıtlar yalnızca deneme amaçlıdır · Gerçek finansal veri girmeyin</footer>
     </div>

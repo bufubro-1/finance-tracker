@@ -9,7 +9,8 @@
   const root = document.documentElement;
   const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const token = (name) => window.getComputedStyle(root).getPropertyValue(name).trim();
-  const palette = () => data.slices.map((_, i) => token(`--c${(i % 6) + 1}`));
+  // DEC-054: one fixed colour per asset type; a unit without one is grey.
+  const palette = () => data.slices.map((item) => token(`--asset-${String(item.unit).toLowerCase()}`) || token("--cgrey"));
 
   // Dashed outer arc: a symbolic marker for accounts without a known value, never a share.
   const unknownArc = {
