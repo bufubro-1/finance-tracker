@@ -70,7 +70,7 @@ Open `http://127.0.0.1:8000`; use `http://localhost:8000` for anything involving
 
 Prices are entered by hand unless you set `FINANCE_TRACKER_PRICE_PROVIDER=frankfurter` before starting. Opening a page then fetches reference prices of the held currencies and gold at most every 30 minutes. The request carries only currency codes and dates ([DEC-052](DECISION_LOG.md#dec-052-fetched-prices-in-the-mvp)).
 
-Automatic monthly reports need a second command, which makes every report that is due and then ends:
+Automatic monthly reports need a second command, which makes every report that is due and then ends. In a new terminal, activate the environment and export the same variables first:
 
 ~~~bash
 python -m django run_scheduled_jobs
@@ -159,7 +159,7 @@ TASK-022B implements explicit release selection through `DJANGO_SETTINGS_MODULE=
 | `SECRET_KEY` or `SECRET_KEY_FILE` | Required independent signing key. At least 50 characters after trimming whitespace and five distinct characters. Exclude line breaks and the `django-insecure-` prefix. Generate it privately. |
 | `ALLOWED_HOSTS` | Required comma-separated exact lowercase hosts or IP literals. Bracket IPv6. Exclude schemes, ports, wildcards, and suffix rules. |
 | `CSRF_TRUSTED_ORIGINS` | Required comma-separated exact HTTPS origins matching allowed hosts. An explicit port is allowed. Exclude paths, queries, fragments, credentials, and wildcards. |
-| `WEBAUTHN_ORIGIN` | Required. The one HTTPS origin where the Admin uses a key; it must be one of `CSRF_TRUSTED_ORIGINS`. Never derived from the request. |
+| `WEBAUTHN_ORIGIN` | Required. The one HTTPS origin where the Admin uses a key, and the address of the link in the reminder email; it must be one of `CSRF_TRUSTED_ORIGINS`. Never derived from the request. |
 | `WEBAUTHN_RP_ID` | Required domain name equal to the WebAuthn origin's host or a parent of it, never an IP address. Registered keys are bound to it; changing it requires `reset_admin_mfa` and new enrollment. |
 | `DB_NAME`, `DB_USER` | Required ASCII identifiers, up to 63 characters. Start with a letter or underscore, then use letters, digits, or underscores. Review limited runtime privileges during release preparation. |
 | `DB_PASSWORD` or `DB_PASSWORD_FILE` | Required nonblank password without NUL or line breaks. |
@@ -177,8 +177,8 @@ Both settings modes keep `DEBUG=False` and configure Turkish messages, CSRF midd
 
 **Profil > Verilerinizi indirin** gives a User one `finance-tracker-YYYY-MM-DD.zip` with a CSV file per record type. It is not a backup: it cannot be restored and it is not encrypted. The backup of the next section stays an operator command that no page offers.
 
-- The files are UTF-8 with a byte-order mark, separated by commas, with a decimal point and no thousands separator. Times are ISO 8601 in UTC. An empty cell means unknown or not applicable, never zero.
-- `durum` tells current rows from replaced (`eski_surum`) and undone (`geri_alindi`) ones; the results of recurring flows keep the stored codes `posted`, `failed` and `undone`. A balance is the state on its date, so balances of different dates must not be added up.
+- The files are UTF-8 with a byte-order mark, separated by commas, with a decimal point and no thousands separator. Times are ISO 8601 in UTC, except `saat` in `rapor_zamanlama.csv`, which is the local time of the schedule. An empty cell means unknown or not applicable, never zero.
+- `durum` tells current rows from replaced (`eski_surum`) and undone (`geri_alindi`) ones; the results of recurring flows keep the stored codes `posted`, `failed` and `undone`, and `zamanlanmis_isler.csv` keeps `done` and `failed` for reports and `sending`, `sent`, `failed` and `uncertain` for reminders. A balance is the state on its date, so balances of different dates must not be added up.
 - The lines in `gecmis_satirlari.csv` have no state of their own: `nokta_id` leads to the point in `gecmis_noktalari.csv`.
 - `islem_id` and `geri_alma_islem_id` only join the rows of one submission. The other `_id` columns point to the `id` of the matching file.
 - Text that a spreadsheet could run as a formula gets an added `'` at that place: at the start, or after a semicolon or a line break inside the text.
@@ -217,7 +217,7 @@ python -m django restore_database /path/to/backups/FILE.dump.gpg
 
 Without `--confirm` this only restores into a temporary database, makes the same comparison and removes it. A file that is not encrypted with the passphrase is refused before any database is created. A backup whose migrations differ from the installed application version is refused. Use the application version that made it.
 
-To replace the live database, first stop the application and every other client, then run:
+To replace the live database, first stop the application, the timer of `run_scheduled_jobs` and every other client, then run:
 
 ~~~bash
 install -d -m 700 /path/to/safety

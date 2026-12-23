@@ -142,7 +142,8 @@ def generate_report(owner, *, period_start, expected_latest_id, scheduled=False,
     instant = _aware_utc(clock)
     if not _resolve_for_read(owner, clock=lambda: instant):
         raise UpdateError(REPORT_BUSY_MESSAGE, "busy")
-    capture_snapshots(owner, clock=lambda: instant)
+    if not scheduled:  # such a run has no fresh prices, and a saved past point cannot be corrected
+        capture_snapshots(owner, clock=lambda: instant)
     try:
         with coherent_read():
             if not Account.objects.filter(owner=owner).exists():

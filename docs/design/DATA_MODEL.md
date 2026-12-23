@@ -81,10 +81,11 @@ erDiagram
     GOAL ||--o{ GOAL_ACCOUNT_LINK : tracks
     ACCOUNT ||--o{ GOAL_ACCOUNT_LINK : funds_over_time
     APP_USER ||--o| FINANCIAL_PROFILE : reviews
-    APP_USER ||--o{ REPORT_SCHEDULE : chooses
-    REPORT_SCHEDULE ||--o{ MONTHLY_REPORT : generates
+    APP_USER ||--o| REPORT_SCHEDULE : chooses
+    APP_USER ||--o{ MONTHLY_REPORT : owns
     WEALTH_SNAPSHOT ||--o{ MONTHLY_REPORT : supports
-    REPORT_SCHEDULE ||--o{ JOB_OCCURRENCE : claims
+    APP_USER ||--o{ JOB_OCCURRENCE : owns
+    MONTHLY_REPORT o|--o{ JOB_OCCURRENCE : completes
     APP_USER o|--o{ SECURITY_EVENT : acts
 ```
 

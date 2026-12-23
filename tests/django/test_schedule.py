@@ -285,6 +285,47 @@ assert MonthlyReport.objects.get().payload["wealth"]["subtotal_minor"] is None a
 ''')
 
 
+def test_a_scheduled_report_leaves_the_history_to_the_next_visit(run_django, migrated_prototype):
+    run_django(SCHEDULE + r'''
+# Both hold 10 EUR and stay away from 5 January to 31 March; only the first one has a schedule.
+JAN_END, FEB_END, MAR_END = d(1, 31, 2027), d(2, 28, 2027), d(3, 31, 2027)
+RATES = {d(1, 5, 2027): "40", d(1, 29, 2027): "41", d(2, 26, 2027): "42", MAR_END: "43"}
+for who in (owner, other):
+    make_account(who, "Euro", "EUR", "10", noon(1, 5, year=2027))
+plan(day=28, when=noon(1, 5, year=2027))
+on.enable()
+with provider(EUR=RATES) as fake:
+    for who in (owner, other):
+        visit(noon(1, 5, 5, 2027), who)
+    calls, before = len(fake.calls), points()
+    for month in (1, 2, 3):
+        assert run(noon(month, 28, year=2027)) == counts(done=1) and points() == before, month
+    assert len(fake.calls) == calls
+    # The report of January still has its figures, from the only price there was: 10 x 40, of 5 January.
+    january = MonthlyReport.objects.get(owner=owner, period_start=d(1, 1, 2027))
+    assert january.wealth_snapshot is None and january.payload["wealth"]["subtotal_minor"] == 40000
+    assert january.payload["wealth"]["stale_count"] == 1 and "Euro (2027-01-05)" in january.payload["warnings"][0]
+    for who in (owner, other):
+        visit(noon(3, 31, year=2027), who)
+expected = [(d(1, 5, 2027), 40000, 0, 0), (JAN_END, 41000, 0, 0), (FEB_END, 42000, 0, 0), (MAR_END, 43000, 0, 0)]
+assert points() == points(other) == expected
+# A month-end point that exists is linked.
+assert run(noon(4, 28, year=2027)) == counts(done=1) and points() == expected
+march = MonthlyReport.objects.get(owner=owner, period_start=d(3, 1, 2027))
+assert march.wealth_snapshot_id == tip(MAR_END).pk and march.payload["wealth"]["subtotal_minor"] == 43000
+''')
+
+
+def test_a_clock_that_steps_back_does_not_fail_the_month(run_django, migrated_prototype):
+    run_django(SCHEDULE + r'''
+make_account(owner, "Nakit", "TRY", "9000", noon(10, 5)); plan(hour=time(0, 0))
+DUE = at(2026, 11, 30, 21, 0)()  # 00:00 on 1 December in Istanbul; a second earlier it is still November
+readings = iter([DUE])
+assert run(lambda: next(readings, DUE - timedelta(seconds=1))) == counts(done=1)
+assert made() == [(NOV, DUE)] and JobOccurrence.objects.get().resolved_at == DUE
+''')
+
+
 def test_command_creates_no_database_file(run_django, prototype_env):
     run_django(r'''
 import django, os

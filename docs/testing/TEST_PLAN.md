@@ -38,7 +38,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-001.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Missing optional credentials do not block core startup; errors redact secrets; development and release settings are distinct.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b`, [TASK-022A](TASK-022A_REVIEW.md) at `18c1066` and [TASK-022B](TASK-022B_REVIEW.md) at `a338168`.
+- **Status:** Executed as a whole case through the tests that [TASK-019](TASK-019_REVIEW.md) lists; owner review pending. Earlier scoped subsets were exercised by TASK-001 at `5052b5b`, [TASK-022A](TASK-022A_REVIEW.md) at `18c1066` and [TASK-022B](TASK-022B_REVIEW.md) at `a338168`.
 
 ### TC-002 — Per-user reporting currency
 
@@ -46,7 +46,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-002.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Two users may choose different currencies; changing a used currency is rejected. Prototype fixtures explicitly choose a synthetic example currency.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b`. Scoped subset exercised by [TASK-003](TASK-003_REVIEW.md): reporting-currency lock only (service and PostgreSQL trigger); requires PostgreSQL 17.
+- **Status:** Executed as a whole case through the tests that [TASK-019](TASK-019_REVIEW.md) lists; owner review pending. Earlier scoped subsets were exercised by TASK-001 at `5052b5b`. Scoped subset exercised by [TASK-003](TASK-003_REVIEW.md): reporting-currency lock only (service and PostgreSQL trigger); requires PostgreSQL 17.
 
 ### TC-003 — Account management
 
@@ -54,7 +54,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-003.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Names are unique within an owner; history survives archive; archival changes comparison coverage and cannot manufacture savings.
-- **Status:** Planned — Not Executed as a whole case. Scoped subset exercised by [TASK-004B](TASK-004B_REVIEW.md): rename with per-owner uniqueness, reversible archive that keeps history and leaves the current total, ownership and replay. [TASK-010](TASK-010_REVIEW.md) adds the comparison: a different set of accounts makes the attribution unknown; owner accepted 2026-12-22.
+- **Status:** Executed as a whole case through the tests that [TASK-019](TASK-019_REVIEW.md) lists; owner review pending. Earlier scoped subset exercised by [TASK-004B](TASK-004B_REVIEW.md): rename with per-owner uniqueness, reversible archive that keeps history and leaves the current total, ownership and replay. [TASK-010](TASK-010_REVIEW.md) adds the comparison: a different set of accounts makes the attribution unknown; owner accepted 2026-12-22.
 
 ### TC-004 — Asset definitions
 
@@ -62,7 +62,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-004.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Referenced units cannot be silently changed; instruments with history retain their identity; foreign holdings use manual reporting-currency prices.
-- **Status:** Planned — Not Executed as a whole case. Scoped subset exercised by [TASK-004A2](TASK-004A2_REVIEW.md): asset combinations, ownership and the referenced-unit lock (PostgreSQL); foreign prices are not implemented. [TASK-004B](TASK-004B_REVIEW.md) keeps assets without rename or archive by owner decision, so the lock is the identity rule.
+- **Status:** Executed as a whole case through the tests that [TASK-019](TASK-019_REVIEW.md) lists; owner review pending. Earlier scoped subset exercised by [TASK-004A2](TASK-004A2_REVIEW.md): asset combinations, ownership and the referenced-unit lock (PostgreSQL); foreign prices came with [TASK-008A](TASK-008A_REVIEW.md). [TASK-004B](TASK-004B_REVIEW.md) keeps assets without rename or archive by owner decision, so the lock is the identity rule.
 
 ### TC-005 — Dated manual prices
 
@@ -310,7 +310,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-012, NFR-012.
 - **Setup and steps:** Test 0.10+0.20, minor-unit scaling and boundary per-holding products.
 - **Expected result:** Exact results match approved OQ-002 policy; no binary floats or silent input rounding.
-- **Status:** Planned — Not Executed as a whole case; not accepted. Scoped subset exercised by [TASK-002](TASK-002_REVIEW.md): pure parsing and per-holding half-even rounding with the OQ-002 defaults (0.10+0.20, scales, ties, overflow); no persistence or database scale coercion.
+- **Status:** Executed as a whole case through the tests that [TASK-019](TASK-019_REVIEW.md) lists; owner review pending. Earlier scoped subset exercised by [TASK-002](TASK-002_REVIEW.md): pure parsing and per-holding half-even rounding with the OQ-002 defaults (0.10+0.20, scales, ties, overflow); persistence and the database scale are covered by the PostgreSQL tests.
 
 ### TC-036 — Canceled, stale and replayed Gemini consent
 
@@ -334,7 +334,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-001, FR-031, NFR-002.
 - **Setup and steps:** Use synthetic sentinel secrets, notes, prompts, exports and backups; inspect tracked paths, ignore rules and logs.
 - **Expected result:** No seeded credentials/financial payloads leak into Git or logs; private data paths stay restricted.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b`, [TASK-022A](TASK-022A_REVIEW.md) at `18c1066` and [TASK-022B](TASK-022B_REVIEW.md) at `a338168`. [TASK-019](TASK-019_REVIEW.md) adds checks of the tracked files and of the request log; owner review pending.
+- **Status:** Executed as a whole case through the tests that [TASK-019](TASK-019_REVIEW.md) lists; owner review pending. Earlier scoped subsets were exercised by TASK-001 at `5052b5b`, [TASK-022A](TASK-022A_REVIEW.md) at `18c1066` and [TASK-022B](TASK-022B_REVIEW.md) at `a338168`. [TASK-019](TASK-019_REVIEW.md) adds checks of the tracked files and of the request log; owner review pending.
 
 ### TC-039 — Dashboard and form usability
 
@@ -358,7 +358,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-012, FR-019, FR-039, NFR-006.
 - **Setup and steps:** Run pure calculations with injected dates and no UI/ORM/provider initialization.
 - **Expected result:** Deterministic results without Django models, Streamlit, credentials or network.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by TASK-001 at `5052b5b` and [TASK-022B](TASK-022B_REVIEW.md) at `a338168`; and [TASK-002](TASK-002_REVIEW.md) (scoped subset: the pure `finance_rules` module imports without Django, streamlit, requests, sqlite3, socket, http.client or urllib.request and takes dates and instants as arguments; no persistence, UI or provider path).
+- **Status:** Executed as a whole case through the tests that [TASK-019](TASK-019_REVIEW.md) lists; owner review pending. Earlier scoped subsets were exercised by TASK-001 at `5052b5b` and [TASK-022B](TASK-022B_REVIEW.md) at `a338168`; and [TASK-002](TASK-002_REVIEW.md) (scoped subset: the pure `finance_rules` module imports without Django, streamlit, requests, sqlite3, socket, http.client or urllib.request and takes dates and instants as arguments; no persistence, UI or provider path).
 
 ### TC-042 — Pi workload performance
 
@@ -406,7 +406,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-002, FR-005, FR-019, NFR-012.
 - **Setup and steps:** Exercise currency scales, excess precision, overflow, NaN/infinity, future observations, deadline today and overdue.
 - **Expected result:** Reject invalid inputs; approved rounding/opportunity rules apply; no manufactured values.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`; and [TASK-002](TASK-002_REVIEW.md) (pure currency scales, excess digits, overflow, NaN/infinity, half-even ties, deadline today/next year/overdue, local date across midnight and DST; future observations and persistence not covered). Deadline today, overdue, the owner's local midnight and the supported limit on goals and pages exercised by [TASK-013](TASK-013_REVIEW.md).
+- **Status:** Executed as a whole case through the tests that [TASK-019](TASK-019_REVIEW.md) lists; owner review pending. Earlier scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`; and [TASK-002](TASK-002_REVIEW.md) (pure currency scales, excess digits, overflow, NaN/infinity, half-even ties, deadline today/next year/overdue, local date across midnight and DST; future observations and persistence not covered). Deadline today, overdue, the owner's local midnight and the supported limit on goals and pages exercised by [TASK-013](TASK-013_REVIEW.md).
 
 ### TC-048 — Unauthorized Telegram and inbound commands
 
@@ -462,7 +462,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-033, NFR-013.
 - **Setup and steps:** Use valid, expired, revoked and replayed invitations; attempt open enrollment.
 - **Expected result:** Only intended email can enroll once through a valid token; hashes/logs do not expose tokens; no public signup.
-- **Status:** Planned — Not Executed as a whole case; not accepted. Accepted scoped subset: [TASK-025B](TASK-025B_REVIEW.md) exercised the lifecycle with synthetic identities on SQLite and an operator command; [TASK-026](TASK-026_REVIEW.md) and [TASK-027](TASK-027_REVIEW.md) cover the Admin pages and MFA. [TASK-019](TASK-019_REVIEW.md) adds two parallel acceptances on PostgreSQL; owner review pending.
+- **Status:** Executed as a whole case through the tests that [TASK-019](TASK-019_REVIEW.md) lists; owner review pending. Earlier accepted scoped subset: [TASK-025B](TASK-025B_REVIEW.md) exercised the lifecycle with synthetic identities on SQLite and an operator command; [TASK-026](TASK-026_REVIEW.md) and [TASK-027](TASK-027_REVIEW.md) cover the Admin pages and MFA. [TASK-019](TASK-019_REVIEW.md) adds two parallel acceptances on PostgreSQL; owner review pending.
 
 ### TC-055 — Authentication, recovery and session revocation
 
@@ -502,7 +502,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-037, FR-049.
 - **Setup and steps:** Save opening cash/holdings, revise a balance with reason, remove a holding through zero observation and reopen history.
 - **Expected result:** No transaction ledger is required; opening adds no contribution, original is retained, account total is not added twice.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`; [TASK-004A2](TASK-004A2_REVIEW.md) added cash and holding revisions with reason and zero closing; [TASK-004B](TASK-004B_REVIEW.md) shows the revision history with superseded rows and reasons. [TASK-019](TASK-019_REVIEW.md) repeats it on PostgreSQL within one story with figures worked out by hand; owner review pending.
+- **Status:** Executed as a whole case through the tests that [TASK-019](TASK-019_REVIEW.md) lists; owner review pending. Earlier scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`; [TASK-004A2](TASK-004A2_REVIEW.md) added cash and holding revisions with reason and zero closing; [TASK-004B](TASK-004B_REVIEW.md) shows the revision history with superseded rows and reasons. [TASK-019](TASK-019_REVIEW.md) repeats it on PostgreSQL within one story with figures worked out by hand; owner review pending.
 
 ### TC-060 — Savings classification and internal movements
 

@@ -20,7 +20,7 @@ Status: **Ready for the owner's joint review under [DEC-056](../DECISION_LOG.md#
 | Failures | A certain failure is tried again by later runs, at most 3 times in all. An unclear result, or a process that died during the send, is final, is not repeated and is shown on the page. |
 | Waiting time | `EMAIL_TIMEOUT` is 15 seconds. It also applies to password reset mail. |
 | Schema | Migration 0018: the job table also holds reminders, with attempts and the time of the last one. Checks tie each kind to its statuses. There is no separate delivery table. |
-| Other pages | The Admin health page counts reminders that failed or have an unclear result. The job file of the export has two more columns. |
+| Other pages | The Admin health page counts reminders that failed, also those that may be tried again, or have an unclear result. The job file of the export has two more columns. |
 | Raporlar | The page now skips every month whose automatic report has a result when it names the next report, not only a failed one. |
 | Records | DATA_MODEL, CURRENT_ARCHITECTURE, SETUP, TC-045, TC-046, TC-063, TC-064, TC-066, BACKLOG, package version 0.31.0. |
 
