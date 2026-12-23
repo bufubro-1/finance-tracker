@@ -6,8 +6,11 @@ from urllib.parse import urlencode
 from uuid import uuid4
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.views import LoginView, PasswordResetConfirmView, PasswordResetView
+from django.contrib.auth.views import (
+    INTERNAL_RESET_SESSION_TOKEN, LoginView, PasswordResetConfirmView, PasswordResetView,
+)
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -134,9 +137,18 @@ class VerifiedPasswordResetConfirmView(PasswordResetConfirmView):
         return user if user and user.is_active and user.email_verified else None
 
     def form_valid(self, form):
-        response = super().form_valid(form)
-        identity.clear_throttle("login-email", self.user.email)
-        return response
+        # Another use of the link or a suspension may commit during the slow hash, so the update names the hash that
+        # the token was checked with and the membership state. It writes no other column and needs no lock before it.
+        checked = self.user.password
+        user = form.save(commit=False)
+        if not get_user_model().objects.filter(
+            pk=user.pk, password=checked, is_active=True, email_verified=True,
+        ).update(password=user.password):
+            self.validlink = False
+            return self.render_to_response(self.get_context_data())
+        del self.request.session[INTERNAL_RESET_SESSION_TOKEN]
+        identity.clear_throttle("login-email", user.email)
+        return redirect(self.get_success_url())
 
 
 @never_cache

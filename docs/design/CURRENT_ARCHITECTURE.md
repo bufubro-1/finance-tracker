@@ -69,6 +69,8 @@ The [Python package](../../src/finance_tracker/) retains TASK-001's `__main__.py
 
 ## Release boundary
 
+Every response of the application carries `no-store`, also error pages, through one middleware entry; static files stay cacheable. On PostgreSQL migration 0019 refuses `NaN` in every exact number. Pages and reports load only the newest row per account and asset, except the step that saves history points, which still reads the whole history.
+
 Release settings define a PostgreSQL configuration contract. The PostgreSQL driver, verified production storage, complete identity lifecycle and authorization, scheduled and off-device backups, reporting, and deployment remain later work. The planned production stack uses Raspberry Pi 5 (8 GB), CasaOS, Docker Compose, and Cloudflare Tunnel with HTTPS. Deployment and compatibility remain subject to their task gates. Generic reminder email is planned, Gemini is later and consent-gated, and Telegram is deferred.
 
 See [local setup](../SETUP.md) for the available commands and configuration.

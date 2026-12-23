@@ -11,6 +11,8 @@ INSTALLED_APPS = [
     "finance_tracker.django_app",
 ]
 MIDDLEWARE = [
+    # Outermost: every response is private, also error pages and Django's own forms. Static files do not pass here.
+    "django.views.decorators.cache.never_cache",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",

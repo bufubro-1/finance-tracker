@@ -1,6 +1,6 @@
 # Finance Tracker — Requirements Traceability Matrix
 
-Status: M-009 has accepted scoped implementation evidence; see the [closure record](../testing/M-009_CLOSURE.md). P1-01–P1-06 and TC-053 are accepted for the synthetic prototype; TC-039 has prototype usability evidence only. Broad FR/NFR mappings and unimplemented release scenarios remain planned/partial. TASK-001 retains its separate historical acceptance; retired identifiers retain their history. TC-056 (FR-051) has [TASK-027](../testing/TASK-027_REVIEW.md) evidence pending owner acceptance.
+Status: M-009 has accepted scoped implementation evidence; see the [closure record](../testing/M-009_CLOSURE.md). P1-01–P1-06 and TC-053 are accepted for the synthetic prototype; TC-039 has the prototype usability evidence and the owner's acceptance of the main screen in [TASK-045](../testing/TASK-045_REVIEW.md); the release-wide walkthrough is open. Broad FR/NFR mappings and unimplemented release scenarios remain planned/partial. TASK-001 retains its separate historical acceptance; retired identifiers retain their history. TC-056 (FR-051) has [TASK-027](../testing/TASK-027_REVIEW.md) evidence, accepted by the owner on 2026-12-08; physical keys and the release origin are open. [TASK-019](../testing/TASK-019_REVIEW.md) lists the evidence of every MVP case.
 
 ## Functional coverage
 

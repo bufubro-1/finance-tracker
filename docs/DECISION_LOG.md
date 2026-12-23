@@ -429,7 +429,7 @@ Remove the exception when a fixed Pillow release is available and locked, or whe
 
 ## DEC-056 Report schedule, reminder email and system verification
 
-- **Status** — Accepted owner decision, 2026-12-23, made during joint preparation of TASK-032, TASK-033 and TASK-019. Implementation pending.
+- **Status** — Accepted owner decision, 2026-12-23, made during joint preparation of TASK-032, TASK-033 and TASK-019. Built in [TASK-032](testing/TASK-032_REVIEW.md), [TASK-033](testing/TASK-033_REVIEW.md) and [TASK-019](testing/TASK-019_REVIEW.md); owner review pending.
 - **Approval and scope** — The owner asked for the next three Project tasks with Claude subagents and one Human Review Gate at the end, answered the preparation questions below and approved the resulting plan, including the edits of protected documents that these decisions need. Push, merge, tags, closing issues, live email, deployment and cleanup still need their own authorization.
 - **Related records** — [DEC-012](#historical-decisions-retained-with-current-disposition), [DEC-036](#dec-036-mvp-content-decisions), [DEC-046](#dec-046-gemini-development-agents-via-agy), [DEC-052](#dec-052-fetched-prices-in-the-mvp), [DEC-055](#dec-055-profile-review-owned-export-monthly-report-and-the-sixth-section), OQ-003, OQ-005, OQ-009, FR-036, FR-041, FR-042, FR-043, NFR-007, NFR-010, BR-022, [Data Model](design/DATA_MODEL.md), [Backlog](planning/BACKLOG.md).
 

@@ -33,6 +33,8 @@ python -m pytest tests/postgres
 
 The recovery tests also need `gpg` and PostgreSQL 17 `pg_dump` and `pg_restore` on `PATH`. Without these variables or tools the tests skip with a reason. `FINANCE_TRACKER_REQUIRE_POSTGRES=1` makes a missing tool or an unreachable database a failure (CI sets it). Never point them at a database you care about.
 
+`python tests/postgres/measure_workload.py` measures the response times of TC-042 with the same variables. It takes about four minutes, accepts only a loopback server that holds nothing but test databases, and creates and drops its own.
+
 ### Container checks
 
 The test image runs the CI checks inside a container (TASK-035, DEC-035). It is not the release image. From the repository root:
