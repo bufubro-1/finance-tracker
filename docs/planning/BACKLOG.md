@@ -336,12 +336,12 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-032 — Monthly reporting scheduler
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Progress.
 - **WBS / estimate:** 6.5 / 12 h, focused tests and notes included.
 - **Dependencies:** TASK-031.
 - **Related requirements:** FR-041, FR-043; applicable tests in RTM.
 - **Acceptance criteria:** Single scheduled management command claims unique occurrences, survives repeated/concurrent invocation and generates reports without fresh user input or SMTP success; test timezone/month/DST/downtime behavior.
-- **Decision gates:** OQ-005.
+- **Decision gates:** None. OQ-005 is settled by [DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification).
 
 ### TASK-033 — Generic reminder email
 
@@ -350,7 +350,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 - **Dependencies:** TASK-032, TASK-025B.
 - **Related requirements:** FR-042, NFR-003, NFR-010; applicable tests in RTM.
 - **Acceptance criteria:** Send approved generic reminders to verified email using fakes; inspect subjects/bodies/links/logs for financial details or bearer report access; failures do not block reports and ambiguity is visible.
-- **Decision gates:** OQ-005, OQ-009.
+- **Decision gates:** OQ-009 before live sending only; OQ-005 is settled by [DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification).
 
 ### TASK-019 — System, privacy and owner verification
 
@@ -367,7 +367,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 - **WBS / estimate:** 7.2 / 24 h, focused tests and notes included.
 - **Dependencies:** TASK-019, TASK-024.
 - **Related requirements:** FR-001, FR-029, FR-030, FR-032, FR-045, FR-047, NFR-001, NFR-002, NFR-009, NFR-011; applicable tests in RTM.
-- **Acceptance criteria:** After separate infrastructure/deployment authorization, validate ARM64 Compose app/database/runner/tunnel lifecycle on intended Pi/CasaOS host, private listeners/volumes, HTTPS/session settings, backup restoration, rollback and sanitized health. Implement and verify client-address resolution for authentication throttles behind the tunnel, trusting forwarded addresses only from the tunnel, per [DEC-031](../DECISION_LOG.md#dec-031-interim-release-identity-choices). No sensitive data before the release gate.
+- **Acceptance criteria:** After separate infrastructure/deployment authorization, validate ARM64 Compose app/database/runner/tunnel lifecycle on intended Pi/CasaOS host, private listeners/volumes, HTTPS/session settings, backup restoration, rollback and sanitized health. Implement and verify client-address resolution for authentication throttles behind the tunnel, trusting forwarded addresses only from the tunnel, per [DEC-031](../DECISION_LOG.md#dec-031-interim-release-identity-choices). Measure TC-042 on the Pi against the approved NFR-007 thresholds and choose the OQ-009 email provider first ([DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification)). Start `run_scheduled_jobs` from the host timer. No sensitive data before the release gate.
 - **Decision gates:** OQ-003, OQ-006, OQ-008, OQ-009, OQ-010.
 
 ### TASK-021 — Release documentation and acceptance
