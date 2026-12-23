@@ -99,7 +99,7 @@ The system shall display composition consistent with the priced wealth subtotal.
 
 - **Priority / release:** Must / MVP
 - **Rationale:** Support the approved savings/wealth scope and privacy boundaries.
-- **Acceptance criteria:** Distribution sums to that subtotal; unknown values appear separately; empty or zero-value portfolios show guidance rather than invented percentages. The dashboard donut groups by asset type by default or by account at the user's choice ([DEC-036](../DECISION_LOG.md#dec-036-mvp-content-decisions)).
+- **Acceptance criteria:** Distribution sums to that subtotal; unknown values appear separately; empty or zero-value portfolios show guidance rather than invented percentages. The main screen shows the distribution by asset type and the distribution by account together ([DEC-054](../DECISION_LOG.md#dec-054-main-screen-as-the-hub), which replaces the choice between them in [DEC-036](../DECISION_LOG.md#dec-036-mvp-content-decisions)).
 - **Dependencies:** Applicable ownership/currency prerequisites and task DAG in the backlog; no deferred ledger or reservation dependency.
 - **Trace:** TASK-008B; US-009; UC-008; TC-014.
 - **Source:** Charter D1 and DEC-020 through DEC-026; BR-005.

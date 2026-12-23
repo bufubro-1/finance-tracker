@@ -54,4 +54,4 @@ Changed assertions follow DEC-054: the page name, the top bar, the grouping swit
 - The two distributions round their shares separately, so one account can show 16.1 % in one and 16.2 % in the other.
 - At 320 px the axis labels of the history line are cut for totals of many trillions.
 - No screen reader, real phone or full keyboard walk was tried. Firefox was tried on a few pages only.
-- FR-014 still describes the donut switch, and the 8-hour estimate is outside the 320-hour baseline. Both wait for the owner.
+- FR-014 described the donut switch and the 8-hour estimate was outside the baseline at review. The owner approved both changes on 2026-12-23; see [DEC-054](../DECISION_LOG.md#dec-054-main-screen-as-the-hub).

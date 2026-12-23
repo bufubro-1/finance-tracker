@@ -1,6 +1,6 @@
 # Finance Tracker — Work Breakdown Structure
 
-Status: Approved 320-hour remaining planning baseline (DEC-025 with the DEC-039 design port, DEC-040 account money flow, DEC-041 notifications, the DEC-044 TASK-004A2 re-estimate the DEC-048 single-unit accounts and the DEC-052 TASK-010 re-estimate). TASK-001 retains historical acceptance. The M-009 closure recorded acceptance and integration of its three prototype leaves. TASK-022B was accepted and integrated separately at `a338168`. Other status and evidence fields retain their baseline snapshots. WBS leaf budgets include focused tests and notes. Parent/rollup rows are non-additive; completed/deferred/later work is excluded from the MVP total.
+Status: Approved 328-hour remaining planning baseline (DEC-025 with the DEC-039 design port, DEC-040 account money flow, DEC-041 notifications, the DEC-044 TASK-004A2 re-estimate, the DEC-048 single-unit accounts, the DEC-052 TASK-010 re-estimate and the DEC-054 main screen). TASK-001 retains historical acceptance. The M-009 closure recorded acceptance and integration of its three prototype leaves. TASK-022B was accepted and integrated separately at `a338168`. Other status and evidence fields retain their baseline snapshots. WBS leaf budgets include focused tests and notes. Parent/rollup rows are non-additive; completed/deferred/later work is excluded from the MVP total.
 
 ## Package accounting
 
@@ -13,6 +13,7 @@ Status: Approved 320-hour remaining planning baseline (DEC-025 with the DEC-039 
 | Rules, account updates, movements, valuation and history | TASK-002, TASK-004A1, TASK-004A2, TASK-004B, TASK-028, TASK-008A, TASK-008B, TASK-010 | 50 |
 | Account money flow and notifications | TASK-041, TASK-042, TASK-043 | 22 |
 | Single-unit accounts and first-run setup (DEC-048) | TASK-044 | 8 |
+| Main screen as the hub (DEC-054) | TASK-045 | 8 |
 | Goals | TASK-011, TASK-029, TASK-013 | 12 |
 | Optional profile | TASK-030 | 8 |
 | Reports, scheduling and generic reminder email | TASK-031, TASK-032, TASK-033 | 36 |
@@ -20,7 +21,7 @@ Status: Approved 320-hour remaining planning baseline (DEC-025 with the DEC-039 
 | System verification | TASK-019 | 24 |
 | Deployment rehearsal and release documentation | TASK-020, TASK-021 | 36 |
 
-Total: **320 h**, including M-009's **8+4+4=16 h** from existing packages, the 12 h design port added by DEC-039 and the 22 h account money flow and notifications under DEC-040 and DEC-041, the 6 h TASK-004A2 re-estimate under DEC-044 the 8 h single-unit accounts task under DEC-048 and the 8 h TASK-010 re-estimate under DEC-052. The original allocation after M-009 is 248 h, including TASK-022B's subsequently accepted 8 h; this is not current remaining effort; no separate prototype budget is added. TASK-001's historical 4 h estimate and later Gemini's 24 h are not counted. The earlier seven-phase 152-hour baseline is superseded under DEC-025 and remains historical, not a concurrent budget.
+Total: **328 h**, including M-009's **8+4+4=16 h** from existing packages, the 12 h design port added by DEC-039 and the 22 h account money flow and notifications under DEC-040 and DEC-041, the 6 h TASK-004A2 re-estimate under DEC-044, the 8 h single-unit accounts task under DEC-048, the 8 h TASK-010 re-estimate under DEC-052 and the 8 h main screen task under DEC-054. The original allocation after M-009 is 248 h, including TASK-022B's subsequently accepted 8 h; this is not current remaining effort; no separate prototype budget is added. TASK-001's historical 4 h estimate and later Gemini's 24 h are not counted. The earlier seven-phase 152-hour baseline is superseded under DEC-025 and remains historical, not a concurrent budget.
 
 ## Executable deliverables
 
@@ -106,6 +107,13 @@ Total: **320 h**, including M-009's **8+4+4=16 h** from existing packages, the 1
 - **Backlog / effort:** TASK-040; 6 h.
 - **Deliverable / Definition of Done:** Genel Bakış donut by account with vendored Chart.js 4.6.3, unknown arc and table alternative; Hesaplar list rows; restyled account form with unchanged validation.
 - **Dependencies:** TASK-039, TASK-004A1; decision gates DEC-038.
+- **Evidence:** Applicable requirement/test links in the backlog; no execution or acceptance claimed.
+
+### 1.10.3 — Main screen as the hub
+
+- **Backlog / effort:** TASK-045; 8 h; added by [DEC-054](../DECISION_LOG.md#dec-054-main-screen-as-the-hub).
+- **Deliverable / Definition of Done:** The main screen shows the history line, both distributions and the goals together and leads to every section; inner User pages use the top bar and a section band. Admin layout, amounts, calculation and stored data do not change.
+- **Dependencies:** TASK-040, TASK-010, TASK-013; decision gates None.
 - **Evidence:** Applicable requirement/test links in the backlog; no execution or acceptance claimed.
 
 ### 1.3 — PostgreSQL observations and ownership
@@ -280,7 +288,7 @@ Total: **320 h**, including M-009's **8+4+4=16 h** from existing packages, the 1
 | TASK-022 | TASK-022A, TASK-022B | 16 |
 | TASK-025 | TASK-025A, TASK-025B | 20 |
 
-M-009 requires TASK-022A/025A/004A1 plus P1-01–P1-06 demonstration and TC-053 evidence. M-001 is full secure foundation at 118 remaining hours: 106 h under DEC-025, where moving four account-work hours earlier explains the change from the former 102-hour proposal, plus the 12 h DEC-039 design port. M-002 is 166 h and, under DEC-040, precedes M-001A at 182 h with W1-01–W1-04; M-004 is 224 h; M-007 is 320 h. Milestone gates add no work outside their leaves.
+M-009 requires TASK-022A/025A/004A1 plus P1-01–P1-06 demonstration and TC-053 evidence. M-001 is full secure foundation at 118 remaining hours: 106 h under DEC-025, where moving four account-work hours earlier explains the change from the former 102-hour proposal, plus the 12 h DEC-039 design port. M-002 is 166 h and, under DEC-040, precedes M-001A at 182 h with W1-01–W1-04; M-004 is 232 h; M-007 is 328 h. Milestone gates add no work outside their leaves.
 
 All intermediate work stays synthetic. M-007 requires full authentication, authorization, Admin MFA, privacy, PostgreSQL integrity, backup/recovery, system verification, deployment rehearsal and owner acceptance before real users or sensitive data. No timebox permits removing safeguards. Later Gemini packages 5.1/5.2 map to TASK-014/015 (12 h each); no Telegram or ledger/reservation package is committed. See [backlog](BACKLOG.md) for historical task dispositions.
 

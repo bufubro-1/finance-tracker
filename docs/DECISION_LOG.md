@@ -399,7 +399,7 @@ Remove the exception when a fixed Pillow release is available and locked, or whe
 
 **Way of working.** For TASK-045 only, the DEC-053 terms apply again: a local branch stacked on the unreviewed goal branches, local stage and commit before the owner's review, and separate Claude subagents as implementers and read-only reviewers.
 
-**Open for the owner's review.** FR-014 in the SRS still says that the donut groups "by asset type by default or by account at the user's choice". Showing both meets its purpose, but the sentence needs a separately authorized edit. The 8-hour estimate of TASK-045 is proposed and is outside the 320-hour baseline until the owner confirms it.
+**Requirement and plan, decided by the owner on 2026-12-23.** FR-014 in the SRS now says that the main screen shows both distributions together. The 8 hours of TASK-045 join the baseline, which grows from 320 h to 328 h, or 41 weeks at 8 h/week. Cumulative positions become M-004 232, M-008 268 and M-007 328; the later Gemini package ends at 352 h. TASK-045 took `v0.26.0`, so later planned minor versions move by one.
 
 ## Governance approval evidence
 
