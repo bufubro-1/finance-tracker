@@ -354,7 +354,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-019 — System, privacy and owner verification
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Progress.
 - **WBS / estimate:** 7.1 / 24 h, focused tests and notes included.
 - **Dependencies:** TASK-007B, TASK-013, TASK-030, TASK-033, TASK-043, TASK-023, TASK-027.
 - **Related requirements:** FR-036, NFR-004, NFR-007, NFR-013; applicable tests in RTM.
