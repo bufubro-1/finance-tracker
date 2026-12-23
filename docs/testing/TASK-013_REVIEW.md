@@ -1,6 +1,6 @@
 # TASK-013 review — Indicative saving projections
 
-Status: **Accepted by the owner on 2026-12-23 in the joint review under [DEC-053](../DECISION_LOG.md#dec-053-goal-placement-archived-links-and-joint-review); independent technical review Approve in round 1.**
+Status: **Accepted by the owner on 2026-12-23 in the joint review under [DEC-053](../DECISION_LOG.md#dec-053-goal-placement-archived-links-and-joint-review); independent technical review Approve in round 1. Merged to `main` as `5a18290`; tagged `v0.25.0` after the CI and ARM64 container workflows passed on `c3826ac`, the last of the merges, which were pushed together.**
 
 ## Scope
 

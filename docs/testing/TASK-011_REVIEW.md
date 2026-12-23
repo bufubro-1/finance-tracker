@@ -1,6 +1,6 @@
 # TASK-011 review — Goal lifecycle
 
-Status: **Accepted by the owner on 2026-12-23 in the joint review under [DEC-053](../DECISION_LOG.md#dec-053-goal-placement-archived-links-and-joint-review); independent technical review Approve in round 2.**
+Status: **Accepted by the owner on 2026-12-23 in the joint review under [DEC-053](../DECISION_LOG.md#dec-053-goal-placement-archived-links-and-joint-review); independent technical review Approve in round 2. Merged to `main` as `6c9499a`; tagged `v0.23.0` after the CI and ARM64 container workflows passed on `c3826ac`, the last of the merges, which were pushed together.**
 
 ## Scope
 

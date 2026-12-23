@@ -263,7 +263,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-011 — Goal lifecycle
 
-- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.23.0`); integration evidence follows the merge. See the [TASK-011 review](../testing/TASK-011_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated (`v0.23.0`). See the [TASK-011 review](../testing/TASK-011_REVIEW.md).
 - **WBS / estimate:** 4.1 / 4 h, focused tests and notes included.
 - **Dependencies:** TASK-008A.
 - **Related requirements:** FR-016; applicable tests in RTM.
@@ -272,7 +272,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-029 — Account-linked goal progress
 
-- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.24.0`); integration evidence follows the merge. See the [TASK-029 review](../testing/TASK-029_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated (`v0.24.0`). See the [TASK-029 review](../testing/TASK-029_REVIEW.md).
 - **WBS / estimate:** 4.4 / 4 h, focused tests and notes included.
 - **Dependencies:** TASK-011, TASK-003.
 - **Related requirements:** FR-018, FR-048, NFR-008; applicable tests in RTM.
@@ -281,7 +281,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-013 — Indicative saving projections
 
-- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.25.0`); integration evidence follows the merge. See the [TASK-013 review](../testing/TASK-013_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated (`v0.25.0`). See the [TASK-013 review](../testing/TASK-013_REVIEW.md).
 - **WBS / estimate:** 4.3 / 4 h, focused tests and notes included.
 - **Dependencies:** TASK-029, TASK-002.
 - **Related requirements:** FR-019; applicable tests in RTM.
@@ -290,7 +290,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-045 — Main screen as the hub
 
-- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.26.0`); integration evidence follows the merge. See the [TASK-045 review](../testing/TASK-045_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted and Integrated (`v0.26.0`). See the [TASK-045 review](../testing/TASK-045_REVIEW.md).
 - **WBS / estimate:** 1.10.3 / 8 h proposed, focused tests and notes included. Outside the 320-hour baseline until the owner confirms it.
 - **Dependencies:** TASK-040, TASK-010, TASK-013.
 - **Related requirements:** FR-014, FR-015, NFR-004; [DEC-054](../DECISION_LOG.md#dec-054-main-screen-as-the-hub).

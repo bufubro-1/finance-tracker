@@ -1,6 +1,6 @@
 # TASK-045 review — Main screen as the hub
 
-Status: **Accepted by the owner on 2026-12-23 under [DEC-054](../DECISION_LOG.md#dec-054-main-screen-as-the-hub), after trying it locally; independent technical review Approve.**
+Status: **Accepted by the owner on 2026-12-23 under [DEC-054](../DECISION_LOG.md#dec-054-main-screen-as-the-hub), after trying it locally; independent technical review Approve. Merged to `main` as `c3826ac`; tagged `v0.26.0` after the CI and ARM64 container workflows passed on `c3826ac`, the last of the merges, which were pushed together.**
 
 ## Scope
 
