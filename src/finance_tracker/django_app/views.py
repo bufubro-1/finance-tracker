@@ -19,12 +19,13 @@ from .account_rules import (
     format_minor, quantity_text,
 )
 from .forms import (
-    AccountArchiveForm, AccountCreationForm, AccountRenameForm, GoalCloseForm, GoalForm,
+    AccountArchiveForm, AccountCreationForm, AccountRenameForm, GoalAccountsForm, GoalCloseForm, GoalForm,
     MoneyFlowForm, MoneyFlowUndoForm, OnboardingForm, PriceForm,
     RecurringFlowForm, RecurringFlowStopForm,
 )
 from .goals import (
-    close_goal as close_goal_service, create_goal as create_goal_service, goal_list, update_goal as update_goal_service,
+    close_goal as close_goal_service, create_goal as create_goal_service, goal_account_options, goal_list,
+    set_goal_accounts as set_goal_accounts_service, update_goal as update_goal_service,
 )
 from .identity import services as identity
 from .identity.forms import InvitationForm, NewPasswordForm, VerifiedPasswordResetForm
@@ -804,7 +805,7 @@ def create_goal(request):
     return render(request, "prototype/goal_form.html", {"active_page": "dashboard", "form": form})
 
 
-def _render_goal_page(request, goal, *, form=None, close_error=None, reopen=False):
+def _render_goal_page(request, goal, *, form=None, accounts_error=None, close_error=None, reopen=False):
     overview = recorded_accounts(request.user, clock=utc_now)
     listed = goal_list(request.user, overview=overview)
     item = next(row for row in listed["active"] + listed["closed"] if row["id"] == goal.pk)
@@ -813,11 +814,20 @@ def _render_goal_page(request, goal, *, form=None, close_error=None, reopen=Fals
             "name": item["name"], "target": item["target"].replace(",", ""),
             "target_date": item["target_date"], "expected_version": item["version"],
         })
+    options = goal_account_options(listed, goal.pk, overview)
+    accounts_version = item["version"]
+    if accounts_error:  # the ticks and the version of the refused form stay together
+        ticked, accounts_version = request.POST.getlist("accounts"), request.POST.get("expected_version", "")
+        for option in options:
+            option["linked"] = str(option["id"]) in ticked
     return render(request, "prototype/goal_detail.html", {
         "active_page": "dashboard",
         "currency": overview["currency"],
         "goal": item,
         "form": form,
+        "account_options": options,
+        "accounts_version": accounts_version,
+        "accounts_error": accounts_error,
         "close_error": close_error,
         "reopen": reopen,
         "saved": request.method == "GET" and request.GET.get("saved") == "1",
@@ -847,6 +857,28 @@ def goal_detail(request, pk):
         else:
             return redirect(f"{reverse('goal_detail', args=[goal.pk])}?saved=1")
     return _render_goal_page(request, goal, form=form, reopen=reopen)
+
+
+@never_cache
+@login_required
+@require_POST
+def set_goal_accounts(request, pk):
+    require_owner(request.user)
+    goal = get_object_or_404(Goal, pk=pk, owner=request.user)
+    form = GoalAccountsForm(
+        request.POST, account_ids=Account.objects.filter(owner=request.user).values_list("pk", flat=True),
+    )
+    if not form.is_valid():
+        error = form.errors.get("accounts", ["Hedef bilgileri geçersiz."])[0]
+        return _render_goal_page(request, goal, accounts_error=error)
+    try:
+        set_goal_accounts_service(
+            request.user, goal_id=goal.pk, expected_version=form.cleaned_data["expected_version"],
+            account_ids=form.cleaned_data["accounts"],
+        )
+    except UpdateError as error:
+        return _render_goal_page(request, goal, accounts_error=str(error), reopen=error.code == "stale")
+    return redirect(f"{reverse('goal_detail', args=[goal.pk])}?saved=1")
 
 
 @never_cache

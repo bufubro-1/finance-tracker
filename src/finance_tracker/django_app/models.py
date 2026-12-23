@@ -561,3 +561,20 @@ class Goal(models.Model):
             ),
             models.CheckConstraint(condition=models.Q(version__gte=1), name="goal_version_positive"),
         ]
+
+
+class GoalAccountLink(models.Model):
+    """One whole account counted for one goal (BR-020); append-only except setting released_at once."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    goal = models.ForeignKey(Goal, on_delete=models.PROTECT, related_name="+")
+    account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(editable=False)
+    released_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["account"], condition=models.Q(released_at__isnull=True),
+                name="goal_link_one_active_per_account",
+            ),
+        ]

@@ -1,4 +1,5 @@
-<li class="account-row">
+{# With progress_only the goal page shows the same progress block without the list row. #}
+{% if not progress_only %}<li class="account-row">
   <div class="account-main">
     {% if goal.is_closed %}<p class="eyebrow">Kapatıldı</p>{% endif %}
     <h3>{{ goal.name }}</h3>
@@ -6,4 +7,24 @@
     <p><a class="row-action" href="{% url 'goal_detail' goal.id %}">Hedef ayrıntıları<span class="sr-only">: {{ goal.name }}</span></a></p>
   </div>
   <p class="balance"><span class="currency">{{ currency }}</span> {{ goal.target }}</p>
-</li>
+{% endif %}{% if goal.progress %}
+  <div class="goal-progress">
+    {% with progress=goal.progress %}
+    {% if not progress.linked %}
+    <p><a class="row-action" href="{% url 'goal_detail' goal.id %}#hesaplar">Hesap bağlayın<span class="sr-only">: {{ goal.name }}</span></a></p>
+    {% elif progress.overflow %}
+    <p>İlerleme bilinmiyor: bağlı hesapların toplamı desteklenen sınırı aşıyor.</p>
+    {% elif progress.percent == None %}
+    <p>İlerleme bilinmiyor: bağlı hesapların değeri bilinmiyor.</p>
+    {% else %}
+    <progress max="1000" value="{{ progress.tenths }}" aria-label="{{ goal.name }} ilerlemesi" aria-valuetext="{{ progress.percent }}"></progress>
+    <p><strong>{{ progress.percent }}</strong>{% if progress.incomplete %} · Bilinen değerlerle{% endif %}</p>
+    <p>Bağlı hesaplar: {{ currency }} {{ progress.known }}</p>
+    <p>Kalan: {{ currency }} {{ progress.remaining }}</p>
+    {% if progress.excess %}<p>Hedefin üzerinde: {{ currency }} {{ progress.excess }}</p>{% endif %}
+    {% endif %}
+    {% if progress.stale %}<p><span class="badge-stale">Eski fiyat</span></p>{% endif %}
+    {% if progress.archived %}<p class="muted">Arşivde, sayılmıyor: {{ progress.archived|join:", " }}</p>{% endif %}
+    {% endwith %}
+  </div>
+{% endif %}{% if not progress_only %}</li>{% endif %}

@@ -134,6 +134,29 @@ def total_wealth(values):
     return WealthTotal(known, unknown)
 
 
+@dataclass(frozen=True)
+class GoalProgress:
+    known_minor: int
+    unknown_count: int
+    remaining_minor: int
+    excess_minor: int
+    tenths: int  # tenths of a percent for the bar, 0..1000
+
+
+def goal_progress(target_minor, values):
+    """Progress of linked account values towards a target (BR-020); None is unknown, as in total_wealth.
+
+    The share is cut, never rounded up, so 1000 means that the target is reached.
+    """
+    _check_minor(target_minor, minimum=1, name="Target")
+    total = total_wealth(values)
+    known = total.known_minor
+    return GoalProgress(
+        known, total.unknown_count, max(target_minor - known, 0), max(known - target_minor, 0),
+        min(known * 1000 // target_minor, 1000),
+    )
+
+
 def distribution_shares(values):
     """Percentages with one decimal that sum to exactly 100.0; None without a positive total (FR-014).
 

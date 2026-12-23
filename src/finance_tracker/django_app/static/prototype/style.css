@@ -204,3 +204,15 @@ p { max-width: 65ch; overflow-wrap: anywhere; }
 .price-cards { display: grid; gap: 1.25rem; max-width: 40rem; }
 .pagination-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem 1rem; margin-top: 1rem; }
 .goal-section { max-width: 40rem; margin: 0 auto 1rem; }
+.account-row > .balance { margin-left: auto; }
+.goal-progress { flex: 1 0 100%; min-width: 0; margin-bottom: 1rem; }
+.account-row > .goal-progress { margin-bottom: 0; }
+.goal-progress p { margin: 0; }
+.goal-progress progress { display: block; width: 100%; max-width: 40rem; height: .75rem; margin: .25rem 0 .5rem; accent-color: var(--ft-primary); }
+:is(.goal-progress, .account-options) .badge-stale { margin-left: 0; }
+.account-options legend { margin-bottom: .5rem; font-size: 1rem; font-weight: 600; }
+.account-options label { display: flex; align-items: center; gap: .75rem; min-height: 44px; padding: .5rem 0; border-bottom: 1px solid var(--ft-border); cursor: pointer; }
+.account-options label:has(:disabled) { color: var(--ft-muted); cursor: not-allowed; }
+.account-options label > span { min-width: 0; overflow-wrap: anywhere; }
+.account-options .muted { display: block; }
+.account-options input { flex: none; width: 1.5rem; height: 1.5rem; accent-color: var(--ft-primary); }
