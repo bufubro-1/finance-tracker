@@ -3,7 +3,7 @@
 from test_goals import WEB
 
 EXPORT = WEB + r'''
-import csv, io, sys, zipfile
+import csv, io, json, sys, zipfile
 from unittest.mock import patch
 from django.apps import apps
 from django.db import OperationalError
@@ -15,8 +15,9 @@ from finance_tracker.django_app.exports import EXPORTS, NOT_EXPORTED, export_arc
 from finance_tracker.django_app.financial_profile import save_profile
 from finance_tracker.django_app.identity.models import Invitation
 from finance_tracker.django_app.models import (
-    BalanceObservation, FinancialProfile, MovementConfirmation, PriceObservation, RecurringFlow, RecurringOccurrence,
-    SavingsMovement, SnapshotLine)
+    BalanceObservation, FinancialProfile, MonthlyReport, MovementConfirmation, PriceObservation, RecurringFlow,
+    RecurringOccurrence, SavingsMovement, SnapshotLine)
+from finance_tracker.django_app.reports import generate_report
 from finance_tracker.django_app.services import compare_snapshots, confirm_interval, resolve_due_occurrences, undo_money_flow
 URL = "/profil/disa-aktar/"
 NEXT = at(2026, 12, 21)  # a Monday, one day after CLOCK
@@ -30,7 +31,7 @@ def tables(who=owner, clock=NEXT):
 def column(rows, name):
     return [row[name] for row in rows]
 def everything(who):
-    """At least one row for every file: a corrected price, an undone and an automatic flow, two points, one confirmation."""
+    """At least one row for every file: a corrected price, an undone and an automatic flow, two points, one confirmation, one report."""
     set_reporting_currency(who, "USD")
     cash, gold = account(who, "Nakit", "100.00"), account(who, "Altın", "0.12345678", "gold")
     asset = Asset.objects.get(owner=who, kind="gold")
@@ -50,6 +51,7 @@ def everything(who):
     confirm_interval(who, expected_digest=compare_snapshots(who, **interval)["digest"], **interval)
     link(goal(who).goal, cash, who=who)
     save_profile(who, expected_version=0, income="1000.00", expenses="", clock=NEXT)
+    generate_report(who, period_start=date(2026, 11, 1), expected_latest_id=0, clock=NEXT)
     return cash, gold
 def state():
     return {model: list(model.objects.order_by("pk").values()) for model in apps.get_models()}
@@ -60,7 +62,7 @@ def test_archive_holds_only_the_owners_rows(run_django, migrated_prototype):
     run_django(EXPORT + r'''
 everything(owner); everything(other)  # the same names and amounts, so only the ids tell the two apart
 files = {who: tables(who) for who in (owner, other)}
-assert list(files[owner]) == list(EXPORTS) and len(EXPORTS) == 15
+assert list(files[owner]) == list(EXPORTS) and len(EXPORTS) == 16
 for name, (model, columns) in EXPORTS.items():
     for who in (owner, other):
         rows = files[who][name]
@@ -356,4 +358,31 @@ assert as_member.get("/profil/disa-aktar/").status_code == 200 and as_admin.get(
 for word in ("yedek", "backup", "recovery", "restore"):
     assert not [p.name for p in get_resolver().url_patterns if word in f"{p.name} {p.pattern}"], word
 assert "finance_tracker.django_app.recovery" not in sys.modules  # the web process never loads it
+''')
+
+
+def test_reports_are_exported_whole_as_json(run_django, migrated_prototype):
+    run_django(EXPORT + r'''
+set_reporting_currency(owner, "USD")
+JANUARY = at(2027, 1, 5)
+NAME = 'x;=1+1; "+2'  # formulas after a separator, also behind a quote
+cash = account(name=NAME, amount="100.05"); link(goal(name="=2+3").goal, cash)
+account(name="Dosya\\yolu", unit="EUR", amount="3")
+first = generate_report(owner, period_start=date(2026, 12, 1), expected_latest_id=0, clock=JANUARY).report
+generate_report(owner, period_start=date(2026, 12, 1), expected_latest_id=first.pk, clock=JANUARY)
+old, new = tables(clock=JANUARY)["raporlar.csv"]
+assert {name: value for name, value in old.items() if name != "icerik"} == {
+    "id": str(first.pk), "donem_baslangici": "2026-12-01", "donem_sonu": "2026-12-31", "para_birimi": "USD", "ondalik_basamak": "2",
+    "hesaplama_surumu": "1", "durum": "eski_surum", "onceki_kayit_id": "", "nokta_id": str(first.wealth_snapshot_id or ""),
+    "olusturma_zamani": "2027-01-05T12:00:00+00:00"}
+assert (new["durum"], new["onceki_kayit_id"]) == ("gecerli", str(first.pk))
+plain = json.dumps(first.payload, ensure_ascii=False, sort_keys=True)
+assert "girilmemiş" in old["icerik"] and old["icerik"] != plain  # readable Turkish, and one name needed the protection
+content = json.loads(old["icerik"])  # an added ' stays inside a text, so the structure survives
+assert content["wealth"]["lines"][0]["account"] == 'x;\'=1+1; "+2'
+assert content["wealth"]["subtotal_minor"] == 10005 and content["goals"][0]["name"] == "=2+3" and content.keys() == first.payload.keys()
+assert content["wealth"]["lines"][1]["account"] == "Dosya\\yolu"
+assert not [cell for text in texts(export_archive(owner, clock=JANUARY)).values()
+            for row in csv.reader(io.StringIO(text.removeprefix("\ufeff"), newline=""), delimiter=";")
+            for cell in row if re.match(r"\s*[=+\-@＝＋－＠]", cell)]
 ''')

@@ -518,6 +518,43 @@ class SnapshotLine(models.Model):
         ]
 
 
+class MonthlyReport(models.Model):
+    """Append-only report of one owner and calendar month; the page is drawn from this row alone (FR-043, BR-019)."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    period_start = models.DateField(editable=False)
+    period_end = models.DateField(editable=False)
+    generated_at = models.DateTimeField(editable=False)
+    currency = models.CharField(max_length=3, editable=False)
+    minor_unit_scale = models.PositiveSmallIntegerField(editable=False)
+    calculation_version = models.PositiveSmallIntegerField(editable=False)
+    # The saved point of period_end, if there was one; the report's own value is in the payload.
+    wealth_snapshot = models.ForeignKey(
+        WealthSnapshot, null=True, editable=False, on_delete=models.PROTECT, related_name="+",
+    )
+    supersedes = models.OneToOneField(
+        "self", null=True, editable=False, on_delete=models.PROTECT, related_name="successor",
+    )
+    payload = models.JSONField(editable=False)  # text, integers, booleans and null only, see reports.py
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "period_start"], condition=models.Q(supersedes__isnull=True),
+                name="report_one_root_per_period",
+            ),
+            models.UniqueConstraint(
+                fields=["id", "owner", "period_start"], name="report_chain_key",
+            ),  # composite-FK target: successor keeps owner and period
+            models.CheckConstraint(
+                condition=models.Q(supersedes__isnull=True) | models.Q(supersedes__lt=models.F("id")),
+                name="report_supersedes_older",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(period_end__gt=models.F("period_start")), name="report_period_order",
+            ),
+        ]
+
+
 class MovementConfirmation(models.Model):
     """Append-only owner statement that every money flow between two points is recorded (BR-018).
 

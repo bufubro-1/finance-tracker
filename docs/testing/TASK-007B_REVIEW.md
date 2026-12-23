@@ -32,6 +32,7 @@ No schema change and no new dependency.
 | Recovery rehearsal on PostgreSQL | PASSED | Back up, change everything, restore: the export of both seeded Users equals the one before the backup, the old session is dead, the suspended User is suspended again, and neither a recurring flow nor a price round is processed twice. |
 | Recovery time | MEASURED | On the development computer: backup 1.2 s and restore 2.0 s with 226 rows, 1.9 s and 3.7 s with 100,226 rows. Not measured on a Raspberry Pi; the target stays open. |
 | Formula text in a spreadsheet | PASSED | LibreOffice 26.2 with formula evaluation on, split at commas and at semicolons: 13 test names gave formula cells without the protection and none with it. |
+| Browser check | PASSED | Same copy: the ZIP came with its file name and `no-store`. The total and the values of all accounts in the files equal those on the screen. |
 | Mutations by the orchestrator | PASSED | 9 of 12 caught at first. Two test gaps are closed in the fix round; the third changes nothing. |
 
 No existing assertion was weakened. `test_admin.py` gained one route.

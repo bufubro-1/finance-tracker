@@ -318,7 +318,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-031 — Saved private monthly reports
 
-- **Type / priority / status:** Executable leaf / Must / In Progress (planned `v0.29.0`).
+- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.29.0`). See the [TASK-031 review](../testing/TASK-031_REVIEW.md).
 - **WBS / estimate:** 6.4 / 14 h, focused tests and notes included.
 - **Dependencies:** TASK-010, TASK-013, TASK-030, TASK-007B.
 - **Related requirements:** FR-043, FR-044, FR-050; applicable tests in RTM.

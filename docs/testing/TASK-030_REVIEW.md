@@ -31,6 +31,7 @@ No new dependency.
 | Migration check, `git diff --check` | PASSED | The suite runs the migration check. 0015 also ran backward and forward on PostgreSQL. No whitespace errors. |
 | Concurrency on PostgreSQL | PASSED | Two first saves leave one row. A second save waits for the row lock of the first. |
 | Backup and restore | PASSED | The recovery fixture now holds a profile per owner. |
+| Browser check | PASSED | Signed in on a loopback copy with synthetic data and the price provider off, at 320 px and 1280 px in dark: no sideways scrolling, 44 px controls, no console errors. Confirming renewed the date and removed the reminder. A refused amount stayed in its field and the page moved to the message. |
 | Mutations by the orchestrator | PASSED | 9 of 11 caught at first. The other two, both in the prefilled form, are caught since the fix round. |
 
 No existing assertion was weakened. The route lists in `test_admin.py`, the page lists in `test_design_shell.py` and the counts in `test_recovery.py` grew.

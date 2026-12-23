@@ -403,7 +403,7 @@ Remove the exception when a fixed Pillow release is available and locked, or whe
 
 ## DEC-055 Profile review, owned export, monthly report and the sixth section
 
-- **Status** — Accepted owner decision, 2026-12-23, made during joint preparation of TASK-030, TASK-007B and TASK-031. Implementation pending.
+- **Status** — Accepted owner decision, 2026-12-23, made during joint preparation of TASK-030, TASK-007B and TASK-031. Implemented on local branches; the owner's review is pending.
 - **Approval and scope** — The owner asked for the next three Project tasks with Claude subagents and one Human Review Gate at the end, answered the preparation questions below and approved the resulting plan. Push, merge, tags and cleanup still need their own authorization.
 - **Related records** — [DEC-036](#dec-036-mvp-content-decisions), [DEC-046](#dec-046-gemini-development-agents-via-agy), [DEC-051](#dec-051-recovery-distribution-and-history-preparation-choices), [DEC-053](#dec-053-goal-placement-archived-links-and-joint-review), [DEC-054](#dec-054-main-screen-as-the-hub), OQ-003, FR-029, FR-030, FR-031, FR-040, FR-043, FR-044, FR-050, BR-013, BR-019, BR-021, BR-022, [Data Model](design/DATA_MODEL.md), [MVP content](mvp/MVP.md), [Backlog](planning/BACKLOG.md).
 

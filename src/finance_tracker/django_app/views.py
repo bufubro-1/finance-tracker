@@ -1,6 +1,7 @@
 """Invitation, recovery, onboarding and synthetic account pages; owner context comes from the session."""
 
 from datetime import date
+import re
 from urllib.parse import urlencode
 from uuid import uuid4
 
@@ -14,7 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from finance_tracker.finance_rules import PROFILE_REVIEW_DAYS
+from finance_tracker.finance_rules import PROFILE_REVIEW_DAYS, previous_month
 
 from .account_rules import (
     ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, PROTOTYPE_SCALE, SUPPORTED_CURRENCIES,
@@ -38,6 +39,7 @@ from .identity import services as identity
 from .identity.forms import InvitationForm, NewPasswordForm, VerifiedPasswordResetForm
 from .mfa_views import start_pending
 from .models import Account, Goal, RecurringFlow, SavingsMovement, UserSettings
+from .reports import generate_report, has_report, report_detail as report_detail_service, report_list
 from .services import (
     EXCESS_WITHDRAWAL_MESSAGE, CreationError, CurrencyLockedError, UpdateError,
     _amount_to_minor, _priceable_assets, _signed_minor, _supported_currency, account_detail_summary, account_history, account_recurring_flows,
@@ -191,6 +193,7 @@ def dashboard(request):
     cards = {card["id"]: card for card in overview["accounts"]}
     largest = sorted(overview["account_slices"], key=lambda item: item["minor"], reverse=True)[:HUB_ACCOUNTS]
     goals = goal_list(request.user, overview=overview)
+    report_month, _ = previous_month(overview["today"])
     return render(request, "prototype/dashboard.html", {
         "active_page": "dashboard", "history": wealth_chart(request.user),
         "goals": goals, "nearest_goals": goals["active"][:HUB_GOALS], **overview,
@@ -198,6 +201,7 @@ def dashboard(request):
         "largest_accounts": [item | {"unit_balance": cards[item["id"]]["unit_balance"]} for item in largest],
         "unvalued_count": len(cards) - len(overview["account_slices"]),
         "needs_prices": any(not card["is_reporting"] for card in cards.values()),
+        "report_month": report_month, "has_report": has_report(request.user, report_month),
     })
 
 
@@ -778,6 +782,50 @@ def confirm_interval(request):
         return _render_history(request, start_text=start_text, end_text=end_text, error=str(error))
     query = urlencode({"baslangic": start_text, "bitis": end_text, "onay": 1})
     return redirect(f"{reverse('history')}?{query}#karsilastirma")
+
+
+def _render_reports(request, *, error=None, status=200):
+    # No prepare_read, here and on the report: neither page shows a current balance or price.
+    return render(request, "prototype/reports.html", {
+        "active_page": "reports", "error": error, **report_list(request.user, clock=utc_now),
+    }, status=status)
+
+
+@never_cache
+@require_safe
+@login_required
+def reports(request):
+    return _render_reports(request)
+
+
+@never_cache
+@login_required
+@require_POST
+def create_report(request):
+    require_owner(request.user)
+    shown_id = request.POST.get("expected_latest_id", "")
+    try:
+        result = generate_report(
+            request.user, period_start=_posted_date(request.POST.get("period_start", "")),
+            expected_latest_id=int(shown_id) if re.fullmatch(r"[0-9]{1,19}", shown_id) else None, clock=utc_now,
+        )
+    except UpdateError as error:
+        return _render_reports(request, error=str(error), status=503 if error.code == "busy" else 200)
+    return redirect(f"{reverse('report_detail', args=[result.report.pk])}?{'created' if result.created else 'existing'}=1")
+
+
+@never_cache
+@require_safe
+@login_required
+def report_detail(request, pk):
+    try:
+        detail = report_detail_service(request.user, pk)
+    except UpdateError:
+        raise Http404 from None
+    return render(request, "prototype/report_detail.html", {
+        "active_page": "reports", **detail,
+        "created": request.GET.get("created") == "1", "existing": request.GET.get("existing") == "1",
+    })
 
 
 @never_cache

@@ -2277,39 +2277,43 @@ def _distribution(parts, currency, *, total_overflow):
 
 
 def recorded_accounts(owner, *, clock=utc_now):
-    """One owner-scoped query set supplies cards, valuation, the exact wealth total and both distributions."""
+    """The accounts, total and distributions of the owner's local today, after due flows are posted."""
     require_owner(owner)
     _resolve_for_read(owner, clock=clock)
     with transaction.atomic():
         preferences = UserSettings.objects.filter(owner=owner).first()
-        # Latest eligible active revision: effective <= owner's local today, then recorded order.
-        today = owner_today(preferences, _aware_utc(clock))
-        eligible = {"effective_date__lte": today, "successor__isnull": True}
-        newest_first = ("-effective_date", "-recorded_at", "-pk")
-        accounts = list(Account.objects.filter(owner=owner, archived_at__isnull=True).prefetch_related(
-            Prefetch("observations", to_attr="opening_records",
-                     queryset=BalanceObservation.objects.filter(**eligible).order_by(*newest_first)),
-            Prefetch("observations", to_attr="review_balance_records",
-                     queryset=BalanceObservation.objects.filter(effective_date__lte=today)
-                     .exclude(origin="automatic").order_by(*newest_first)),
-            Prefetch("holdings", to_attr="holding_records",
-                     queryset=HoldingObservation.objects.filter(**eligible).select_related("asset").order_by(*newest_first)),
-            Prefetch("holdings", to_attr="review_holding_records",
-                     queryset=HoldingObservation.objects.filter(effective_date__lte=today)
-                     .exclude(origin="automatic").select_related("asset").order_by(*newest_first)),
-        ))
-        price_rows = list(
-            PriceObservation.objects.filter(owner=owner, **eligible).order_by(*newest_first)
-        )
-        archived = [
-            {
-                "id": account.pk, "name": account.name,
-                "kind_label": ACCOUNT_KINDS[account.kind],
-                "unit_label": ACCOUNT_UNITS[account.unit],
-                "version": account.version,
-            }
-            for account in Account.objects.filter(owner=owner, archived_at__isnull=False)
-        ]
+        return _account_overview(owner, preferences, owner_today(preferences, _aware_utc(clock)))
+
+
+def _account_overview(owner, preferences, today):
+    """One owner-scoped query set supplies cards, valuation, the exact wealth total and both distributions."""
+    # Latest eligible active revision: effective <= owner's local today, then recorded order.
+    eligible = {"effective_date__lte": today, "successor__isnull": True}
+    newest_first = ("-effective_date", "-recorded_at", "-pk")
+    accounts = list(Account.objects.filter(owner=owner, archived_at__isnull=True).prefetch_related(
+        Prefetch("observations", to_attr="opening_records",
+                 queryset=BalanceObservation.objects.filter(**eligible).order_by(*newest_first)),
+        Prefetch("observations", to_attr="review_balance_records",
+                 queryset=BalanceObservation.objects.filter(effective_date__lte=today)
+                 .exclude(origin="automatic").order_by(*newest_first)),
+        Prefetch("holdings", to_attr="holding_records",
+                 queryset=HoldingObservation.objects.filter(**eligible).select_related("asset").order_by(*newest_first)),
+        Prefetch("holdings", to_attr="review_holding_records",
+                 queryset=HoldingObservation.objects.filter(effective_date__lte=today)
+                 .exclude(origin="automatic").select_related("asset").order_by(*newest_first)),
+    ))
+    price_rows = list(
+        PriceObservation.objects.filter(owner=owner, **eligible).order_by(*newest_first)
+    )
+    archived = [
+        {
+            "id": account.pk, "name": account.name,
+            "kind_label": ACCOUNT_KINDS[account.kind],
+            "unit_label": ACCOUNT_UNITS[account.unit],
+            "version": account.version,
+        }
+        for account in Account.objects.filter(owner=owner, archived_at__isnull=False)
+    ]
     prices = _by_key(price_rows, "asset_id")
     reporting_currency = _supported_currency(preferences)
     currency_ok = reporting_currency is not None
@@ -2599,12 +2603,12 @@ def _new_snapshot(owner, rows, day, valued, *, instant):
     ), lines
 
 
-def _lost_race(error):
-    """Another request saved the point first or the database is busy; any other database error is a fault.
+def _lost_race(error, model=WealthSnapshot):
+    """Another request saved the point (or report) first or the database is busy; any other database error is a fault.
 
     A second snapshot line for one account is a fault too: hiding it would end the history in silence.
     """
-    table = WealthSnapshot._meta.db_table
+    table = model._meta.db_table
     state = getattr(error.__cause__, "sqlstate", None)
     if state == "23505":  # unique violation
         return error.__cause__.diag.table_name == table

@@ -11,7 +11,7 @@ from finance_tracker.finance_rules import (
     MAX_MINOR, PROFILE_REVIEW_DAYS, Attribution, AttributionStatus, MovementKind, SavingStatus,
     GoalProgress, WealthTotal, attribute_change, currency_scale, distribution_shares, goal_progress, holding_value_minor,
     indicative_monthly_saving, is_profile_review_due, local_date, monthly_opportunities,
-    net_external_contributions, parse_decimal, parse_money_minor, total_wealth,
+    net_external_contributions, parse_decimal, parse_money_minor, previous_month, total_wealth,
 )
 
 C, W, I = MovementKind.CONTRIBUTION, MovementKind.WITHDRAWAL, MovementKind.INTERNAL
@@ -423,3 +423,26 @@ def test_profile_review_needs_plain_dates(bad):
     for pair in ((bad, date(2026, 12, 1)), (date(2026, 12, 1), bad)):
         with pytest.raises(ValueError):
             is_profile_review_due(*pair)
+
+
+# --- monthly report (FR-043) ----------------------------------------------------
+@pytest.mark.parametrize("day,start,end", [
+    (date(2027, 1, 1), date(2026, 12, 1), date(2026, 12, 31)),
+    (date(2028, 3, 1), date(2028, 2, 1), date(2028, 2, 29)),
+    (date(2027, 3, 31), date(2027, 2, 1), date(2027, 2, 28)),
+    (date(2026, 12, 31), date(2026, 11, 1), date(2026, 11, 30)),
+])
+def test_previous_month_is_a_whole_calendar_month(day, start, end):
+    assert previous_month(day) == (start, end)
+
+
+def test_previous_month_follows_the_local_day():
+    instant = datetime(2026, 11, 30, 21, 30, tzinfo=timezone.utc)
+    assert previous_month(local_date(instant, "Europe/Istanbul"))[0] == date(2026, 11, 1)
+    assert previous_month(local_date(instant, "UTC"))[0] == date(2026, 10, 1)
+
+
+@pytest.mark.parametrize("bad", [None, "2026-12-01", datetime(2026, 12, 1)])
+def test_previous_month_needs_a_plain_date(bad):
+    with pytest.raises(ValueError):
+        previous_month(bad)

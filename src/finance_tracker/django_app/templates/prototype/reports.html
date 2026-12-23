@@ -1,0 +1,50 @@
+{% extends 'prototype/page_band.html' %}
+{% block title %}Raporlar{% endblock %}
+{% block heading %}Raporlar{% endblock %}
+{% block band_text %}
+<p>Her rapor bir takvim ayını, oluşturulduğu andaki kayıtlarla saklar ve sonradan değişmez.</p>
+{% endblock %}
+{% block page %}
+{% if error %}<div class="form-errors" id="rapor-hatasi" role="alert" tabindex="-1"><p>{{ error }}</p></div>{% endif %}
+<div class="page-cols page-section">
+{% if not has_accounts %}
+<section class="empty-state" aria-labelledby="account-heading">
+  <h2 id="account-heading">Önce bir hesap oluşturun.</h2>
+  <p>Rapor, hesaplarınızın ay sonu değerini ve o ay kaydedilen hareketleri gösterir.</p>
+  <a class="button" href="{% url 'create_account' %}">Hesap oluştur</a>
+</section>
+{% else %}
+<section class="creation-panel" aria-labelledby="period-heading">
+  <h2 id="period-heading">{{ period_start|date:"F Y" }} raporu {% if latest_id %}hazır{% else %}yok{% endif %}</h2>
+  {% if not is_supported %}
+  <p>Para birimi desteklenmediği için yeni rapor oluşturulamıyor.</p>
+  {% else %}
+  <p>{% if latest_id %}Kayıtlarınızı sonradan düzelttiyseniz yeni bir sürüm oluşturabilirsiniz. Eski sürüm olduğu gibi kalır.{% else %}Yeni kayıt girmemiş olsanız da oluşturabilirsiniz; eksik ve eski bilgiler raporda belirtilir.{% endif %}</p>
+  <p class="muted">Yalnızca geçen ayın raporu oluşturulur; daha eski aylar okunabilir ama yenilenmez.</p>
+  <form method="post" action="{% url 'create_report' %}#rapor-hatasi">
+    {% csrf_token %}
+    <input type="hidden" name="period_start" value="{{ period_start|date:"Y-m-d" }}">
+    <input type="hidden" name="expected_latest_id" value="{{ latest_id }}">
+    <button class="button" type="submit">{% if latest_id %}Yeni sürüm oluştur{% else %}Raporu oluştur{% endif %}</button>
+  </form>
+  {% endif %}
+</section>
+<section class="creation-panel" aria-labelledby="saved-heading">
+  <h2 id="saved-heading">Kayıtlı raporlar</h2>
+  {% if reports %}
+  <ul class="report-list">
+    {% for report in reports %}
+    <li>
+      <a class="row-action" href="{% url 'report_detail' report.id %}">{{ report.period_start|date:"F Y" }}</a>
+      <strong>{% if report.subtotal %}{{ report.currency }} {{ report.subtotal }}{% else %}Bilinmiyor{% endif %}</strong>
+      <span class="muted">Oluşturma: {{ report.generated }}{% if report.revisions > 1 %} · {{ report.revisions }} sürüm{% endif %}{% if report.warnings %} · {{ report.warnings }} uyarı{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Henüz kayıtlı rapor yok.</p>
+  {% endif %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

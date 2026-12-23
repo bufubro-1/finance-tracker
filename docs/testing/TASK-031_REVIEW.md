@@ -1,0 +1,55 @@
+# TASK-031 review — Saved private monthly reports
+
+Status: **In review. Waiting for the owner's joint review under [DEC-055](../DECISION_LOG.md#dec-055-profile-review-owned-export-monthly-report-and-the-sixth-section); independent technical review Approve in round 2. Not merged, not tagged.**
+
+## Scope
+
+- Task: [TASK-031](../planning/BACKLOG.md), planned `v0.29.0`, FR-043, FR-044 and FR-050.
+- Branch `feat/TASK-031-monthly-reports`, baseline `5e4a977`, on top of [TASK-007B](TASK-007B_REVIEW.md).
+- Pipeline under DEC-055: Claude orchestrator; implementer Claude Opus subagent; reviewers fresh read-only Claude Sonnet subagents.
+
+## Change summary
+
+| Area | Change |
+|---|---|
+| Making a report | A button on the new **Raporlar** page saves the report of the previous local month. Pressing it again on purpose adds a revision; a double click or a second tab returns the existing one. A page opened before the month changed is refused. |
+| Content | Month-end value per account with its quantity, price and dates; recorded movements of the month with money in, money out and net; active goals and the profile at the time of generation; warnings. |
+| Missing data | A report is made without fresh data, prices or a profile. Unknown values and totals say so and are never zero. Warnings name the accounts with a missing balance, a missing or old price or a value above the limit. |
+| Relation to Geçmiş | The value is computed from the current records, so a report exists although the point of that day still waits for a price. The saved point is linked, and a warning says when it was made from other records. |
+| Unchanging | The page is drawn from the saved row. Later changes to accounts, goals, prices, the profile or the time zone do not change it; only the list of revisions is live. |
+| Schema | Migration 0016: table `MonthlyReport`. On PostgreSQL composite foreign keys keep the owner, the month of a chain and the date of the linked point, and rows cannot be changed or deleted. |
+| Sixth section | Raporlar in the top bar and on the main screen after Geçmiş. Phones show the cards two by two. From 992 to 1199 px the bar items are narrower, and the arrows on the cards appear from 1560 px on. |
+| Shared code | The read part of `recorded_accounts` is a function of its own, so that goals are read in the same transaction as the rest. `raporlar.csv` joins the export. |
+| Records | DATA_MODEL, CURRENT_ARCHITECTURE, TC-058, TC-062, TC-066, TC-069, TC-072, BACKLOG, the browser checks of the TASK-030 and TASK-007B records, package version 0.29.0. |
+
+No new dependency.
+
+## Evidence
+
+| Check | Result | Details |
+|---|---|---|
+| Full suite with `FINANCE_TRACKER_REQUIRE_POSTGRES=1` (PostgreSQL 17) | PASSED | 844 passed; 810 before the task. |
+| Migration check, `git diff --check` | PASSED | The suite runs the migration check. 0016 also ran backward and forward on PostgreSQL. No whitespace errors. |
+| One state on PostgreSQL | PASSED | A price corrected by another session while the report is being read does not appear in it. |
+| Concurrency | PASSED | Two first requests on PostgreSQL leave one root. In the browser, two requests sent at once on SQLite gave one revision. |
+| Backup and restore | PASSED | The recovery fixture now holds a report per owner. |
+| Mutations by the orchestrator | PASSED | 13 of 15 caught at first; the two test gaps are closed in the fix round. |
+| Browser check | PASSED | Signed in on a loopback copy with synthetic data and the price provider off. Main screen, list and report at 320 px in dark and at 500, 992, 1280 and 1600×900 px in light and dark: no sideways scrolling, the menu fits, and both distribution charts end at 811 px of 900. No console errors. The month-end sum was checked by hand, and the first revision stayed the same after a second one. |
+| Export | PASSED | `raporlar.csv` gave no formula cell in LibreOffice, split at commas and at semicolons. |
+
+No existing assertion was weakened. Some changed because there is a sixth section, one more export file and three more routes: the route lists in `test_admin.py`, the navigation in `test_design_shell.py`, the cards in `test_overview.py`, and the file count in `test_exports.py`. The counts in `test_recovery.py` grew because the fixture now holds reports.
+
+## Review rounds
+
+| Round | Reviewer | Outcome |
+|---|---|---|
+| 1 | Independent review | **Approve** with one Minor finding: the list could fail if the first report of a month was saved between its two reads. Fixed. |
+| 2 | Independent review of the fixes | **Approve**. Three wording corrections in the records. |
+| Whole batch | Independent review (Claude Opus) with TASK-030 and TASK-007B | Pending. |
+
+## Limitations
+
+- No schedule and no email: TASK-032 and TASK-033 add them. A month without a report cannot be made up for after the next month has passed.
+- The report does not compute the change between two dates; it links to the comparison on Geçmiş.
+- Movements are those recorded in the application. The page says that the month may have had more.
+- A very long month can exceed the size of one Excel cell in `raporlar.csv`; the file itself is complete.

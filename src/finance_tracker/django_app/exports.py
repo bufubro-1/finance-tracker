@@ -4,6 +4,7 @@ import csv
 from datetime import date
 from decimal import Decimal
 import io
+import json
 import re
 import zipfile
 
@@ -14,7 +15,7 @@ from finance_tracker.finance_rules import currency_scale
 from .account_rules import quantity_text
 from .identity.models import AdminCredential, AdminEnrollmentCode, AuthThrottle, Invitation, User
 from .models import (
-    Account, Asset, BalanceObservation, FinancialProfile, Goal, GoalAccountLink, HoldingObservation,
+    Account, Asset, BalanceObservation, FinancialProfile, Goal, GoalAccountLink, HoldingObservation, MonthlyReport,
     MovementConfirmation, Notification, PriceObservation, RecurringFlow, RecurringOccurrence, SavingsMovement,
     SnapshotLine, UpdateBatch, UserSettings, WealthSnapshot,
 )
@@ -46,6 +47,11 @@ def _money(minor, scale):
     if minor is None:
         return ""
     return format(Decimal(minor).scaleb(-(currency_scale(scale) if isinstance(scale, str) else scale)), "f")
+
+
+def _json(value):
+    """The protection adds its ' inside a text of the JSON only: no sign can follow a ; between two texts."""
+    return _cell(json.dumps(value, ensure_ascii=False, sort_keys=True))
 
 
 def _state(when_empty, when_set):
@@ -137,6 +143,12 @@ EXPORTS = {
     "aralik_onaylari.csv": (MovementConfirmation, {
         "id": "pk", "baslangic_nokta_id": "start_snapshot_id", "baslangic_tarihi": "start_snapshot__as_of_date",
         "bitis_nokta_id": "end_snapshot_id", "bitis_tarihi": "end_snapshot__as_of_date", "onay_zamani": "confirmed_at",
+    }),
+    "raporlar.csv": (MonthlyReport, {
+        "id": "pk", "donem_baslangici": "period_start", "donem_sonu": "period_end", "para_birimi": "currency",
+        "ondalik_basamak": "minor_unit_scale", "hesaplama_surumu": "calculation_version",
+        "durum": (_revision, "successor"), "onceki_kayit_id": "supersedes_id", "nokta_id": "wealth_snapshot_id",
+        "olusturma_zamani": "generated_at", "icerik": (_json, "payload"),
     }),
 }
 
