@@ -1,0 +1,32 @@
+{% extends 'prototype/base.html' %}
+{% block title %}Hedefler{% endblock %}
+{% block content %}
+<p class="eyebrow">Birikim hedefleriniz</p>
+<h1>Hedefler</h1>
+<p class="intro">Hedef paranızı kilitlemez ve toplam varlığınızı değiştirmez.</p>
+{% if created %}<div class="success-state" role="status">Hedef oluşturuldu.</div>{% endif %}
+{% if closed %}<div class="success-state" role="status">Hedef kapatıldı.</div>{% endif %}
+{% if not has_accounts %}
+<section class="empty-state" aria-labelledby="account-heading">
+  <h2 id="account-heading">Önce bir hesap oluşturun</h2>
+  <p>Hedef tutarı raporlama para birimindedir; bu birim ilk hesabınızla kesinleşir.</p>
+  <a class="button" href="{% url 'create_account' %}">Hesap oluştur</a>
+</section>
+{% else %}
+<p><a class="button" href="{% url 'create_goal' %}">Hedef oluştur</a></p>
+<section aria-labelledby="active-heading">
+  <h2 id="active-heading">Etkin hedefler</h2>
+  {% if goals.active %}
+  <ul class="account-list">{% for goal in goals.active %}{% include 'prototype/goal_card.html' %}{% endfor %}</ul>
+  {% else %}
+  <p class="muted">Etkin hedef yok. Bir tutar ve son tarih belirleyerek hedef oluşturun.</p>
+  {% endif %}
+</section>
+{% if goals.closed %}
+<section class="page-section" aria-labelledby="closed-heading">
+  <h2 id="closed-heading">Kapatılan hedefler</h2>
+  <ul class="account-list">{% for goal in goals.closed %}{% include 'prototype/goal_card.html' %}{% endfor %}</ul>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

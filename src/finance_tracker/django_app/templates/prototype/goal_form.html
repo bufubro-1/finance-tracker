@@ -1,0 +1,16 @@
+{% extends 'prototype/base.html' %}
+{% block title %}Hedef oluştur{% endblock %}
+{% block content %}
+<p class="eyebrow">Birikim hedefleriniz</p>
+<h1>Hedef oluştur</h1>
+<p><a class="row-action" href="{% url 'goals' %}">Hedeflere dön</a></p>
+<section class="creation-panel" aria-label="Hedef oluştur">
+  <form method="post" action="{% url 'create_goal' %}" class="account-form">
+    {% csrf_token %}
+    {% if form.errors %}<div class="form-errors" role="alert" tabindex="-1"><p>Lütfen aşağıdaki hataları düzeltin. Girdiğiniz bilgiler korundu.</p>{{ form.non_field_errors }}{% for hidden in form.hidden_fields %}{{ hidden.errors }}{% endfor %}</div>{% endif %}
+    {% for field in form.visible_fields %}{% include 'prototype/form_field.html' with field=field only %}{% endfor %}
+    {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+    <div class="form-actions"><button class="button" type="submit">Hedef oluştur</button><a href="{% url 'goals' %}">Vazgeç</a></div>
+  </form>
+</section>
+{% endblock %}

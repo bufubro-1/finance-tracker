@@ -2468,6 +2468,7 @@ def recorded_accounts(owner, *, group="type", clock=utc_now):
         "chart": {"slices": slices, "unknown": unknown}, "chart_summary": f"{DISTRIBUTION_TITLES[group]}: {summary}",
         "group": group,
         "archived": archived,
+        "today": today,
     }
 
 

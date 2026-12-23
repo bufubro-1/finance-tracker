@@ -56,3 +56,9 @@ Add new dated sections below.
 - **Para ekle / Para çek:** updates that account's balance and records the movement together, dated today, in the account's own unit: a USD account adds USD and a gold account adds grams ([DEC-048](../DECISION_LOG.md#dec-048-single-unit-accounts-and-optional-first-run-setup)).
 - **Recurring flow:** a weekly flow, or a monthly flow on day 1–28, in or out. It is added by itself on its day, without asking, and marked **otomatik**. The user can undo an entry (**Geri al**) and edit or stop a flow (DEC-041). Days that pass while its account is archived are not added afterwards ([DEC-049](../DECISION_LOG.md#dec-049-recurring-flow-notification-and-price-preparation-choices)).
 - **Notifications:** a list inside the app says when a recurring flow was added or could not be added. Stock and currency notifications come later (DEC-041).
+
+### 2026-12-22 — Goals (DEC-053)
+
+- **Placement:** goal cards on Genel Bakış and a separate **Hedefler** page; the navigation keeps four items.
+- **Rules:** a goal needs an existing account, a past deadline is shown as overdue, and closing a goal is final.
+- **Archive:** a linked account in the archive is shown as not counted and counts again when it leaves the archive.

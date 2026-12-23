@@ -538,3 +538,26 @@ class MovementConfirmation(models.Model):
                 condition=~models.Q(start_snapshot=models.F("end_snapshot")), name="confirmation_distinct_snapshots",
             ),
         ]
+
+
+class Goal(models.Model):
+    """Owner-scoped savings goal in the reporting currency; adds no wealth and locks no money (BR-020)."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=100)
+    target_minor = models.BigIntegerField()
+    target_date = models.DateField()
+    closed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    version = models.PositiveIntegerField(default=1, editable=False)
+    created_at = models.DateTimeField(editable=False)
+    submission_key = models.UUIDField(editable=False)
+    fingerprint = models.CharField(max_length=64, editable=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["owner", "submission_key"], name="goal_owner_submission_key"),
+            models.UniqueConstraint(fields=["id", "owner"], name="goal_id_owner"),  # composite-FK target
+            models.CheckConstraint(
+                condition=models.Q(target_minor__gte=1, target_minor__lte=MAX_MINOR), name="goal_target_range",
+            ),
+            models.CheckConstraint(condition=models.Q(version__gte=1), name="goal_version_positive"),
+        ]

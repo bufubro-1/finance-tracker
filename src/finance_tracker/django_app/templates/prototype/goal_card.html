@@ -1,0 +1,9 @@
+<li class="account-row">
+  <div class="account-main">
+    {% if goal.is_closed %}<p class="eyebrow">Kapatıldı</p>{% endif %}
+    <h3>{{ goal.name }}</h3>
+    <p class="muted">Son tarih: {{ goal.target_date|date:"Y-m-d" }}{% if goal.overdue %} <span class="badge-stale">Süresi geçti</span>{% endif %}</p>
+    <p><a class="row-action" href="{% url 'goal_detail' goal.id %}">Hedef ayrıntıları<span class="sr-only">: {{ goal.name }}</span></a></p>
+  </div>
+  <p class="balance"><span class="currency">{{ currency }}</span> {{ goal.target }}</p>
+</li>

@@ -41,15 +41,23 @@ def account_name_key(name):
     return clean_account_name(name).casefold()
 
 
-def clean_flow_name(value):
+def _clean_name(value, noun):
     if not isinstance(value, str):
-        raise ValueError("Bir akış adı girin.")
+        raise ValueError(f"Bir {noun} adı girin.")
     name = value.strip()
     if not name or len(name) > MAX_NAME_LENGTH:
-        raise ValueError("1 ile 100 karakter arasında bir akış adı girin.")
+        raise ValueError(f"1 ile 100 karakter arasında bir {noun} adı girin.")
     if any(unicodedata.category(char).startswith("C") for char in name):
-        raise ValueError("Akış adı kontrol karakteri veya görünmez karakter içeremez.")
+        raise ValueError(f"{noun.capitalize()} adı kontrol karakteri veya görünmez karakter içeremez.")
     return name
+
+
+def clean_flow_name(value):
+    return _clean_name(value, "akış")
+
+
+def clean_goal_name(value):
+    return _clean_name(value, "hedef")
 
 
 def validate_currency(value):
