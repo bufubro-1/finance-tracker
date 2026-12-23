@@ -1,6 +1,6 @@
 # TASK-007B review — Owned export and expanded recovery
 
-Status: **In review. Waiting for the owner's joint review under [DEC-055](../DECISION_LOG.md#dec-055-profile-review-owned-export-monthly-report-and-the-sixth-section); independent technical review Approve in round 2. Not merged, not tagged.**
+Status: **Accepted by the owner on 2026-12-23 in the joint review under [DEC-055](../DECISION_LOG.md#dec-055-profile-review-owned-export-monthly-report-and-the-sixth-section); independent technical review Approve in round 2.**
 
 ## Scope
 
@@ -47,7 +47,7 @@ No existing assertion was weakened. `test_admin.py` gained one route.
 
 ## Limitations
 
-- UC-016 also speaks of choosing groups and a period. The approved plan has one complete ZIP without a choice.
+- UC-016 also speaks of choosing groups and a period. The approved plan has one complete ZIP without a choice. On 2026-12-23 the owner decided to add the choice later, as [TASK-046](../planning/BACKLOG.md#task-046--choice-of-groups-and-period-in-the-export).
 - The files were not opened in Excel.
 - "Paused jobs" is shown only by recurring flows and price rounds. No outbound job exists before TASK-032 and TASK-033.
 - The archive is built in memory, which suits one person's records; a very large history was not measured.

@@ -1,6 +1,6 @@
 # TASK-030 review — Optional profile and review dates
 
-Status: **In review. Waiting for the owner's joint review under [DEC-055](../DECISION_LOG.md#dec-055-profile-review-owned-export-monthly-report-and-the-sixth-section); independent technical review Approve in round 2. Not merged, not tagged.**
+Status: **Accepted by the owner on 2026-12-23 in the joint review under [DEC-055](../DECISION_LOG.md#dec-055-profile-review-owned-export-monthly-report-and-the-sixth-section); independent technical review Approve in round 2.**
 
 ## Scope
 

@@ -208,7 +208,7 @@ As a User, I want to view saved authenticated reports, so that I can review prio
 
 - **Priority / release:** Must / MVP.
 - **Requirements:** FR-043, FR-044, FR-050.
-- **Acceptance:** Given the specified owned/synthetic workspace, the linked requirements pass their stated success and rejection scenarios. Show missing/stale inputs and profile review dates; report reads require owner authentication; regeneration creates a new revision and no automatic Gemini call.
+- **Acceptance:** Given the specified owned/synthetic workspace, the linked requirements pass their stated success and rejection scenarios. Show missing/stale inputs; report reads require owner authentication; regeneration creates a new revision and no automatic Gemini call.
 - **Dependencies:** Authentication/owned settings as applicable; task DAG in [Backlog](../planning/BACKLOG.md). No deferred ledger/reservation prerequisites.
 
 ## US-032 — Operate a controlled release
