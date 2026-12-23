@@ -126,7 +126,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-012.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Cash 1000 plus 10 units priced at 20 equals 1200; goal links add nothing; liabilities are explicitly excluded; incomplete totals are qualified.
-- **Status:** Executed for [TASK-008A](TASK-008A_REVIEW.md) except goal links, which wait for TASK-029 — Passed; owner accepted 2026-12-22. The pure rules were exercised by [TASK-002](TASK-002_REVIEW.md).
+- **Status:** Executed for [TASK-008A](TASK-008A_REVIEW.md) except goal links — Passed; owner accepted 2026-12-22. Goal links exercised by [TASK-029](TASK-029_REVIEW.md); owner acceptance pending. The pure rules were exercised by [TASK-002](TASK-002_REVIEW.md).
 
 ### TC-013 — Monthly cash-flow reporting
 
@@ -182,7 +182,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-019.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Gap 1.00 over three opportunities rounds upward to 0.34 at scale 2; funded gives zero; overdue underfunded gives overdue, not division by zero; incomplete valuation qualifies the result.
-- **Status:** Planned — Not Executed as a whole case; not accepted. Scoped subset exercised by [TASK-002](TASK-002_REVIEW.md): pure `indicative_monthly_saving` only (0.34 ceiling, funded, overdue, deadline today, qualified); no goals, accounts or UI.
+- **Status:** Exercised by [TASK-002](TASK-002_REVIEW.md) (pure rule) and [TASK-013](TASK-013_REVIEW.md) (goals, accounts and pages); owner acceptance pending.
 
 ### TC-020 — Savings explanations
 
@@ -374,7 +374,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-036, FR-037, FR-048, NFR-008, FR-004.
 - **Setup and steps:** Against PostgreSQL try orphan/cross-owner references, negative/nonfinite/overflow values and competing goal links.
 - **Expected result:** Atomic rejection, exact persistence and unique active account-goal links; SQLite prototype checks do not satisfy PostgreSQL acceptance.
-- **Status:** Planned — Not Executed. Scoped subset exercised by [TASK-003](TASK-003_REVIEW.md): PostgreSQL same-owner composite FKs, append-only triggers, 64-bit boundary and migration from zero and from 0001; requires PostgreSQL 17.
+- **Status:** Planned — Not Executed. Scoped subset exercised by [TASK-003](TASK-003_REVIEW.md): PostgreSQL same-owner composite FKs, append-only triggers, 64-bit boundary and migration from zero and from 0001; requires PostgreSQL 17. Competing goal links, their same-owner composite FKs and the single active link per account exercised by [TASK-029](TASK-029_REVIEW.md).
 
 ### TC-044 — Supported deployment rehearsal
 
@@ -406,7 +406,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-002, FR-005, FR-019, NFR-012.
 - **Setup and steps:** Exercise currency scales, excess precision, overflow, NaN/infinity, future observations, deadline today and overdue.
 - **Expected result:** Reject invalid inputs; approved rounding/opportunity rules apply; no manufactured values.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`; and [TASK-002](TASK-002_REVIEW.md) (pure currency scales, excess digits, overflow, NaN/infinity, half-even ties, deadline today/next year/overdue, local date across midnight and DST; future observations and persistence not covered).
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`; and [TASK-002](TASK-002_REVIEW.md) (pure currency scales, excess digits, overflow, NaN/infinity, half-even ties, deadline today/next year/overdue, local date across midnight and DST; future observations and persistence not covered). Deadline today, overdue, the owner's local midnight and the supported limit on goals and pages exercised by [TASK-013](TASK-013_REVIEW.md).
 
 ### TC-048 — Unauthorized Telegram and inbound commands
 

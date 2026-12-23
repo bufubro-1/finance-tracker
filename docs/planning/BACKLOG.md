@@ -281,7 +281,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-013 — Indicative saving projections
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.25.0`). See the [TASK-013 review](../testing/TASK-013_REVIEW.md).
 - **WBS / estimate:** 4.3 / 4 h, focused tests and notes included.
 - **Dependencies:** TASK-029, TASK-002.
 - **Related requirements:** FR-019; applicable tests in RTM.

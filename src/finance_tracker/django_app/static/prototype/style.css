@@ -208,7 +208,11 @@ p { max-width: 65ch; overflow-wrap: anywhere; }
 .goal-progress { flex: 1 0 100%; min-width: 0; margin-bottom: 1rem; }
 .account-row > .goal-progress { margin-bottom: 0; }
 .goal-progress p { margin: 0; }
-.goal-progress progress { display: block; width: 100%; max-width: 40rem; height: .75rem; margin: .25rem 0 .5rem; accent-color: var(--ft-primary); }
+.goal-progress progress { display: block; width: 100%; max-width: 40rem; height: .75rem; margin: .25rem 0 .5rem; appearance: none; border: 1px solid var(--ft-border-strong); border-radius: 99px; overflow: hidden; background: var(--ft-border); }
+/* One rule per engine: an unknown selector drops its whole rule. */
+.goal-progress progress::-webkit-progress-bar { background: var(--ft-border); }
+.goal-progress progress::-webkit-progress-value { background: var(--ft-primary); }
+.goal-progress progress::-moz-progress-bar { background: var(--ft-primary); }
 :is(.goal-progress, .account-options) .badge-stale { margin-left: 0; }
 .account-options legend { margin-bottom: .5rem; font-size: 1rem; font-weight: 600; }
 .account-options label { display: flex; align-items: center; gap: .75rem; min-height: 44px; padding: .5rem 0; border-bottom: 1px solid var(--ft-border); cursor: pointer; }

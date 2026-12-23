@@ -29,7 +29,7 @@ No new dependency.
 | Full suite with `FINANCE_TRACKER_REQUIRE_POSTGRES=1` (PostgreSQL 17) | PASSED | 720 passed after the last code change. |
 | Migration check, `git diff --check` | PASSED | The suite runs the migration check. 0013 also ran backward and forward on SQLite and PostgreSQL. No whitespace errors. |
 | Mutations by the orchestrator | PASSED | 11 of 12 caught: overdue boundary, replay, ownership, stale versions, closed goals, lost create race, trigger. The survivor removed the posting of due flows from Hedefler, which shows no balance yet; TASK-029 adds that test. |
-| Browser check | PARTIAL | The implementer checked the pages at 320 px with the longest name and largest amount. The signed-in pass runs with TASK-013, because it changes the same pages. |
+| Browser check | PASSED | Signed in on the loopback prototype in Chromium with synthetic data and the price provider off. The goal pages at 320 and 1024 px in light and dark and at 375 px in dark, and the overview at 320 px dark and 375 px light: no sideways scrolling, no console errors. Creating a goal through the form, a refused `10.000,50` that keeps the entries, and closing a goal worked. |
 
 The only existing test that changed is the route list in `test_admin.py`, which gained the four routes.
 
@@ -39,6 +39,7 @@ The only existing test that changed is the route list in `test_admin.py`, which 
 |---|---|---|
 | 1 | Independent review | **Request changes**: repeating a close from an older tab gave an error, unlike recurring flows. Two Minor findings: a closed goal hid the error of a stale edit form, and one test checked the wrong goal. |
 | 2 | Independent re-review | **Approve.** All three fixed, no new finding. Left: a hand-made close request without a version shows a closed goal without a message; no page sends one. |
+| Whole batch | Independent review (Claude Opus) with TASK-013 | See [TASK-013](TASK-013_REVIEW.md); its fixes are in commit `00addb7`. |
 
 ## Limitations
 
