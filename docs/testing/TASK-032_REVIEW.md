@@ -47,7 +47,8 @@ Existing assertions changed only because the behavior grew: the file count and t
 ## Limitations
 
 - Nothing starts the command yet. The host timer comes with TASK-020; until then the page names a next report that only a manual start of the command makes.
-- The command does not fetch prices, because prices are fetched only when a page opens ([DEC-052](../DECISION_LOG.md#dec-052-fetched-prices-in-the-mvp)). A User who stays away for long gets a report with warnings about old or missing prices. Such a report has no history point of its own day.
+- The command does not fetch prices, because prices are fetched only when a page opens ([DEC-052](../DECISION_LOG.md#dec-052-fetched-prices-in-the-mvp)). A User who stays away for long gets a report with warnings about old or missing prices. Such a report saves no history point. If better prices arrive with the next visit, the point of that month end can show another total than the report, which keeps its warning. With a price of at most seven days the two were equal in a trial.
 - If the User changes the schedule between a due time and the next run of the command, the automatic report of that month is left out. The button still makes it.
+- A suspended User who becomes active again gets the latest missed report at the next run, and a reminder if one is due. DEC-056 names only a stopped server, so the owner should confirm this.
 - The User cannot choose a time zone (UC-027).
 - An unexpected error is reported only as a count, without a cause, so that no private text reaches a log.
