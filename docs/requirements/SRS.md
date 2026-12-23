@@ -363,7 +363,7 @@ The system shall generate and store a private report for the previous local cale
 
 - **Priority / release:** Must / MVP
 - **Rationale:** Support the approved savings/wealth scope and privacy boundaries.
-- **Acceptance criteria:** Show missing/stale inputs and profile review dates; report reads require owner authentication; regeneration creates a new revision and no automatic Gemini call.
+- **Acceptance criteria:** Show missing/stale inputs; report reads require owner authentication; regeneration creates a new revision and no automatic Gemini call. The owner left the profile review dates out of the report ([DEC-055](../DECISION_LOG.md#dec-055-profile-review-owned-export-monthly-report-and-the-sixth-section)).
 - **Dependencies:** Applicable ownership/currency prerequisites and task DAG in the backlog; no deferred ledger or reservation dependency.
 - **Trace:** TASK-031, TASK-032; US-031; UC-028; TC-066, TC-063.
 - **Source:** Charter D7 and DEC-020 through DEC-026; BR-019, BR-021, BR-022, BR-024.

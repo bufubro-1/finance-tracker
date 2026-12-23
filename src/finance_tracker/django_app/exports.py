@@ -4,6 +4,7 @@ import csv
 from datetime import date
 from decimal import Decimal
 import io
+import json
 import re
 import zipfile
 
@@ -14,11 +15,11 @@ from finance_tracker.finance_rules import currency_scale
 from .account_rules import quantity_text
 from .identity.models import AdminCredential, AdminEnrollmentCode, AuthThrottle, Invitation, User
 from .models import (
-    Account, Asset, BalanceObservation, FinancialProfile, Goal, GoalAccountLink, HoldingObservation,
+    Account, Asset, BalanceObservation, FinancialProfile, Goal, GoalAccountLink, HoldingObservation, MonthlyReport,
     MovementConfirmation, Notification, PriceObservation, RecurringFlow, RecurringOccurrence, SavingsMovement,
     SnapshotLine, UpdateBatch, UserSettings, WealthSnapshot,
 )
-from .services import UpdateError, _resolve_for_read, coherent_read, require_owner, utc_now
+from .services import _HAS_VALUE, UpdateError, _resolve_for_read, coherent_read, require_owner, utc_now
 
 EXPORT_BUSY_MESSAGE = "Veritabanı meşgul olduğu için dosya hazırlanamadı. Biraz sonra yeniden deneyin."
 # Each place where a spreadsheet may start to read a formula, full-width signs included: the start of the text and,
@@ -48,6 +49,16 @@ def _money(minor, scale):
     return format(Decimal(minor).scaleb(-(currency_scale(scale) if isinstance(scale, str) else scale)), "f")
 
 
+def _subtotal(minor, scale, has_value):
+    """A day without any known value is stored as 0 and is unknown, as in services._known_subtotal."""
+    return _money(minor if has_value else None, scale)
+
+
+def _json(value):
+    """The protection adds its ' inside a text of the JSON only: no sign can follow a ; between two texts."""
+    return _cell(json.dumps(value, ensure_ascii=False, sort_keys=True))
+
+
 def _state(when_empty, when_set):
     return lambda value: when_empty if value is None else when_set
 
@@ -56,7 +67,7 @@ _revision = _state("gecerli", "eski_surum")
 _CURRENCY = "owner__usersettings__reporting_currency"
 _SCALE = "owner__usersettings__minor_unit_scale"
 
-# File name -> (model, {header: field path, or (function, *field paths)}). Every model here has an owner.
+# File name -> (model, {header: field path, or (function, *field paths or expressions)}). Every model here has an owner.
 EXPORTS = {
     "ayarlar.csv": (UserSettings, {
         "id": "pk", "raporlama_para_birimi": "reporting_currency", "ondalik_basamak": "minor_unit_scale",
@@ -121,7 +132,7 @@ EXPORTS = {
         "para_birimi": _CURRENCY, "guncelleme_zamani": "updated_at", "gozden_gecirme_zamani": "reviewed_at",
     }),
     "gecmis_noktalari.csv": (WealthSnapshot, {
-        "id": "pk", "tarih": "as_of_date", "ara_toplam": (_money, "subtotal_minor", "minor_unit_scale"),
+        "id": "pk", "tarih": "as_of_date", "ara_toplam": (_subtotal, "subtotal_minor", "minor_unit_scale", _HAS_VALUE),
         "para_birimi": "currency", "ondalik_basamak": "minor_unit_scale", "bilinmeyen_sayisi": "unknown_count",
         "eski_fiyat_sayisi": "stale_count", "hesaplama_surumu": "calculation_version",
         "durum": (_revision, "successor"), "onceki_kayit_id": "supersedes_id", "olusturma_zamani": "generated_at",
@@ -137,6 +148,12 @@ EXPORTS = {
     "aralik_onaylari.csv": (MovementConfirmation, {
         "id": "pk", "baslangic_nokta_id": "start_snapshot_id", "baslangic_tarihi": "start_snapshot__as_of_date",
         "bitis_nokta_id": "end_snapshot_id", "bitis_tarihi": "end_snapshot__as_of_date", "onay_zamani": "confirmed_at",
+    }),
+    "raporlar.csv": (MonthlyReport, {
+        "id": "pk", "donem_baslangici": "period_start", "donem_sonu": "period_end", "para_birimi": "currency",
+        "ondalik_basamak": "minor_unit_scale", "hesaplama_surumu": "calculation_version",
+        "durum": (_revision, "successor"), "onceki_kayit_id": "supersedes_id", "nokta_id": "wealth_snapshot_id",
+        "olusturma_zamani": "generated_at", "icerik": (_json, "payload"),
     }),
 }
 

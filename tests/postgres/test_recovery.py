@@ -16,9 +16,10 @@ from finance_tracker.django_app.financial_profile import save_profile
 from finance_tracker.django_app.goals import create_goal, set_goal_accounts
 from finance_tracker.django_app.identity.models import AdminCredential, AdminEnrollmentCode, Invitation
 from finance_tracker.django_app.models import (
-    Asset, FinancialProfile, GoalAccountLink, MovementConfirmation, Notification, PriceObservation, RecurringOccurrence, SavingsMovement,
+    Asset, FinancialProfile, GoalAccountLink, MonthlyReport, MovementConfirmation, Notification, PriceObservation, RecurringOccurrence, SavingsMovement,
     SnapshotLine, WealthSnapshot)
 from finance_tracker.django_app.recovery import RecoveryError, create_backup, restore_backup, undo_restore
+from finance_tracker.django_app.reports import generate_report, report_detail
 from finance_tracker.django_app.services import (
     capture_snapshots, compare_snapshots, confirm_interval, create_recurring_flow, record_money_flow, record_price,
     resolve_due_occurrences)
@@ -54,7 +55,7 @@ def restore(path, seconds=100, **kw):
     return restore_backup(path, passphrase=PASS, clock=at(0, seconds), **kw)
 def seed():
     """Two owners with cash, gold, prices, movements, one posted recurring flow and its notification,
-    two saved points of wealth with a confirmed interval between them, one goal with a linked account and a profile.
+    two saved points of wealth with a confirmed interval between them, one goal with a linked account, a profile and a report of November.
     Beside them a suspended User and an Admin with one security key."""
     owners = [user("a"), user("b")]
     for n, owner in enumerate(owners):
@@ -79,8 +80,9 @@ def seed():
                            clock=at()).goal
         set_goal_accounts(owner, goal_id=goal.pk, expected_version=1, account_ids=[cash.pk], clock=at())
         save_profile(owner, expected_version=0, income="1000.00", expenses="" if n else "0", clock=at())
+        generate_report(owner, period_start=date(2026, 11, 1), expected_latest_id=0, clock=at())
     assert (WealthSnapshot.objects.count(), SnapshotLine.objects.count(), MovementConfirmation.objects.count()) == (4, 8, 2)
-    assert GoalAccountLink.objects.filter(released_at=None).count() == FinancialProfile.objects.count() == 2
+    assert GoalAccountLink.objects.filter(released_at=None).count() == FinancialProfile.objects.count() == MonthlyReport.objects.count() == 2
     assert Notification.objects.count() == 2 and SavingsMovement.objects.count() == 4
     User.objects.create_user("suspended@example.invalid", LOGIN, is_active=False, email_verified=True)
     admin = User.objects.create_user("admin@example.invalid", LOGIN, is_staff=True)
@@ -603,7 +605,7 @@ def files(owner):
 def seen():
     """Every exported record of both owners, and the figures their pages calculate from them."""
     result = [(files(o), goal_list(o, overview=recorded_accounts(o, clock=at())), profile_summary(o, today=T1.date()),
-               snapshot_history(o)) for o in owners]
+               snapshot_history(o), [report_detail(o, pk) for pk in MonthlyReport.objects.filter(owner=o).values_list("pk", flat=True)]) for o in owners]
     connections.close_all()
     return result
 def signed_in(who):
@@ -627,12 +629,13 @@ for owner in owners:
     cash = Account.objects.get(owner=owner, unit="USD")
     record_money_flow(owner, account_id=cash.pk, expected_version=cash.version, direction="add", amount="9.00", submission_key=uuid4(), clock=at())
     capture_snapshots(owner, clock=at())
+    generate_report(owner, period_start=date(2026, 11, 1), expected_latest_id=MonthlyReport.objects.get(owner=owner).pk, clock=at())
 User.objects.filter(email="suspended@example.invalid").update(is_active=True)
 AdminCredential.objects.all().delete()
 connections.close_all()
 assert may_sign_in("suspended@example.invalid")
 changed = seen()
-assert all(a[part] != b[part] for a, b in zip(changed, saved) for part in range(4))
+assert all(a[part] != b[part] for a, b in zip(changed, saved) for part in range(5))
 
 restore(path)
 assert seen() == saved
@@ -648,6 +651,7 @@ raw_fails("goal_link_one_active_per_account", "INSERT INTO django_app_goalaccoun
           " SELECT owner_id, goal_id, account_id, created_at FROM django_app_goalaccountlink LIMIT 1")
 raw_fails("profile_income_range", "UPDATE django_app_financialprofile SET income_minor = -1")
 raw_fails("append-only", "DELETE FROM django_app_movementconfirmation")
+raw_fails("append-only", "UPDATE django_app_monthlyreport SET payload = '{}'")
 assert save_profile(owners[0], expected_version=1, income="3.00", expenses="", clock=at()).version == 2
 ''')
 

@@ -171,6 +171,7 @@ Both settings modes keep `DEBUG=False` and configure Turkish messages, CSRF midd
 - `islem_id` and `geri_alma_islem_id` only join the rows of one submission. The other `_id` columns point to the `id` of the matching file.
 - Text that a spreadsheet could run as a formula gets an added `'` at that place: at the start, or after a semicolon or a line break inside the text.
 - In Excel, import through the Data tab and choose text columns. A double click can turn `12.05` into a date.
+- `raporlar.csv` holds every saved report. Its `icerik` column is the stored content as JSON, in which names ending in `_minor` are whole minor units: with two decimals, `10005` means 100.05. All other files hold plain decimal amounts.
 - `aralik_onaylari.csv` lists every confirmation given. Whether one still counts after later corrections is shown on the Geçmiş page.
 - A download first posts the recurring flows that are due. It makes no price request and saves no history point. When the database is busy the page says so and no file is sent.
 

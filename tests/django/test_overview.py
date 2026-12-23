@@ -320,25 +320,35 @@ for part in ("Eski fiyat", "Fiyatı girilmemiş varlıklar: 3 EUR", "sınırı a
 
 def test_doors_summarise_every_section(run_django, migrated_prototype):
     run_django(SETUP + HELPERS + r'''
+from finance_tracker.finance_rules import previous_month
 from finance_tracker.django_app.goals import create_goal
 from finance_tracker.django_app.models import Notification
+from finance_tracker.django_app.reports import generate_report
 from finance_tracker.django_app.services import set_account_archived
 def doors(who):
     html, _ = dashboard(who)
     rows = re.findall(r'<a href="([^"]*)">(.*?)</a>', re.search(r'<ul class="doors">(.*?)</ul>', html, re.S)[1], re.S)
-    assert [href for href, _ in rows] == ["/accounts/", "/hedefler/", "/fiyatlar/", "/gecmis/", "/bildirimler/"]
+    assert [href for href, _ in rows] == ["/accounts/", "/hedefler/", "/fiyatlar/", "/gecmis/", "/raporlar/", "/bildirimler/"]
     return [words(row) for _, row in rows]
 def someone(name):
     return User.objects.create_user(f"{name}@example.invalid", password)
 today = datetime.now(timezone(timedelta(hours=3))).date()
-make(someone("other"), "YABANCI", "5", "gold")  # its missing price and its account must not count here
+MONTHS = "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split()
+last_month = previous_month(today)[0]
+month = f"{MONTHS[last_month.month - 1]} {last_month.year}"
+stranger = someone("other")
+make(stranger, "YABANCI", "5", "gold")  # its missing price, its account and its report must not count here
+generate_report(stranger, period_start=last_month, expected_latest_id=0)
 assert doors(owner) == ["Hesaplar Henüz hesap yok", "Hedefler Etkin hedef yok", "Fiyatlar Fiyat gerekmiyor",
-                        "Geçmiş Henüz kayıt yok", "Bildirimler Yeni bildirim yok"]
+                        "Geçmiş Henüz kayıt yok", f"Raporlar {month} raporu yok", "Bildirimler Yeni bildirim yok"]
 only = make(owner, "Nakit", "10")
 create_goal(owner, name="Tatil", target="5", target_date=today, submission_key=uuid4())
 assert doors(owner)[:4] == ["Hesaplar 1 hesap", "Hedefler 1 etkin hedef", "Fiyatlar Fiyat gerekmiyor", f"Geçmiş Son kayıt: {today}"]
 set_account_archived(owner, account_id=only.pk, expected_version=1, archived=True)
 assert doors(owner)[:4] == ["Hesaplar Etkin hesap yok", "Hedefler 1 etkin hedef", "Fiyatlar Fiyat gerekmiyor", f"Geçmiş Son kayıt: {today}"]
+first = generate_report(owner, period_start=last_month, expected_latest_id=0).report
+generate_report(owner, period_start=last_month, expected_latest_id=first.pk)
+assert doors(owner)[4] == f"Raporlar {month} raporu hazır"
 
 def prices(who):
     return doors(who)[2].removeprefix("Fiyatlar ")
@@ -376,6 +386,7 @@ with CaptureQueriesContext(connection) as queries:
     html, _ = dashboard()
 assert "Bildirimler 1 okunmamış" in words(re.search(r'<ul class="doors">(.*?)</ul>', html, re.S)[1])
 assert sum("django_app_notification" in q["sql"] and "COUNT" in q["sql"] for q in queries) == 1
+assert sum("django_app_monthlyreport" in q["sql"] for q in queries) == 1  # the report door asks once, whether or not there is one
 ''')
 
 

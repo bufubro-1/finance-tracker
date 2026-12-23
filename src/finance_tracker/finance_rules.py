@@ -299,6 +299,12 @@ def recurring_due_dates(after, through, *, weekday=None, month_day=None):
     return out
 
 
+def previous_month(day):
+    """First and last day of the calendar month before the one a local day belongs to (FR-043)."""
+    end = _check_date(day).replace(day=1) - timedelta(days=1)
+    return end.replace(day=1), end
+
+
 def monthly_opportunities(today, deadline):
     """12*(dy)+dm+1 for a deadline that is not before today (BR-009); raises when overdue."""
     if _check_date(deadline) < _check_date(today):

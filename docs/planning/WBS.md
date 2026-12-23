@@ -238,7 +238,7 @@ Total: **328 h**, including M-009's **8+4+4=16 h** from existing packages, the 1
 ### 6.4 — Saved private monthly reports
 
 - **Backlog / effort:** TASK-031; 14 h.
-- **Deliverable / Definition of Done:** Previous local calendar-month report contains available month-end values, reported movements, goal state and dated profile estimates; preserve missing data and source versions. Atomic immutable revisions, owner-only viewing and no automatic AI.
+- **Deliverable / Definition of Done:** Previous local calendar-month report contains available month-end values, reported movements and goal state; preserve missing data and source versions. Atomic immutable revisions, owner-only viewing and no automatic AI.
 - **Dependencies:** TASK-010, TASK-013, TASK-030, TASK-007B; decision gates None.
 - **Evidence:** Applicable requirement/test links in the backlog and RTM; no execution or acceptance claimed.
 

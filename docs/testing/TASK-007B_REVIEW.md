@@ -1,6 +1,6 @@
 # TASK-007B review — Owned export and expanded recovery
 
-Status: **In review. Waiting for the owner's joint review under [DEC-055](../DECISION_LOG.md#dec-055-profile-review-owned-export-monthly-report-and-the-sixth-section); independent technical review Approve in round 2. Not merged, not tagged.**
+Status: **Accepted by the owner on 2026-12-23 in the joint review under [DEC-055](../DECISION_LOG.md#dec-055-profile-review-owned-export-monthly-report-and-the-sixth-section); independent technical review Approve in round 2.**
 
 ## Scope
 
@@ -32,6 +32,7 @@ No schema change and no new dependency.
 | Recovery rehearsal on PostgreSQL | PASSED | Back up, change everything, restore: the export of both seeded Users equals the one before the backup, the old session is dead, the suspended User is suspended again, and neither a recurring flow nor a price round is processed twice. |
 | Recovery time | MEASURED | On the development computer: backup 1.2 s and restore 2.0 s with 226 rows, 1.9 s and 3.7 s with 100,226 rows. Not measured on a Raspberry Pi; the target stays open. |
 | Formula text in a spreadsheet | PASSED | LibreOffice 26.2 with formula evaluation on, split at commas and at semicolons: 13 test names gave formula cells without the protection and none with it. |
+| Browser check | PASSED | Same copy: the ZIP came with its file name and `no-store`. The total and the values of all accounts in the files equal those on the screen. |
 | Mutations by the orchestrator | PASSED | 9 of 12 caught at first. Two test gaps are closed in the fix round; the third changes nothing. |
 
 No existing assertion was weakened. `test_admin.py` gained one route.
@@ -42,10 +43,13 @@ No existing assertion was weakened. `test_admin.py` gained one route.
 |---|---|---|
 | 1 | Independent review | **Fixes required.** One Important finding: a name such as `x;=1+1` could still become a formula when a Turkish Excel opens the file by double click. One Minor: the yes/no cells were not tested. Both fixed. |
 | 2 | Independent review of the fixes | **Approve**. It read back 111,111 generated texts split at semicolons without finding a formula cell, and corrected four sentences in SETUP and this record. |
+| Whole batch | Independent review (Claude Opus) with TASK-030 and TASK-031 | One Important finding in the export: a day without any known value had the total `0.00` instead of an empty cell, and the test hid it. Fixed and approved; see the [TASK-031 record](TASK-031_REVIEW.md#review-rounds). |
 
 ## Limitations
 
-- UC-016 also speaks of choosing groups and a period. The approved plan has one complete ZIP without a choice.
+- UC-016 also speaks of choosing groups and a period. The approved plan has one complete ZIP without a choice. On 2026-12-23 the owner decided to add the choice later, as [TASK-046](../planning/BACKLOG.md#task-046--choice-of-groups-and-period-in-the-export).
 - The files were not opened in Excel.
 - "Paused jobs" is shown only by recurring flows and price rounds. No outbound job exists before TASK-032 and TASK-033.
 - The archive is built in memory, which suits one person's records; a very large history was not measured.
+- Commit `ebe92ec` alone still writes `0.00` for the total of a day without any known value. The fix is in the last commit of the [TASK-031](TASK-031_REVIEW.md) branch, so the three tasks belong in one integration.
+- Older than this batch and unchanged by it: an operator without superuser rights cannot tell PostgreSQL's autovacuum from another session, so a restore can be refused with "Another session is still connected". The check runs before anything is created or changed. This is the likely cause of one failure of `test_limited_operator_long_name_grants_and_settings_survive` in a full run; the test then passed three times alone and in the next full run. The [TASK-029 record](TASK-029_REVIEW.md#limitations) names a second effect of the same cause.

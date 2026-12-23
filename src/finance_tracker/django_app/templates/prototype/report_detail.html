@@ -1,0 +1,88 @@
+{% extends 'prototype/page_band.html' %}
+{# Drawn from the saved report alone; only the list of revisions at the end is live. #}
+{% block title %}{{ report.period_start|date:"F Y" }} raporu{% endblock %}
+{% block heading %}{{ report.period_start|date:"F Y" }} raporu{% endblock %}
+{% block band_text %}
+<p>{{ report.period_start|date:"Y-m-d" }} – {{ report.period_end|date:"Y-m-d" }} · Oluşturma: {{ generated }}</p>
+<p><a class="row-action" href="{% url 'reports' %}">Tüm raporlar</a></p>
+{% endblock %}
+{% block band_side %}
+<dl class="band-figures">
+  <div><dt>{% if is_complete %}Ay sonu toplamı{% else %}Bilinen ara toplam{% endif %}</dt> <dd>{% if subtotal %}{{ currency }} {{ subtotal }}{% else %}Bilinmiyor{% endif %}</dd></div>
+</dl>
+{% endblock %}
+{% block page %}
+{% if created %}<div class="success-state" role="status">Rapor kaydedildi.</div>{% endif %}
+{% if existing %}<div class="success-state" role="status">Bu ay için az önce bir rapor kaydedilmiş; yeni sürüm oluşturulmadı.</div>{% endif %}
+{% if warnings %}
+<section class="stale-note report-warnings" aria-labelledby="warnings-heading">
+  <h2 id="warnings-heading">Dikkat edilecekler</h2>
+  <ul class="holding-list">{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+<div class="page-cols">
+<section class="page-panel" aria-labelledby="wealth-heading">
+  <h2 id="wealth-heading">Ay sonu değeri</h2>
+  {% if lines %}
+  <ul class="report-list">
+    {% for line in lines %}
+    <li>
+      <span>{{ line.account }}</span>
+      <strong>{% if line.value != None %}{{ currency }} {{ line.value }}{% elif line.issue == 'missing_balance' %}Bakiye bilinmiyor{% elif line.issue == 'overflow' %}Sınırın üstünde{% else %}Fiyat yok{% endif %}</strong>
+      {% if line.quantity != None %}<span class="muted">{{ line.quantity }} {{ line.unit }} · kayıt {{ line.observation_date }}{% if line.unit_price != None %} · fiyat {{ line.unit_price }} ({{ line.price_date }}){% endif %}{% if line.stale %} <span class="badge-stale">Eski fiyat</span>{% endif %}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Ay sonunda açık hesap yoktu.</p>
+  {% endif %}
+  <p class="muted">Borçlar dahil değildir. Rapor, iki tarih arasındaki değişimi hesaplamaz.</p>
+  <p><a class="row-action" href="{% url 'history' %}#karsilastirma">Geçmiş'te iki tarihi karşılaştır</a></p>
+</section>
+<section class="page-panel" aria-labelledby="movements-heading">
+  <h2 id="movements-heading">Kaydedilen hareketler</h2>
+  <dl class="goal-facts">
+    <dt>Giren</dt> <dd>{% if inflow != None %}{{ currency }} {{ inflow }}{% else %}Bilinmiyor{% endif %}</dd>
+    <dt>Çıkan</dt> <dd>{% if outflow != None %}{{ currency }} {{ outflow }}{% else %}Bilinmiyor{% endif %}</dd>
+    <dt>Net</dt> <dd>{% if net != None %}{{ currency }} {{ net }}{% else %}Bilinmiyor{% endif %}</dd>
+  </dl>
+  {% if movements %}
+  <ul class="report-list">
+    {% for line in movements %}
+    <li>
+      <span>{{ line.date }} · {{ line.label }}</span>
+      <strong>{% if line.is_internal %}Toplama eklenmez{% elif line.value != None %}{{ currency }} {{ line.value }}{% else %}Bilinmiyor{% endif %}</strong>
+      <span class="muted">{{ line.account }} · {{ line.amount }} {{ line.unit }}{% if line.counter_account %} · karşı hesap {{ line.counter_account }}{% endif %}{% if line.unit_price != None %} · fiyat {{ line.unit_price }} ({{ line.price_date }}){% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>Bu ay için kaydedilen hareket yok.</p>
+  {% endif %}
+  <p class="muted">Yalnızca uygulamaya kaydedilen hareketlerdir; ayın bütün giriş ve çıkışları olmayabilir.</p>
+</section>
+<section class="page-panel" aria-labelledby="goals-heading">
+  <h2 id="goals-heading">Hedefler</h2>
+  <p class="muted">Ay sonunu değil, raporun oluşturulduğu anı gösterir ({{ generated }}).</p>
+  {% if goals %}
+  <ul class="report-list">{% include 'prototype/report_goal.html' with goal=goals.0 %}</ul>
+  {% if goals|length > 1 %}
+  <details class="overview-table">
+    <summary>Diğer hedefler ({{ goals|length|add:"-1" }})</summary>
+    <ul class="report-list">{% for goal in goals|slice:"1:" %}{% include 'prototype/report_goal.html' %}{% endfor %}</ul>
+  </details>
+  {% endif %}
+  {% else %}
+  <p>Etkin hedef yok.</p>
+  {% endif %}
+</section>
+<section class="page-panel" aria-labelledby="revisions-heading">
+  <h2 id="revisions-heading">Sürümler</h2>
+  <ul class="report-list">
+    {% for revision in revisions %}
+    <li>{% if revision.is_shown %}<span>Sürüm {{ revision.number }} (bu sayfa)</span>{% else %}<a class="row-action" href="{% url 'report_detail' revision.id %}">Sürüm {{ revision.number }}</a>{% endif %} <span class="muted">{{ revision.generated }}{% if forloop.first %} · en yeni{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+</div>
+{% endblock %}

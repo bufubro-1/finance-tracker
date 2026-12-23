@@ -300,7 +300,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-030 — Optional profile and review dates
 
-- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.27.0`). See the [TASK-030 review](../testing/TASK-030_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.27.0`); integration evidence follows the merge. See the [TASK-030 review](../testing/TASK-030_REVIEW.md).
 - **WBS / estimate:** 4.5 / 8 h, focused tests and notes included.
 - **Dependencies:** TASK-025B, TASK-003.
 - **Related requirements:** FR-040, FR-050; applicable tests in RTM.
@@ -309,7 +309,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-007B — Owned export and expanded recovery
 
-- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.28.0`). See the [TASK-007B review](../testing/TASK-007B_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.28.0`); integration evidence follows the merge. See the [TASK-007B review](../testing/TASK-007B_REVIEW.md).
 - **WBS / estimate:** 2.4.2 / 6 h, focused tests and notes included.
 - **Dependencies:** TASK-007A, TASK-010, TASK-029, TASK-030.
 - **Related requirements:** FR-029, FR-030, FR-031, NFR-011; applicable tests in RTM.
@@ -318,12 +318,21 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-031 — Saved private monthly reports
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.29.0`); integration evidence follows the merge. See the [TASK-031 review](../testing/TASK-031_REVIEW.md).
 - **WBS / estimate:** 6.4 / 14 h, focused tests and notes included.
 - **Dependencies:** TASK-010, TASK-013, TASK-030, TASK-007B.
 - **Related requirements:** FR-043, FR-044, FR-050; applicable tests in RTM.
-- **Acceptance criteria:** Previous local calendar-month report contains available month-end values, reported movements, goal state and dated profile estimates; preserve missing data and source versions. Atomic immutable revisions, owner-only viewing and no automatic AI.
+- **Acceptance criteria:** Previous local calendar-month report contains available month-end values, reported movements and goal state; preserve missing data and source versions. Atomic immutable revisions, owner-only viewing and no automatic AI.
 - **Decision gates:** None.
+
+### TASK-046 — Choice of groups and period in the export
+
+- **Type / priority / status:** Executable leaf / Must / Not Started. Added by the owner's decision of 2026-12-23 in [DEC-055](../DECISION_LOG.md#dec-055-profile-review-owned-export-monthly-report-and-the-sixth-section).
+- **WBS / estimate:** 2.4.3 / 4 h proposed, focused tests and notes included. Outside the 328-hour baseline until the owner confirms it.
+- **Dependencies:** TASK-007B, TASK-031.
+- **Related requirements:** FR-031, UC-016; applicable tests in RTM.
+- **Acceptance criteria:** Before the download the User can choose record groups and a period; the complete download of TASK-007B stays possible; the choice keeps owner isolation, exact values, formula neutralization and one consistent read.
+- **Decision gates:** At preparation the owner decides which groups there are and which date of a record the period uses.
 
 ### TASK-032 — Monthly reporting scheduler
 

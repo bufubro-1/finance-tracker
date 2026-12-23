@@ -1,0 +1,5 @@
+<li class="report-goal">
+  <h3>{{ goal.name }}{% if goal.overdue %} <span class="badge-stale">Süresi geçti</span>{% endif %}</h3>
+  <p class="muted">Hedef {{ currency }} {{ goal.target }} · Son tarih: {{ goal.target_date }}</p>
+  {% if goal.progress.linked %}{% include 'prototype/goal_card.html' with progress_only=True %}{% else %}<p>Bağlı hesap yok.</p>{% endif %}
+</li>

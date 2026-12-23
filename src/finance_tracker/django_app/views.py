@@ -1,6 +1,7 @@
 """Invitation, recovery, onboarding and synthetic account pages; owner context comes from the session."""
 
 from datetime import date
+import re
 from urllib.parse import urlencode
 from uuid import uuid4
 
@@ -14,7 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from finance_tracker.finance_rules import PROFILE_REVIEW_DAYS
+from finance_tracker.finance_rules import PROFILE_REVIEW_DAYS, previous_month
 
 from .account_rules import (
     ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, PROTOTYPE_SCALE, SUPPORTED_CURRENCIES,
@@ -22,12 +23,11 @@ from .account_rules import (
 )
 from .exports import export_archive
 from .financial_profile import (
-    INVALID_PROFILE_MESSAGE, UNSUPPORTED_CURRENCY_MESSAGE, confirm_profile as confirm_profile_service,
-    profile_summary, save_profile as save_profile_service,
+    UNSUPPORTED_CURRENCY_MESSAGE, profile_summary, save_profile as save_profile_service,
 )
 from .forms import (
     AccountArchiveForm, AccountCreationForm, AccountRenameForm, GoalAccountsForm, GoalCloseForm, GoalForm,
-    MoneyFlowForm, MoneyFlowUndoForm, OnboardingForm, PriceForm, ProfileConfirmForm, ProfileForm,
+    MoneyFlowForm, MoneyFlowUndoForm, OnboardingForm, PriceForm, ProfileForm,
     RecurringFlowForm, RecurringFlowStopForm,
 )
 from .goals import (
@@ -38,6 +38,7 @@ from .identity import services as identity
 from .identity.forms import InvitationForm, NewPasswordForm, VerifiedPasswordResetForm
 from .mfa_views import start_pending
 from .models import Account, Goal, RecurringFlow, SavingsMovement, UserSettings
+from .reports import generate_report, has_report, report_detail as report_detail_service, report_list
 from .services import (
     EXCESS_WITHDRAWAL_MESSAGE, CreationError, CurrencyLockedError, UpdateError,
     _amount_to_minor, _priceable_assets, _signed_minor, _supported_currency, account_detail_summary, account_history, account_recurring_flows,
@@ -191,6 +192,7 @@ def dashboard(request):
     cards = {card["id"]: card for card in overview["accounts"]}
     largest = sorted(overview["account_slices"], key=lambda item: item["minor"], reverse=True)[:HUB_ACCOUNTS]
     goals = goal_list(request.user, overview=overview)
+    report_month, _ = previous_month(overview["today"])
     return render(request, "prototype/dashboard.html", {
         "active_page": "dashboard", "history": wealth_chart(request.user),
         "goals": goals, "nearest_goals": goals["active"][:HUB_GOALS], **overview,
@@ -198,6 +200,7 @@ def dashboard(request):
         "largest_accounts": [item | {"unit_balance": cards[item["id"]]["unit_balance"]} for item in largest],
         "unvalued_count": len(cards) - len(overview["account_slices"]),
         "needs_prices": any(not card["is_reporting"] for card in cards.values()),
+        "report_month": report_month, "has_report": has_report(request.user, report_month),
     })
 
 
@@ -780,6 +783,50 @@ def confirm_interval(request):
     return redirect(f"{reverse('history')}?{query}#karsilastirma")
 
 
+def _render_reports(request, *, error=None, status=200):
+    # No prepare_read, here and on the report: neither page shows a current balance or price.
+    return render(request, "prototype/reports.html", {
+        "active_page": "reports", "error": error, **report_list(request.user, clock=utc_now),
+    }, status=status)
+
+
+@never_cache
+@require_safe
+@login_required
+def reports(request):
+    return _render_reports(request)
+
+
+@never_cache
+@login_required
+@require_POST
+def create_report(request):
+    require_owner(request.user)
+    shown_id = request.POST.get("expected_latest_id", "")
+    try:
+        result = generate_report(
+            request.user, period_start=_posted_date(request.POST.get("period_start", "")),
+            expected_latest_id=int(shown_id) if re.fullmatch(r"[0-9]{1,19}", shown_id) else None, clock=utc_now,
+        )
+    except UpdateError as error:
+        return _render_reports(request, error=str(error), status=503 if error.code == "busy" else 200)
+    return redirect(f"{reverse('report_detail', args=[result.report.pk])}?{'created' if result.created else 'existing'}=1")
+
+
+@never_cache
+@require_safe
+@login_required
+def report_detail(request, pk):
+    try:
+        detail = report_detail_service(request.user, pk)
+    except UpdateError:
+        raise Http404 from None
+    return render(request, "prototype/report_detail.html", {
+        "active_page": "reports", **detail,
+        "created": request.GET.get("created") == "1", "existing": request.GET.get("existing") == "1",
+    })
+
+
 @never_cache
 @require_safe
 @login_required
@@ -914,7 +961,7 @@ def close_goal(request, pk):
     return redirect(f"{reverse('goals')}?closed=1")
 
 
-def _render_profile(request, *, form=None, confirm_error=None, reopen=False, export_error=None):
+def _render_profile(request, *, form=None, reopen=False, export_error=None):
     preferences = UserSettings.objects.filter(owner=request.user).first()
     currency = _supported_currency(preferences)
     # No prepare_read: the page shows no balance, price or history.
@@ -934,11 +981,9 @@ def _render_profile(request, *, form=None, confirm_error=None, reopen=False, exp
             "income": (income or "").replace(",", ""), "expenses": (expenses or "").replace(",", ""),
             "expected_version": summary.get("version", 0),
         }),
-        "confirm_error": confirm_error,
         "refused": UNSUPPORTED_CURRENCY_MESSAGE if request.method == "POST" and currency is None else None,
         "reopen": reopen,
         "saved": request.method == "GET" and request.GET.get("saved") == "1",
-        "reviewed": request.method == "GET" and request.GET.get("reviewed") == "1",
         "export_error": export_error,
     }, status=503 if export_error else 200)
 
@@ -963,21 +1008,6 @@ def profile(request):
         else:
             return redirect(f"{reverse('profile')}?saved=1")
     return _render_profile(request, form=form, reopen=reopen)
-
-
-@never_cache
-@login_required
-@require_POST
-def confirm_profile(request):
-    require_owner(request.user)
-    form = ProfileConfirmForm(request.POST)
-    if not form.is_valid():
-        return _render_profile(request, confirm_error=INVALID_PROFILE_MESSAGE)
-    try:
-        confirm_profile_service(request.user, expected_version=form.cleaned_data["expected_version"])
-    except UpdateError as error:
-        return _render_profile(request, confirm_error=str(error), reopen=error.code == "stale")
-    return redirect(f"{reverse('profile')}?reviewed=1")
 
 
 @never_cache

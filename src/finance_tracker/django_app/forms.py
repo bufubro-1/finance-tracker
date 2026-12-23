@@ -386,10 +386,6 @@ class ProfileForm(forms.Form):
         return self._estimate("expenses")
 
 
-class ProfileConfirmForm(forms.Form):
-    expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
-
-
 class PriceForm(forms.Form):
     effective_date = forms.DateField(
         label="Fiyat tarihi",

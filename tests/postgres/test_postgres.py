@@ -1672,9 +1672,8 @@ raw_fails("append-only", "DELETE FROM django_app_goalaccountlink")
 
 def test_profile_postgres_integrity_concurrency_and_migration_0015(migrated, run_pg):
     run_pg(migrated, RACE + r'''
-from datetime import timedelta
 from django.core.management import call_command
-from finance_tracker.django_app.financial_profile import confirm_profile, save_profile
+from finance_tracker.django_app.financial_profile import save_profile
 from finance_tracker.django_app.models import FinancialProfile
 a, b = user("a"), user("b"); account(a); account(b)
 def save(income="100.00", version=0, owner=a):
@@ -1686,12 +1685,13 @@ out = race([save] * 6)
 assert codes(out) == ["saved"] * 6 and [(p.owner_id, p.income_minor, p.version) for p in FinancialProfile.objects.all()] == [(a.pk, 10000, 1)], out
 out = race([lambda: save("1.00", owner=b), lambda: save("2.00", owner=b)])
 assert codes(out) == ["saved", "stale"] and FinancialProfile.objects.filter(owner=b).count() == 1, out
-# The same for a later save, for a double confirm, and for a confirm that races a save of other values.
+# The same for a later save, also when it repeats the saved values.
 out = race([lambda: save("3.00", 1), lambda: save("4.00", 1)])
 assert codes(out) == ["saved", "stale"] and FinancialProfile.objects.get(owner=a).version == 2, out
-out = race([lambda: confirm_profile(a, expected_version=2, clock=lambda: NOW + timedelta(days=1))] * 4)
+same = str(FinancialProfile.objects.get(owner=a).income_minor // 100)
+out = race([lambda: save(same, 2)] * 4)
 assert codes(out) == ["saved"] * 4 and FinancialProfile.objects.get(owner=a).version == 3, out
-out = race([lambda: confirm_profile(a, expected_version=3, clock=lambda: NOW + timedelta(days=2)), lambda: save("5.00", 3)])
+out = race([lambda: save(same, 3), lambda: save("5.00", 3)])
 assert codes(out) == ["saved", "stale"] and FinancialProfile.objects.get(owner=a).version == 4, out
 
 # A save that waits for another one sees its version afterwards, so no update is lost.
@@ -1719,4 +1719,120 @@ assert "django_app_financialprofile" not in connection.introspection.table_names
 call_command("migrate", interactive=False, verbosity=0)
 assert FinancialProfile.objects.count() == 0 and list(Account.objects.order_by("pk").values()) == before
 assert save().version == 1
+''')
+
+
+REPORT = SNAPSHOT + r'''
+from finance_tracker.django_app.goals import create_goal, set_goal_accounts
+from finance_tracker.django_app.models import MonthlyReport
+from finance_tracker.django_app.reports import ReportResult, generate_report
+later = lambda: datetime(2027, 1, 20, 12, 0, tzinfo=timezone.utc)
+DECEMBER, DECEMBER_END = date(2026, 12, 1), date(2026, 12, 31)
+def make(owner, expected=0):
+    return generate_report(owner, period_start=DECEMBER, expected_latest_id=expected, clock=later)
+def values(owner):
+    return [r.payload["wealth"]["subtotal_minor"] for r in MonthlyReport.objects.filter(owner=owner).order_by("pk")]
+'''
+
+
+def test_a_commit_between_two_queries_of_a_report_cannot_mix_versions(migrated, run_pg):
+    run_pg(migrated, REPORT + r'''
+def report_with_a_commit_inside(name, isolation):
+    """Another session corrects the price of the month after the report read it for the value and before it reads the goal."""
+    owner, cash, euro, eur = wealth(name)
+    goal = create_goal(owner, name="Tatil", target="1000.00", target_date=date(2027, 6, 1), submission_key=uuid4(), clock=clock).goal
+    set_goal_accounts(owner, goal_id=goal.pk, expected_version=1, account_ids=[cash.pk, euro.pk], clock=clock)
+    capture_snapshots(owner, clock=clock); capture_snapshots(owner, clock=later)  # so that the report has no point to save
+    fired, inside = [], []
+    def reprice():
+        latest = PriceObservation.objects.get(asset=eur).pk
+        return record_price(owner, asset_id=eur.pk, expected_latest_id=latest, unit_price="46", effective_date=TODAY,
+                            submission_key=uuid4(), clock=clock)
+    def between(execute, sql, params, many, context):
+        if sql.startswith("SET TRANSACTION"):
+            inside.append(1)
+            sql = sql.replace("REPEATABLE READ", isolation)
+        elif 'FROM "django_app_savingsmovement"' in sql and len(inside) == 2 and not fired:  # the capture was the first one
+            thread, box = in_thread(reprice)
+            thread.join(30)
+            fired.append(box["value"])
+        return execute(sql, params, many, context)
+    with connection.execute_wrapper(between):
+        result = make(owner)
+    assert result.created and len(fired) == 1 and not isinstance(fired[0], Exception), fired
+    payload = MonthlyReport.objects.get(owner=owner).payload
+    return owner, result.report.pk, (payload["wealth"]["subtotal_minor"], payload["goals"][0]["progress"]["known"])
+owner, first, seen = report_with_a_commit_inside("a", "REPEATABLE READ")
+assert seen == (55000, "550.00"), seen
+assert make(owner, first).created and values(owner) == [55000, 56000]  # 100 + 10 x 46, and the first one is as it was
+# The same steps with the default isolation save a value and a goal that never belonged together.
+assert report_with_a_commit_inside("b", "READ COMMITTED")[2] == (55000, "560.00")
+''')
+
+
+def test_two_concurrent_reports_leave_one_revision(migrated, run_pg):
+    run_pg(migrated, REPORT + r'''
+owner, *_ = wealth("a")
+def both(expected):
+    """Both requests have looked for a newer revision and built their report before either one inserts."""
+    ready, inserts = threading.Barrier(2, timeout=30), []
+    def meet(execute, sql, params, many, context):
+        if sql.startswith('INSERT INTO "django_app_monthlyreport"'):
+            inserts.append(1)
+            ready.wait()
+        return execute(sql, params, many, context)
+    def job():
+        with connection.execute_wrapper(meet):
+            return make(owner, expected)
+    out = race([job, job])
+    assert all(isinstance(r, ReportResult) for r in out) and len(inserts) == 2, out
+    assert sorted(r.created for r in out) == [False, True] and out[0].report.pk == out[1].report.pk
+    return out[0].report
+first = both(0)
+assert first.supersedes_id is None and MonthlyReport.objects.count() == 1
+second = both(first.pk)
+assert second.supersedes_id == first.pk and MonthlyReport.objects.count() == 2
+# Six clicks at once, without any help with the timing.
+out = race([lambda: make(owner, second.pk)] * 6)
+assert sorted(r.created for r in out) == [False] * 5 + [True] and len({r.report.pk for r in out}) == 1 and MonthlyReport.objects.count() == 3, out
+def nested():
+    with transaction.atomic():
+        make(owner)
+rejects(nested, RuntimeError)
+''')
+
+
+def test_reports_are_append_only_same_owner_and_migration_0016_reapplies(migrated, run_pg):
+    run_pg(migrated, REPORT + r'''
+from django.core.management import call_command
+owner, *_ = wealth("a"); other, *_ = wealth("b")
+for who in (owner, other):
+    capture_snapshots(who, clock=clock)
+first = make(owner).report; second = make(owner, first.pk).report; theirs = make(other).report
+point = WealthSnapshot.objects.get(owner=owner, as_of_date=DECEMBER_END)
+assert first.wealth_snapshot_id == second.wealth_snapshot_id == point.pk
+for statement in ("UPDATE django_app_monthlyreport SET id = id", "DELETE FROM django_app_monthlyreport", "TRUNCATE django_app_monthlyreport CASCADE"):
+    raw_fails("append-only", statement)
+COLUMNS = ("owner_id", "period_start", "period_end", "generated_at", "currency", "minor_unit_scale", "calculation_version", "wealth_snapshot_id", "supersedes_id", "payload")
+def copy(source, **changes):
+    return ("INSERT INTO django_app_monthlyreport (%s) SELECT %s FROM django_app_monthlyreport WHERE id=%%s" % (
+        ", ".join(COLUMNS), ", ".join("%s" if name in changes else name for name in COLUMNS)),
+        [changes[name] for name in COLUMNS if name in changes] + [source.pk])
+raw_fails("report_one_root_per_period", *copy(first))
+raw_fails("supersedes_id", *copy(second))  # the first revision has a successor already
+raw_fails("report_supersedes_same_chain", *copy(first, supersedes_id=theirs.pk))
+raw_fails("report_supersedes_same_chain", *copy(first, supersedes_id=second.pk, period_start=date(2026, 12, 2)))
+raw_fails("report_snapshot_same_owner_and_day", *copy(first, supersedes_id=second.pk, wealth_snapshot_id=theirs.wealth_snapshot_id))
+raw_fails("report_snapshot_same_owner_and_day", *copy(first, supersedes_id=second.pk, wealth_snapshot_id=WealthSnapshot.objects.get(owner=owner, as_of_date=TODAY).pk))
+raw_fails("report_period_order", *copy(first, supersedes_id=second.pk, period_end=DECEMBER, wealth_snapshot_id=None))
+raw_fails("report_supersedes_older", "INSERT INTO django_app_monthlyreport (id, %s) SELECT 1000, %s FROM django_app_monthlyreport WHERE id=%%s" % (
+    ", ".join(COLUMNS), ", ".join("1000" if name == "supersedes_id" else name for name in COLUMNS)), [first.pk])
+
+KEPT = (Account, BalanceObservation, HoldingObservation, PriceObservation, WealthSnapshot, SnapshotLine)
+before = [list(model.objects.order_by("pk").values()) for model in KEPT]
+call_command("migrate", "django_app", "0015", interactive=False, verbosity=0)
+assert "django_app_monthlyreport" not in connection.introspection.table_names()
+call_command("migrate", interactive=False, verbosity=0)
+assert MonthlyReport.objects.count() == 0 and [list(model.objects.order_by("pk").values()) for model in KEPT] == before
+assert make(owner).created; raw_fails("append-only", "DELETE FROM django_app_monthlyreport")
 ''')

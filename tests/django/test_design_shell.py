@@ -25,7 +25,7 @@ def test_every_page_loads_only_same_origin_assets(run_django, migrated_prototype
 import re
 anonymous_client = Client(HTTP_HOST="127.0.0.1")
 pages = [(anonymous_client, p) for p in ("/login/", "/password_reset/", "/missing/")] + [
-    (as_member, p) for p in ("/", "/baslangic/", "/accounts/", "/accounts/create/", "/bildirimler/", "/fiyatlar/", "/profil/")] + [
+    (as_member, p) for p in ("/", "/baslangic/", "/accounts/", "/accounts/create/", "/bildirimler/", "/fiyatlar/", "/profil/", "/raporlar/")] + [
     (as_admin, reverse(n)) for n in ("admin_members", "admin_invitations", "admin_health", "admin_keys")]
 seen = 0
 for client, path in pages:
@@ -50,12 +50,12 @@ def nav_links(html):
 def one_nav(html):
     assert html.count("<nav") == 1 and html.count('aria-current="page"') == 1, html.count("<nav")
     return nav_links(html)
-USER_LINKS = ["/", "/accounts/", "/hedefler/", "/fiyatlar/", "/gecmis/", "/accounts/create/", "/bildirimler/"]
+USER_LINKS = ["/", "/accounts/", "/hedefler/", "/fiyatlar/", "/gecmis/", "/raporlar/", "/accounts/create/", "/bildirimler/"]
 for path in USER_LINKS:
     html = as_member.get(path).content.decode()
     assert one_nav(html) == USER_LINKS, path
     names = re.findall(r"<span>([^<]*)</span>", re.search(r"<nav.*?</nav>", html, re.S)[0])
-    assert names == ["Ana ekran", "Hesaplar", "Hedefler", "Fiyatlar", "Geçmiş", "Hesap ekle", "Bildirimler"], path
+    assert names == ["Ana ekran", "Hesaplar", "Hedefler", "Fiyatlar", "Geçmiş", "Raporlar", "Hesap ekle", "Bildirimler"], path
     assert re.findall(r'<a href="([^"]*)" aria-current="page"', html) == [path], path
     assert '<nav class="app-nav" aria-label="Ana gezinme">' in html and "user-shell" in html
     assert "/yonetim/" not in html, path
@@ -124,6 +124,11 @@ close_goal(owner, goal_id=done.pk, expected_version=1)
 due = TODAY + timedelta(days=1)
 flow_row = create_recurring_flow(owner, account_id=main.pk, name="Maaş", direction="add", amount="5.00",
     weekday=due.isoweekday(), month_day=None, start_date=due, submission_key=uuid4()).flow
+from django.utils.formats import date_format
+from finance_tracker.finance_rules import previous_month
+from finance_tracker.django_app.reports import generate_report
+report = generate_report(owner, period_start=previous_month(TODAY)[0], expected_latest_id=0).report
+report_title = f"{date_format(report.period_start, 'F Y')} raporu"
 for path, section, title in (
         ("/accounts/", "accounts", "Hesaplar"), ("/accounts/create/", "accounts", "Hesap oluştur"),
         (f"/accounts/{main.pk}/", "accounts", "<b>Ana</b>"), (f"/accounts/{stored.pk}/", "accounts", "Depo"),
@@ -132,6 +137,7 @@ for path, section, title in (
         ("/hedefler/", "goals", "Hedefler"), (reverse("create_goal"), "goals", "Hedef oluştur"),
         (f"/hedefler/{item.pk}/", "goals", "<i>Ev</i>"), (f"/hedefler/{done.pk}/", "goals", "Eski"),
         ("/fiyatlar/", "prices", "Fiyatlar"), ("/gecmis/", "history", "Geçmiş"),
+        ("/raporlar/", "reports", "Raporlar"), (f"/raporlar/{report.pk}/", "reports", report_title),
         ("/bildirimler/", "notifications", "Bildirimler"), ("/profil/", "profile", "Profil")):
     check(path, section, title)
 assert band(page(f"/accounts/{main.pk}/"))[1] == [("Bakiye", "USD 1,000.00")]
