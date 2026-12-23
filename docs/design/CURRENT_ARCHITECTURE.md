@@ -15,6 +15,7 @@ The owner-accepted M-009 path is a local, server-rendered Django application usi
 | `django_app/services.py` | Owner checks, atomic account creation and opening, replay protection, and account-card and subtotal queries |
 | `django_app/goals.py` | Owner-scoped goals: create, edit, link accounts, close, and list with progress. It uses `services.py`, never the reverse |
 | `django_app/financial_profile.py` | Optional monthly income and expense estimates with an explicit review date. No other calculation reads them |
+| `django_app/exports.py` | A User's own records as one ZIP of CSV files, built in memory from one committed state. It lists every exported model and column, and every model left out with a reason |
 | `django_app/models.py` and migrations | User settings, owned accounts, and opening observations via the ORM |
 | `django_app/configuration.py`, `settings_release.py` | Redacted input validation, supported secret files, and separate release settings selecting the PostgreSQL backend |
 | `django_app/recovery.py`, `management/commands/` | Operator-only encrypted PostgreSQL backup, validated restore, database swap and undo (TASK-007A); no web route |

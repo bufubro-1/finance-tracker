@@ -57,6 +57,7 @@ urlpatterns = [
     path("hedefler/<int:pk>/kapat/", views.close_goal, name="close_goal"),
     path("profil/", views.profile, name="profile"),
     path("profil/onay/", views.confirm_profile, name="confirm_profile"),
+    path("profil/disa-aktar/", views.export_data, name="export_data"),
     path("yonetim/", admin_views.members, name="admin_members"),
     path("yonetim/uyeler/<int:pk>/askiya-al/", admin_views.suspend, name="admin_suspend"),
     path("yonetim/uyeler/<int:pk>/etkinlestir/", admin_views.reactivate, name="admin_reactivate"),

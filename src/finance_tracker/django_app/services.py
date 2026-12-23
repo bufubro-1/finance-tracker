@@ -2,6 +2,7 @@
 
 from calendar import monthrange
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, localcontext
@@ -2611,19 +2612,27 @@ def _lost_race(error):
         text in str(error).lower() for text in (f"unique constraint failed: {table}.", "locked"))
 
 
+@contextmanager
+def coherent_read():
+    """Must run outside a transaction: on PostgreSQL its own one reads a single committed state (REPEATABLE READ),
+    so a write between two of its queries cannot mix versions. SQLite gives that to every transaction.
+    """
+    with transaction.atomic(durable=True):
+        if connection.vendor == "postgresql":
+            with connection.cursor() as cursor:
+                cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        yield
+
+
 def capture_snapshots(owner, *, clock=utc_now):
     """FR-015 / FR-044: save the points that are due; a lost race or a busy database leaves them to the next read.
 
-    Must run outside a transaction: on PostgreSQL its own one reads a single committed state (REPEATABLE READ),
-    so a write between two of its queries cannot mix versions. SQLite gives that to every transaction.
+    Must run outside a transaction, see coherent_read.
     """
     require_owner(owner)
     instant = _aware_utc(clock)
     try:
-        with transaction.atomic(durable=True):
-            if connection.vendor == "postgresql":
-                with connection.cursor() as cursor:
-                    cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        with coherent_read():
             preferences = UserSettings.objects.filter(owner=owner).first()
             if _supported_currency(preferences) is None:
                 return

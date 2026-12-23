@@ -1398,6 +1398,43 @@ assert subtotals(owner) == [(TODAY, 55000), (TODAY, 56000)]  # 100 + 10 x 46
 ''')
 
 
+def test_a_commit_between_two_files_of_an_export_cannot_mix_versions(migrated, run_pg):
+    run_pg(migrated, SNAPSHOT + r'''
+import csv, io, zipfile
+from finance_tracker.django_app.exports import export_archive
+def export_with_a_commit_inside(name, isolation):
+    """One commit moves 50 TRY into 1 EUR after the export read the cash and before it reads the holdings."""
+    owner, cash, euro, eur = wealth(name)
+    fired = []
+    def exchange():
+        return record_balance_update(owner, changes=[
+            BalanceChange(cash.pk, 1, "50.00", TODAY, "Düzeltme"),
+            BalanceChange(euro.pk, 1, None, TODAY, "Düzeltme", (HoldingChange(eur.pk, "11"),)),
+        ], submission_key=uuid4(), clock=clock)
+    def between(execute, sql, params, many, context):
+        if sql.startswith("SET TRANSACTION"):
+            sql = sql.replace("REPEATABLE READ", isolation)
+        elif 'FROM "django_app_holdingobservation"' in sql and not fired:
+            thread, box = in_thread(exchange)
+            thread.join(30)
+            fired.append(box["value"])
+        return execute(sql, params, many, context)
+    with connection.execute_wrapper(between):
+        first = exported(owner)
+    assert len(fired) == 1 and not isinstance(fired[0], Exception), fired
+    return first, exported(owner)
+def exported(owner):
+    with zipfile.ZipFile(io.BytesIO(export_archive(owner, clock=clock))) as bundle:
+        return [[(row[column], row["durum"]) for row in csv.DictReader(io.StringIO(bundle.read(name).decode("utf-8-sig"), newline=""))]
+                for name, column in (("bakiyeler.csv", "tutar"), ("miktarlar.csv", "miktar"))]
+OLD = [[("100.00", "gecerli")], [("10", "gecerli")]]
+NEW = [[("100.00", "eski_surum"), ("50.00", "gecerli")], [("10", "eski_surum"), ("11", "gecerli")]]
+assert export_with_a_commit_inside("a", "REPEATABLE READ") == (OLD, NEW)
+# The same steps with the default isolation give files that never belonged together.
+assert export_with_a_commit_inside("b", "READ COMMITTED") == ([OLD[0], NEW[1]], NEW)
+''')
+
+
 def test_two_concurrent_captures_leave_one_point(migrated, run_pg):
     run_pg(migrated, SNAPSHOT + r'''
 owner, cash, *_ = wealth("a")

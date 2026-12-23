@@ -55,7 +55,7 @@ FINANCIAL = {
     "notifications", "mark_notifications_read", "mark_notification_read",
     "prices", "record_price", "refresh_prices", "history", "confirm_interval",
     "goals", "create_goal", "goal_detail", "close_goal", "set_goal_accounts",
-    "profile", "confirm_profile",
+    "profile", "confirm_profile", "export_data",
 }
 ADMIN = {"admin_members", "admin_suspend", "admin_reactivate", "admin_invitations",
          "admin_revoke", "admin_health", "admin_keys", "admin_step_up", "admin_remove_key"}

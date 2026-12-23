@@ -309,7 +309,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-007B — Owned export and expanded recovery
 
-- **Type / priority / status:** Executable leaf / Must / In Progress (planned `v0.28.0`).
+- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.28.0`). See the [TASK-007B review](../testing/TASK-007B_REVIEW.md).
 - **WBS / estimate:** 2.4.2 / 6 h, focused tests and notes included.
 - **Dependencies:** TASK-007A, TASK-010, TASK-029, TASK-030.
 - **Related requirements:** FR-029, FR-030, FR-031, NFR-011; applicable tests in RTM.

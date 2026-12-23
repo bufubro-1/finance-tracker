@@ -1,4 +1,4 @@
-"""TASK-007A: encrypted backup, validated restore and undo (TC-029/030/034/046, recovery part of TC-068)."""
+"""TASK-007A and TASK-007B: encrypted backup, validated restore and undo (TC-029/030/034/046, recovery part of TC-068)."""
 
 import pytest
 
@@ -14,7 +14,7 @@ from django.core.management import call_command, CommandError
 from finance_tracker.django_app import recovery
 from finance_tracker.django_app.financial_profile import save_profile
 from finance_tracker.django_app.goals import create_goal, set_goal_accounts
-from finance_tracker.django_app.identity.models import AdminEnrollmentCode, Invitation
+from finance_tracker.django_app.identity.models import AdminCredential, AdminEnrollmentCode, Invitation
 from finance_tracker.django_app.models import (
     Asset, FinancialProfile, GoalAccountLink, MovementConfirmation, Notification, PriceObservation, RecurringOccurrence, SavingsMovement,
     SnapshotLine, WealthSnapshot)
@@ -24,6 +24,7 @@ from finance_tracker.django_app.services import (
     resolve_due_occurrences)
 
 PASS = "synthetic-backup-passphrase-7A"
+LOGIN = secrets.token_urlsafe(24)
 DB = connection.settings_dict
 LIVE = DB["NAME"]
 T0 = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)  # a Sunday
@@ -53,7 +54,8 @@ def restore(path, seconds=100, **kw):
     return restore_backup(path, passphrase=PASS, clock=at(0, seconds), **kw)
 def seed():
     """Two owners with cash, gold, prices, movements, one posted recurring flow and its notification,
-    two saved points of wealth with a confirmed interval between them, one goal with a linked account and a profile."""
+    two saved points of wealth with a confirmed interval between them, one goal with a linked account and a profile.
+    Beside them a suspended User and an Admin with one security key."""
     owners = [user("a"), user("b")]
     for n, owner in enumerate(owners):
         set_reporting_currency(owner, "USD")
@@ -80,6 +82,9 @@ def seed():
     assert (WealthSnapshot.objects.count(), SnapshotLine.objects.count(), MovementConfirmation.objects.count()) == (4, 8, 2)
     assert GoalAccountLink.objects.filter(released_at=None).count() == FinancialProfile.objects.count() == 2
     assert Notification.objects.count() == 2 and SavingsMovement.objects.count() == 4
+    User.objects.create_user("suspended@example.invalid", LOGIN, is_active=False, email_verified=True)
+    admin = User.objects.create_user("admin@example.invalid", LOGIN, is_staff=True)
+    AdminCredential.objects.create(user=admin, credential_id="synthetic-key", public_key=b"x", created_at=T0)
     connections.close_all()
     return owners
 ACCESS = {"django_session", "identity_adminenrollmentcode", "identity_invitation"}
@@ -580,6 +585,99 @@ assert len(resolve_due_occurrences(owners[0], clock=next_week)) == 1
 assert resolve_due_occurrences(owners[0], clock=next_week) == []
 assert due() == ["2026-12-21", "2026-12-28"]
 assert sorted(m - n for (_, m), (_, n) in zip(totals(owners, next_week)[0], balance) if n is not None) == [0, 2500], balance
+''')
+
+
+def test_rehearsal_brings_back_what_each_user_sees_and_no_old_access(recover):
+    recover(r'''
+import zipfile
+from django.test import Client
+from finance_tracker.django_app.exports import EXPORTS, export_archive
+from finance_tracker.django_app.financial_profile import profile_summary
+from finance_tracker.django_app.goals import close_goal, goal_list
+from finance_tracker.django_app.services import snapshot_history
+owners = seed()
+def files(owner):
+    with zipfile.ZipFile(io.BytesIO(export_archive(owner, clock=at()))) as bundle:
+        return {name: bundle.read(name) for name in bundle.namelist()}
+def seen():
+    """Every exported record of both owners, and the figures their pages calculate from them."""
+    result = [(files(o), goal_list(o, overview=recorded_accounts(o, clock=at())), profile_summary(o, today=T1.date()),
+               snapshot_history(o)) for o in owners]
+    connections.close_all()
+    return result
+def signed_in(who):
+    c = Client(HTTP_HOST="127.0.0.1"); c.force_login(who); return c
+def may_sign_in(email):
+    result = Client(HTTP_HOST="127.0.0.1").login(username=email, password=LOGIN)
+    connections.close_all()
+    return result
+old = signed_in(owners[0])
+assert old.get("/profil/").status_code == 200
+saved = seen()
+assert all(len(text.splitlines()) > 1 for exported, *_ in saved for text in exported.values()) and len(saved[0][0]) == len(EXPORTS)
+assert saved[0][0] != saved[1][0] and not may_sign_in("suspended@example.invalid")
+path = backup()
+
+# Everything the backup holds changes afterwards.
+for owner in owners:
+    save_profile(owner, expected_version=1, income="1.00", expenses="2.00", clock=at())
+    goal = goal_list(owner, overview=recorded_accounts(owner, clock=at()))["active"][0]
+    close_goal(owner, goal_id=goal["id"], expected_version=2, clock=at())
+    cash = Account.objects.get(owner=owner, unit="USD")
+    record_money_flow(owner, account_id=cash.pk, expected_version=cash.version, direction="add", amount="9.00", submission_key=uuid4(), clock=at())
+    capture_snapshots(owner, clock=at())
+User.objects.filter(email="suspended@example.invalid").update(is_active=True)
+AdminCredential.objects.all().delete()
+connections.close_all()
+assert may_sign_in("suspended@example.invalid")
+changed = seen()
+assert all(a[part] != b[part] for a, b in zip(changed, saved) for part in range(4))
+
+restore(path)
+assert seen() == saved
+assert not may_sign_in("suspended@example.invalid")
+key = AdminCredential.objects.get()
+assert (key.credential_id, key.user.email, bytes(key.public_key)) == ("synthetic-key", "admin@example.invalid", b"x")
+# The old session is dead, a new one works, and an Admin still sees no financial page.
+assert old.get("/profil/").url.startswith("/login/")
+assert signed_in(owners[0]).get("/profil/disa-aktar/").status_code == 200
+assert signed_in(key.user).get("/profil/disa-aktar/").status_code == 403
+# Rules on the newer tables came back too, and the next versions continue from the restored rows.
+raw_fails("goal_link_one_active_per_account", "INSERT INTO django_app_goalaccountlink (owner_id, goal_id, account_id, created_at)"
+          " SELECT owner_id, goal_id, account_id, created_at FROM django_app_goalaccountlink LIMIT 1")
+raw_fails("profile_income_range", "UPDATE django_app_financialprofile SET income_minor = -1")
+raw_fails("append-only", "DELETE FROM django_app_movementconfirmation")
+assert save_profile(owners[0], expected_version=1, income="3.00", expenses="", clock=at()).version == 2
+''')
+
+
+def test_price_round_is_not_repeated_or_doubled_across_a_restore(recover):
+    recover(r'''
+from django.test import override_settings
+from finance_tracker.django_app.services import refresh_prices
+owner, _ = seed()
+calls = []
+def fetch(base, quote, start, end):
+    calls.append(end)
+    return {end: Decimal("4000")}
+def refresh(clock):
+    result = refresh_prices(owner, clock=clock)
+    connections.close_all()
+    return result
+def days(): return [str(p.effective_date) for p in PriceObservation.objects.filter(owner=owner, source="api").order_by("pk")]
+next_day = at(1)
+with override_settings(PRICE_PROVIDER="frankfurter"), patch("finance_tracker.django_app.price_provider.fetch_rates", fetch):
+    assert refresh(at()) == "saved" and days() == ["2026-12-21"]
+    path = backup()
+    assert refresh(next_day) == "saved" and days() == ["2026-12-21", "2026-12-22"]
+    connections.close_all()
+    restore(path)
+    assert days() == ["2026-12-21"]
+    calls.clear()
+    assert refresh(at()) == "recent" and calls == []  # the round inside the backup is remembered
+    assert refresh(next_day) == "saved" and refresh(next_day) == "recent" and len(calls) == 1
+    assert days() == ["2026-12-21", "2026-12-22"]
 ''')
 
 
