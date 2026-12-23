@@ -65,35 +65,17 @@
   <h2 id="goals-heading">Hedefler</h2>
   <p class="muted">Ay sonunu değil, raporun oluşturulduğu anı gösterir ({{ generated }}).</p>
   {% if goals %}
-  <ul class="report-list">
-    {% for goal in goals %}
-    <li class="report-goal">
-      <h3>{{ goal.name }}{% if goal.overdue %} <span class="badge-stale">Süresi geçti</span>{% endif %}</h3>
-      <p class="muted">Hedef {{ currency }} {{ goal.target }} · Son tarih: {{ goal.target_date }}</p>
-      {% if goal.progress.linked %}{% include 'prototype/goal_card.html' with progress_only=True %}{% else %}<p>Bağlı hesap yok.</p>{% endif %}
-    </li>
-    {% endfor %}
-  </ul>
+  <ul class="report-list">{% include 'prototype/report_goal.html' with goal=goals.0 %}</ul>
+  {% if goals|length > 1 %}
+  <details class="overview-table">
+    <summary>Diğer hedefler ({{ goals|length|add:"-1" }})</summary>
+    <ul class="report-list">{% for goal in goals|slice:"1:" %}{% include 'prototype/report_goal.html' %}{% endfor %}</ul>
+  </details>
+  {% endif %}
   {% else %}
   <p>Etkin hedef yok.</p>
   {% endif %}
 </section>
-<section class="page-panel" aria-labelledby="profile-heading">
-  <h2 id="profile-heading">Profil tahmini</h2>
-  <p class="muted">Ay sonunu değil, raporun oluşturulduğu anı gösterir ({{ generated }}).</p>
-  {% if profile %}
-  <dl class="compare-list">
-    <dt>Tahmini aylık gelir</dt> <dd>{% if profile.income %}{{ currency }} {{ profile.income }}{% else %}Girilmedi{% endif %}</dd>
-    <dt>Tahmini aylık gider</dt> <dd>{% if profile.expenses %}{{ currency }} {{ profile.expenses }}{% else %}Girilmedi{% endif %}</dd>
-    <dt>Tahmini aylık {% if profile.is_deficit %}açık{% else %}fazla{% endif %}</dt> <dd>{% if profile.surplus %}{{ currency }} {{ profile.surplus }}{% else %}Hesaplanamıyor{% endif %}</dd>
-  </dl>
-  <p class="muted">Tahmindir; gerçek birikim veya bakiye değildir.</p>
-  <p>Son gözden geçirme: <strong>{{ profile.reviewed_on }}</strong></p>
-  {% else %}
-  <p>Profil tahmini girilmemiş.</p>
-  {% endif %}
-</section>
-</div>
 <section class="page-panel" aria-labelledby="revisions-heading">
   <h2 id="revisions-heading">Sürümler</h2>
   <ul class="report-list">
@@ -102,4 +84,5 @@
     {% endfor %}
   </ul>
 </section>
+</div>
 {% endblock %}

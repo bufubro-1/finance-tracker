@@ -9,12 +9,11 @@ REPORT = HISTORY_SETUP + r'''
 import copy
 from django.db import IntegrityError
 from finance_tracker.django_app import reports
-from finance_tracker.django_app.financial_profile import confirm_profile, save_profile
+from finance_tracker.django_app.financial_profile import save_profile
 from finance_tracker.django_app.goals import close_goal, create_goal, goal_list, set_goal_accounts
 from finance_tracker.django_app.models import Goal, MonthlyReport
 from finance_tracker.django_app.reports import generate_report, report_detail, report_list
 NOV, NOV_END, WHEN = d(11, 1), d(11, 30), noon(12, 10)
-NO_PROFILE = "Profil tahmini girilmemiş."
 def make(expected=0, when=WHEN, who=owner, start=NOV):
     return generate_report(who, period_start=start, expected_latest_id=expected, clock=when)
 def goal_for(*accounts, name="Tatil", target="500.00", who=owner, when=WHEN):
@@ -51,11 +50,11 @@ assert report.payload["wealth"] == {"subtotal_minor": 900000, "unknown_count": 0
     "value_minor": 900000, "observation_date": "2026-10-05", "stale": False, "issue": "",
     "balance_observation_id": source.pk, "holding_observation_id": None, "price_observation_id": None}]}
 assert report.payload["movements"] == {"in_minor": 0, "out_minor": 0, "net_minor": 0, "lines": []}
-assert (report.payload["goals"], report.payload["profile"], report.payload["warnings"]) == ([], None, [NO_PROFILE])
+assert (report.payload["goals"], report.payload["warnings"]) == ([], [])
 assert dates() == [d(12, 10)]  # the visit saved its own day; no point was forced on the end of the month
 with now_is(WHEN):
     text = words(page(f"/raporlar/{report.pk}/"))
-for part in ("Kasım 2026 raporu", "2026-11-01 – 2026-11-30", "Oluşturma: 2026-12-10 15:00", "TRY 9,000.00", NO_PROFILE,
+for part in ("Kasım 2026 raporu", "2026-11-01 – 2026-11-30", "Oluşturma: 2026-12-10 15:00", "TRY 9,000.00",
              "Bu ay için kaydedilen hareket yok.", "Etkin hedef yok."):
     assert part in text, (part, text)
 ''')
@@ -77,7 +76,7 @@ wealth = missing.payload["wealth"]
 assert (wealth["subtotal_minor"], wealth["unknown_count"], wealth["stale_count"]) == (100000, 1, 0)
 assert [(line["issue"], line["value_minor"], line["quantity"], line["unit"]) for line in wealth["lines"]] == [
     ("", 100000, "1000", "TL"), ("missing_price", None, "10", "EUR")]
-assert missing.payload["warnings"] == ["Ay sonu fiyatı bilinmeyen hesaplar: Euro.", NO_PROFILE]
+assert missing.payload["warnings"] == ["Ay sonu fiyatı bilinmeyen hesaplar: Euro."]
 text = words(page(f"/raporlar/{missing.pk}/"))
 assert "Bilinen ara toplam TRY 1,000.00" in text and "Fiyat yok" in text, text
 
@@ -86,7 +85,7 @@ wealth = old.payload["wealth"]
 assert (wealth["subtotal_minor"], wealth["unknown_count"], wealth["stale_count"]) == (200000, 0, 1)
 assert (wealth["lines"][1]["unit_price"], wealth["lines"][1]["price_date"], wealth["lines"][1]["stale"]) == ("100", "2026-11-01", True)
 assert wealth["lines"][1]["price_observation_id"] == PriceObservation.objects.get(owner=other).pk
-assert old.payload["warnings"] == ["7 günden eski fiyatla hesaplanan hesaplar: Euro (2026-11-01).", NO_PROFILE]
+assert old.payload["warnings"] == ["7 günden eski fiyatla hesaplanan hesaplar: Euro (2026-11-01)."]
 assert "Eski fiyat" in words(page(f"/raporlar/{old.pk}/", c=signed_in(other)))
 ''')
 
@@ -99,7 +98,7 @@ BalanceObservation.objects.update(effective_date=d(12, 2))
 payload = make().report.payload
 assert payload["wealth"]["lines"][0]["issue"] == "missing_balance" and payload["wealth"]["lines"][0]["quantity"] is None
 assert payload["wealth"]["subtotal_minor"] is None  # nothing is known, and unknown is never zero
-assert payload["warnings"] == ["Ay sonu bakiyesi bilinmeyen hesaplar: Nakit.", NO_PROFILE]
+assert payload["warnings"] == ["Ay sonu bakiyesi bilinmeyen hesaplar: Nakit."]
 text = words(page(f"/raporlar/{MonthlyReport.objects.get().pk}/"))
 assert "Bilinen ara toplam Bilinmiyor" in text and "Bakiye bilinmiyor" in text, text
 ''')
@@ -113,7 +112,7 @@ assert "Önce bir hesap oluşturun." in words(send(0).content.decode()) and not 
 make_account(owner, "Yeni", "TRY", "70", noon(12, 2))
 report = make().report
 assert report.payload["wealth"] == {"subtotal_minor": None, "unknown_count": 0, "stale_count": 0, "lines": []}
-assert report.payload["warnings"] == ["2026-11-30 tarihinde açık hesabınız yoktu; ay sonu değeri bilinmiyor.", NO_PROFILE]
+assert report.payload["warnings"] == ["2026-11-30 tarihinde açık hesabınız yoktu; ay sonu değeri bilinmiyor."]
 text = words(page(f"/raporlar/{report.pk}/"))
 assert "Bilinen ara toplam Bilinmiyor" in text and "70.00" not in text, text
 ''')
@@ -127,11 +126,11 @@ price(eur, "110", NOV_END, noon(11, 30))
 first = make().report
 point = tip(NOV_END)  # saved by the report's own capture
 assert first.wealth_snapshot_id == point.pk and first.payload["wealth"]["subtotal_minor"] == point.subtotal_minor == 110000
-assert first.payload["warnings"] == [NO_PROFILE]
+assert first.payload["warnings"] == []
 price(eur, "120", NOV_END, noon(12, 10, 5))  # the past point stays, the report uses the corrected price
 second = make(first.pk, noon(12, 10, 10)).report
 assert second.wealth_snapshot_id == point.pk == tip(NOV_END).pk and second.payload["wealth"]["subtotal_minor"] == 120000
-assert second.payload["warnings"] == ["Geçmiş'teki nokta farklı kayıtlarla kaydedilmişti.", NO_PROFILE]
+assert second.payload["warnings"] == ["Geçmiş'teki nokta farklı kayıtlarla kaydedilmişti."]
 assert WealthSnapshot.objects.filter(as_of_date=NOV_END).count() == 1
 ''')
 
@@ -142,19 +141,18 @@ tl = make_account(owner, "Nakit", "TRY", "1000", noon(11, 1)); euro = make_accou
 eur = asset_for(owner, "EUR")
 price(eur, "100", NOV_END, noon(11, 30))
 added = flow(tl, "add", "25", noon(12, 1)).movement  # outside the month; its undo changes today's goal value
-item = goal_for(tl, euro); save_profile(owner, expected_version=0, income="50000", expenses="40000", clock=WHEN)
+item = goal_for(tl, euro)
 report = make().report
 stored, path = copy.deepcopy(MonthlyReport.objects.values().get()), f"/raporlar/{report.pk}/"
 with now_is(WHEN):
     before = page(path)
-for part in ("Nakit", "Euro", "Tatil", "TRY 50,000.00", "TRY +10,000.00", "2026-12-10"):
+for part in ("Nakit", "Euro", "Tatil", "2026-12-10"):
     assert part in words(before), (part, words(before))
 later = noon(12, 20)
 rename_account(owner, account_id=tl.pk, expected_version=fresh(tl).version, name="Başka ad")
 undo(added, later)
 close_goal(owner, goal_id=item.pk, expected_version=fresh(item).version, clock=later)
 price(eur, "999", NOV_END, later)
-save_profile(owner, expected_version=1, income="1", expenses="2", clock=later)
 archive(euro, True, later)
 UserSettings.objects.filter(owner=owner).update(timezone="America/Los_Angeles")
 second = make(report.pk, later).report
@@ -352,7 +350,7 @@ MOST = "92233720368547758.07"
 make_account(owner, "Bir", "TRY", MOST, noon(11, 1)); make_account(owner, "İki", "TRY", "1", noon(11, 1))
 report = make().report
 assert report.payload["wealth"]["subtotal_minor"] is None and report.payload["wealth"]["lines"][0]["value_minor"] == 2**63 - 1
-assert report.payload["warnings"] == ["Ay sonu toplamı desteklenen sınırı aşıyor.", NO_PROFILE]
+assert report.payload["warnings"] == ["Ay sonu toplamı desteklenen sınırı aşıyor."]
 assert "Bilinen ara toplam Bilinmiyor" in words(page(f"/raporlar/{report.pk}/")) and "Bilinmiyor" in words(page("/raporlar/"))
 gold = make_account(other, "Altın", "gold", MOST, noon(11, 1)); price(asset_for(other, "gold"), "5", NOV_END, noon(11, 30))
 flow(gold, "withdraw", "92233720368547750", noon(11, 30, 5)); flow(gold, "add", "92233720368547750", noon(11, 30, 6))
@@ -371,7 +369,6 @@ price(asset_for(owner, "gold"), "4000.12345678", NOV_END, noon(11, 30))
 flow(gold, "add", "0.00000001", noon(11, 30, 5))
 item = goal_for(tl, gold); goal_for(name="Bağsız"); goal_for(name="Süresi geçmiş")
 Goal.objects.filter(name="Süresi geçmiş").update(target_date=d(1, 1))
-save_profile(owner, expected_version=0, income="0", expenses="1.25", clock=WHEN)
 report = fresh(make().report)
 kinds = set()
 def walk(value):
@@ -388,39 +385,71 @@ line = report.payload["wealth"]["lines"][1]
 assert (line["quantity"], line["unit_price"], line["value_minor"]) == ("0.12345679", "4000.12345678", 49384)  # 0.12345679 x 4000.12345678 = 493.842...
 moves = report.payload["movements"]
 assert (moves["lines"][0]["amount"], moves["lines"][0]["value_minor"], moves["in_minor"]) == ("0.00000001", 0, 0)
-assert report.payload["profile"]["surplus_minor"] == -125 and "TRY -1.25" in words(page(f"/raporlar/{report.pk}/"))
+page(f"/raporlar/{report.pk}/")
 ''')
 
 
-def test_goals_and_profile_are_those_of_the_generation_time(run_django, migrated_prototype):
+def test_goals_are_those_of_the_generation_time(run_django, migrated_prototype):
     run_django(REPORT + r'''
 tl = make_account(owner, "Nakit", "TRY", "200", noon(11, 1)); flow(tl, "add", "50", noon(12, 5))
 item = goal_for(tl); closed = goal_for(name="Eski"); close_goal(owner, goal_id=closed.pk, expected_version=1, clock=WHEN)
 make_account(other, "Yabancı", "TRY", "9", noon(11, 1)); goal_for(name="Başkasının", who=other)
-save_profile(owner, expected_version=0, income="100", expenses="", clock=noon(11, 5))
 report = make().report
 shown = goal_list(owner, overview=recorded_accounts(owner, clock=WHEN))["active"]
 assert report.payload["goals"] == [goal | {"target_date": "2027-06-01"} for goal in shown] and shown[0]["progress"]["percent"] == "%50.0"
 assert report.payload["wealth"]["subtotal_minor"] == 20000  # the month end, while the goal counts today's 250
-assert report.payload["profile"] == {"income_minor": 10000, "expenses_minor": None, "surplus_minor": None, "reviewed_on": "2026-11-05", "review_due": True, "version": 1}
-due = "Profil tahminleri 30 günden uzun süredir gözden geçirilmedi (son: 2026-11-05)."
-assert report.payload["warnings"] == [due]
 text = words(page(f"/raporlar/{report.pk}/"))
-for part in ("%50", "TRY 250.00", "raporun oluşturulduğu an", "Son gözden geçirme: 2026-11-05", "TRY 100.00", "Girilmedi", due):
+for part in ("%50", "TRY 250.00", "raporun oluşturulduğu an"):
     assert part in text, (part, text)
-confirm_profile(owner, expected_version=1, clock=WHEN)
-second = make(report.pk).report
-assert second.payload["warnings"] == [] and "2026-12-10" in words(page(f"/raporlar/{second.pk}/"))
-# A profile without any estimate says nothing about income or expenses.
-save_profile(owner, expected_version=2, income="", expenses="", clock=WHEN)
-last = make(second.pk).report
-assert last.payload["warnings"] == [NO_PROFILE]
-for version, income, expenses, said, never in ((3, "100", "250.50", "Tahmini aylık açık TRY -150.50", "aylık fazla"),
-                                               (4, "250.50", "100", "Tahmini aylık fazla TRY +150.50", "aylık açık")):
-    save_profile(owner, expected_version=version, income=income, expenses=expenses, clock=WHEN)
-    last = make(last.pk).report
-    text = words(page(f"/raporlar/{last.pk}/"))
-    assert said in text and never not in text, text
+''')
+
+
+def test_the_report_leaves_the_profile_out(run_django, migrated_prototype):
+    run_django(REPORT + r'''
+make_account(owner, "Nakit", "TRY", "200", noon(11, 1))
+save_profile(owner, expected_version=0, income="4321", expenses="1234", clock=noon(11, 5))  # its review is due
+report = make().report
+assert "profile" not in report.payload and report.payload["warnings"] == []
+main = page(f"/raporlar/{report.pk}/").split("<main", 1)[1]
+assert "Profil" not in main and "4,321" not in main
+# A report that was saved with the estimates still opens, without them.
+old = MonthlyReport.objects.get(); old.pk, old.supersedes_id = None, report.pk
+old.payload["profile"] = {"income_minor": 432100, "expenses_minor": None, "surplus_minor": None, "reviewed_on": "2026-11-05"}
+old.save(force_insert=True)
+assert "4,321" not in page(f"/raporlar/{old.pk}/")
+''')
+
+
+def test_the_most_complete_goal_is_shown_first_and_the_others_are_folded(run_django, migrated_prototype):
+    run_django(REPORT + r'''
+def goals_part(report):
+    html = page(f"/raporlar/{report.pk}/").split('aria-labelledby="goals-heading"', 1)[1].split("</section>", 1)[0]
+    shown, _, folded = html.partition("<details")
+    return html, re.findall(r"<h3>([^<]+?) *<", shown), re.findall(r"<h3>([^<]+?) *<", folded)
+def funded(name, amount, **kw):
+    return goal_for(make_account(owner, name + " hesabı", "TRY", amount, noon(11, 1)), name=name, **kw)
+empty = make_account(owner, "Boş hesap", "TRY", "0", noon(11, 1))
+report = make().report
+assert goals_part(report)[1:] == ([], [])
+funded("Az", "50")                                        # 10 %
+report = make(report.pk).report
+html, shown, folded = goals_part(report)
+assert (shown, folded) == (["Az"], []) and "<details" not in html  # one goal needs no list to open
+late = funded("Geç", "450"); goal_for(name="Bağsız")       # 90 % but overdue; no account, so no percentage
+goal_for(empty, name="Sıfır")                             # a known 0 % comes before an unknown one
+funded("Dolu", "600"); funded("Yarım", "250")             # reached; 50 %
+done = funded("Geç ama dolu", "505")                      # reached too, so its past date does not make it overdue
+later = funded("Çok geç", "100")                          # 20 % and overdue
+Goal.objects.filter(pk__in=[late.pk, done.pk, later.pk]).update(target_date=d(12, 1))
+report = make(report.pk).report
+html, shown, folded = goals_part(report)
+assert shown == ["Geç ama dolu"]  # a reached goal has 100.0 %, however much it holds; the nearer date comes first
+assert folded == ["Dolu", "Yarım", "Az", "Sıfır", "Bağsız", "Geç", "Çok geç"], folded
+assert "Diğer hedefler (7)" in html and not re.search(r"<details[^>]* open", html)
+# Only overdue goals: the most complete of them is still shown.
+for goal in Goal.objects.exclude(pk__in=[late.pk, later.pk]):
+    close_goal(owner, goal_id=goal.pk, expected_version=goal.version, clock=WHEN)
+assert goals_part(make(report.pk).report)[1:] == (["Geç"], ["Çok geç"])
 ''')
 
 

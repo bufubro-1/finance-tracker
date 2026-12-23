@@ -6,12 +6,10 @@ PROFILE = WEB + r'''
 from contextlib import contextmanager
 from decimal import Decimal
 from unittest.mock import patch
-from finance_tracker.django_app.financial_profile import confirm_profile, profile_summary, save_profile
+from finance_tracker.django_app.financial_profile import profile_summary, save_profile
 from finance_tracker.django_app.models import FinancialProfile
 def save(income="1000.00", expenses="750.25", version=0, who=owner, clock=CLOCK):
     return save_profile(who, expected_version=version, income=income, expenses=expenses, clock=clock)
-def confirm(version, who=owner, clock=CLOCK):
-    return confirm_profile(who, expected_version=version, clock=clock)
 def summary(who=owner, today=date(2026, 12, 20)):
     return profile_summary(who, today=today)
 def stored(who=owner):
@@ -28,7 +26,6 @@ def now_is(when):
 def zero(html):
     """A zero amount that is shown, not the end of a larger number."""
     return re.search(r"(?<![\d,])0\.00", words(html)) is not None
-CONFIRM = 'action="/profil/onay/'
 '''
 
 
@@ -48,15 +45,12 @@ save("0", "0.00", 2)
 assert summary()["income_minor"] == summary()["expenses_minor"] == summary()["surplus_minor"] == 0
 html = page("/profil/")
 assert "eksik" not in words(html) and zero(html) and 'name="income" value="0.00"' in html and "Tahmini aylık fazla USD 0.00" in words(html)
-# Both blank: there is no estimate, so nothing to confirm and nothing to be late with.
+# Both blank: there is no estimate, so nothing to be late with.
 save("", "", 3)
 late = summary(today=date(2027, 12, 20))
 assert late["income_minor"] is late["expenses_minor"] is late["surplus_minor"] is None and late["review_due"] is False
 html = page("/profil/")
-assert "Henüz tahmin girmediniz" in html and CONFIRM not in html and not zero(html)
-before = stored()
-rejects(lambda: confirm(4), code="invalid")
-assert stored() == before
+assert "Henüz tahmin girmediniz" in html and not zero(html)
 ''')
 
 
@@ -87,26 +81,6 @@ assert stored() == before
 ''')
 
 
-def test_confirm_changes_only_the_review_date(run_django, migrated_prototype):
-    run_django(PROFILE + r'''
-account(); save()
-before, later = stored(), at(2027, 1, 25)
-assert confirm(1, clock=later).version == 2
-assert stored() == before | {"reviewed_at": later(), "version": 2}
-html = page("/profil/")
-assert CONFIRM in html and "2027-01-25" in html
-version = re.search(r'action="/profil/onay/[^"]*".*?name="expected_version" value="(\d+)"', html, re.S)[1]
-assert posted("/profil/onay/", {"expected_version": version}, 302).url == "/profil/?reviewed=1"
-assert "Tahminleriniz gözden geçirildi olarak kaydedildi." in page("/profil/?reviewed=1")
-after = stored()
-assert after["version"] == 3 and after["reviewed_at"] > before["reviewed_at"]
-assert after == before | {name: after[name] for name in ("reviewed_at", "version")}
-for data in ({}, {"expected_version": "x"}, {"expected_version": 0}):
-    assert "Profil bilgileri geçersiz." in posted("/profil/onay/", data)
-assert stored() == after
-''')
-
-
 def test_saving_the_same_values_reviews_again(run_django, migrated_prototype):
     run_django(PROFILE + r'''
 account(); save()
@@ -122,7 +96,7 @@ def test_the_filled_form_can_be_sent_back_as_it_is(run_django, migrated_prototyp
 account()
 posted("/profil/", sent("1234.56", "1000.00"), 302)
 before = stored()
-form = page("/profil/").split('action="/profil/#', 1)[1]  # the confirm form above has a version of its own
+form = page("/profil/")
 filled = {name: hidden(form, name) for name in ("income", "expenses", "expected_version")}
 assert posted("/profil/", filled, 302).url == "/profil/?saved=1"
 after = stored()
@@ -143,7 +117,8 @@ with now_is(at(2026, 12, 31, 20, 59)):
     html = page("/profil/")
     assert NOTE not in html and "2026-12-01" in html
 with now_is(at(2026, 12, 31, 21, 0)):
-    assert NOTE in page("/profil/")
+    html = page("/profil/")
+    assert NOTE in html and "değişmediyse olduğu gibi kaydedin" in html
 # In New York the same instants are one local day earlier.
 UserSettings.objects.filter(owner=owner).update(timezone="America/New_York")
 assert summary()["reviewed_on"] == date(2026, 11, 30)
@@ -151,6 +126,10 @@ with now_is(at(2026, 12, 31, 4, 59)):
     assert NOTE not in page("/profil/")
 with now_is(at(2026, 12, 31, 5, 0)):
     assert NOTE in page("/profil/")
+# Saving the form as it is counts as the review.
+save(version=1, clock=at(2026, 12, 31, 5, 0))
+with now_is(at(2026, 12, 31, 5, 0)):
+    assert NOTE not in page("/profil/")
 ''')
 
 
@@ -164,15 +143,11 @@ def twice(call):
 assert twice(lambda clock: save(clock=clock)) == 1
 assert twice(lambda clock: save("5.00", "", 1, clock=clock)) == 2
 assert twice(lambda clock: save("5.00", "", 2, clock=clock)) == 3  # unchanged values, sent twice
-assert twice(lambda clock: confirm(3, clock=at(2026, 12, 21) if clock is CLOCK else clock)) == 4
 assert FinancialProfile.objects.count() == 1
-data = sent(version=4)
+data = sent(version=3)
 for _ in range(2):
     assert posted("/profil/", data, 302).url == "/profil/?saved=1"
-assert stored()["version"] == 5 and "Profil kaydedildi." in page("/profil/?saved=1")
-for _ in range(2):
-    posted("/profil/onay/", {"expected_version": 5}, 302)
-assert stored()["version"] == 6
+assert stored()["version"] == 4 and "Profil kaydedildi." in page("/profil/?saved=1")
 ''')
 
 
@@ -192,27 +167,17 @@ def test_stale_form_is_refused(run_django, migrated_prototype):
     run_django(PROFILE + r'''
 account()
 rejects(lambda: save(version=1), code="stale")  # there is no row yet
-rejects(lambda: confirm(1), code="invalid")
 save(); save("2000.00", "1.00", 1)
 before = stored()
 for version in (0, 1, 3):
     rejects(lambda: save("3.00", "", version), code="stale")
-rejects(lambda: confirm(1), code="stale")  # the values changed since that page was opened
 for version in (-1, True, "2", None, 2.0):
     rejects(lambda: save(version=version), code="invalid")
-    rejects(lambda: confirm(version), code="invalid")
-rejects(lambda: confirm(0), code="invalid")
-for path, data, box in (("/profil/", sent("3.00", "4.00", 1), "profil-hatasi"), ("/profil/onay/", {"expected_version": 1}, "onay-hatasi")):
-    html = posted(path, data)
-    assert "Profil başka bir güncellemeyle değişti" in html and f'id="{box}" role="alert"' in html and f'action="{path}#{box}"' in html
-    assert 'href="/profil/">Formu güncel bilgilerle yeniden aç' in html
-    if path == "/profil/":
-        assert 'name="income" value="3.00"' in html and 'name="expenses" value="4.00"' in html
+html = posted("/profil/", sent("3.00", "4.00", 1))
+assert "Profil başka bir güncellemeyle değişti" in html and 'id="profil-hatasi" role="alert"' in html and 'action="/profil/#profil-hatasi"' in html
+assert 'href="/profil/">Formu güncel bilgilerle yeniden aç' in html
+assert 'name="income" value="3.00"' in html and 'name="expenses" value="4.00"' in html
 assert stored() == before
-# Two confirms after one page: the second page is older than a change it has not seen.
-confirm(2, clock=at(2026, 12, 21)); save("9.00", "9.00", 3)
-rejects(lambda: confirm(2), code="stale")
-rejects(lambda: confirm(3), code="stale")
 ''')
 
 
@@ -256,9 +221,9 @@ MODELS = (Account, Asset, BalanceObservation, Goal, GoalAccountLink, HoldingObse
 def state():
     return recorded_accounts(owner, clock=CLOCK), listed(), [list(model.objects.order_by("pk").values()) for model in MODELS]
 before = state()
-save("5000.00", "100.00"); confirm(1); save("", "", 2)
+save("5000.00", "100.00"); save("", "", 1)
 assert state() == before
-page("/profil/"); posted("/profil/", sent(version=3), 302); posted("/profil/onay/", {"expected_version": 4}, 302)
+page("/profil/"); posted("/profil/", sent(version=2), 302)
 assert state() == before  # the page itself saves no point of history either
 ''')
 
@@ -273,7 +238,7 @@ for path in ("/", "/accounts/", f"/accounts/{acc.pk}/", "/hedefler/", f"/hedefle
     tag, = re.findall(r'<a [^>]*href="/profil/"[^>]*>.*?</a>', html, re.S)
     assert '<span class="label">Profil</span>' in tag and ('aria-current="page"' in tag) == (path == "/profil/"), path
 html = page("/profil/")
-assert "Henüz tahmin girmediniz" in html and CONFIRM not in html and hidden(html, "expected_version") == "0"
+assert "Henüz tahmin girmediniz" in html and hidden(html, "expected_version") == "0"
 assert not FinancialProfile.objects.exists()
 ''')
 
@@ -282,7 +247,7 @@ def test_profile_needs_an_account_first(run_django, migrated_prototype):
     run_django(PROFILE + r'''
 set_reporting_currency(owner, "EUR")  # settings alone are not enough: the currency can still change
 rejects(save, code="invalid", text="Önce bir hesap oluşturun.")
-for html in (page("/profil/"), posted("/profil/", sent()), posted("/profil/onay/", {"expected_version": 1})):
+for html in (page("/profil/"), posted("/profil/", sent())):
     assert "Önce bir hesap oluşturun." in html and 'href="/accounts/create/"' in html and 'name="income"' not in html
 assert not FinancialProfile.objects.exists()
 acc = account(unit="EUR")
@@ -291,7 +256,6 @@ posted("/profil/", sent(), 302)  # an archived account locks the currency too
 assert "EUR 1,000.00" in words(page("/profil/"))
 UserSettings.objects.filter(owner=owner).update(reporting_currency="GBP")
 rejects(lambda: save(version=1), code="invalid", text="para birimi ayarları desteklenmiyor")
-rejects(lambda: confirm(1), code="invalid", text="para birimi ayarları desteklenmiyor")
 before = stored()
 UNSUPPORTED, REFUSED = "Para birimi desteklenmediği için tahminler gösterilemiyor.", "Mevcut para birimi ayarları desteklenmiyor. Profil kaydedilmedi."
 def closed(html):
@@ -300,10 +264,9 @@ def closed(html):
     return UNSUPPORTED in main and not any(text in main for text in ("None", "1,000.00", "1000.00", "<form", "Sıfır veya pozitif"))
 html = page("/profil/")
 assert closed(html) and REFUSED not in html
-for path, data in (("/profil/", sent(version=1)), ("/profil/", sent("", "", 1)), ("/profil/", sent("x", "", 1)),
-                   ("/profil/onay/", {"expected_version": 1})):
-    html = posted(path, data)
-    assert closed(html) and REFUSED in html, (path, data)
+for data in (sent(version=1), sent("", "", 1), sent("x", "", 1)):
+    html = posted("/profil/", data)
+    assert closed(html) and REFUSED in html, data
 assert stored() == before
 ''')
 
@@ -315,18 +278,17 @@ before = stored()
 foreign = signed_in(other)
 html = page("/profil/", foreign)
 assert "4,321" not in html and "4321" not in html and "Henüz tahmin girmediniz" in html and summary(other) is None
-posted("/profil/onay/", {"expected_version": 1}, 200, foreign)
 posted("/profil/", sent("7.00", ""), 302, foreign)
 assert stored() == before and stored(other)["income_minor"] == 700
 staff = User.objects.create_user("staff@example.invalid", secrets.token_urlsafe(24), is_staff=True)
 admin = signed_in(staff)
 page("/profil/", admin, 403)
-posted("/profil/", sent(), 403, admin); posted("/profil/onay/", {"expected_version": 1}, 403, admin)
-for call in (lambda: save(who=staff), lambda: confirm(1, who=staff), lambda: summary(staff)):
+posted("/profil/", sent(), 403, admin)
+for call in (lambda: save(who=staff), lambda: summary(staff)):
     rejects(call, exc=PermissionDenied)
-assert client.get("/profil/onay/").status_code == client.put("/profil/").status_code == 405
+assert client.put("/profil/").status_code == 405
 strict = signed_in(owner, enforce_csrf_checks=True)
-posted("/profil/", sent(version=1), 403, strict); posted("/profil/onay/", {"expected_version": 1}, 403, strict)
+posted("/profil/", sent(version=1), 403, strict)
 anonymous = Client(HTTP_HOST="127.0.0.1")
 assert anonymous.get("/profil/").url.startswith("/login/") and 'href="/profil/"' not in page("/login/", anonymous)
 assert stored() == before

@@ -1672,9 +1672,8 @@ raw_fails("append-only", "DELETE FROM django_app_goalaccountlink")
 
 def test_profile_postgres_integrity_concurrency_and_migration_0015(migrated, run_pg):
     run_pg(migrated, RACE + r'''
-from datetime import timedelta
 from django.core.management import call_command
-from finance_tracker.django_app.financial_profile import confirm_profile, save_profile
+from finance_tracker.django_app.financial_profile import save_profile
 from finance_tracker.django_app.models import FinancialProfile
 a, b = user("a"), user("b"); account(a); account(b)
 def save(income="100.00", version=0, owner=a):
@@ -1686,12 +1685,13 @@ out = race([save] * 6)
 assert codes(out) == ["saved"] * 6 and [(p.owner_id, p.income_minor, p.version) for p in FinancialProfile.objects.all()] == [(a.pk, 10000, 1)], out
 out = race([lambda: save("1.00", owner=b), lambda: save("2.00", owner=b)])
 assert codes(out) == ["saved", "stale"] and FinancialProfile.objects.filter(owner=b).count() == 1, out
-# The same for a later save, for a double confirm, and for a confirm that races a save of other values.
+# The same for a later save, also when it repeats the saved values.
 out = race([lambda: save("3.00", 1), lambda: save("4.00", 1)])
 assert codes(out) == ["saved", "stale"] and FinancialProfile.objects.get(owner=a).version == 2, out
-out = race([lambda: confirm_profile(a, expected_version=2, clock=lambda: NOW + timedelta(days=1))] * 4)
+same = str(FinancialProfile.objects.get(owner=a).income_minor // 100)
+out = race([lambda: save(same, 2)] * 4)
 assert codes(out) == ["saved"] * 4 and FinancialProfile.objects.get(owner=a).version == 3, out
-out = race([lambda: confirm_profile(a, expected_version=3, clock=lambda: NOW + timedelta(days=2)), lambda: save("5.00", 3)])
+out = race([lambda: save(same, 3), lambda: save("5.00", 3)])
 assert codes(out) == ["saved", "stale"] and FinancialProfile.objects.get(owner=a).version == 4, out
 
 # A save that waits for another one sees its version afterwards, so no update is lost.

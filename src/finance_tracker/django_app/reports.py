@@ -7,10 +7,9 @@ from zoneinfo import ZoneInfo
 from django.db import IntegrityError, OperationalError
 from django.db.models import Count, OuterRef, Subquery
 
-from finance_tracker.finance_rules import PROFILE_REVIEW_DAYS, STALE_PRICE_DAYS, previous_month
+from finance_tracker.finance_rules import STALE_PRICE_DAYS, previous_month
 
 from .account_rules import ACCOUNT_UNITS, format_minor, quantity_text
-from .financial_profile import profile_summary
 from .goals import NO_ACCOUNT_MESSAGE, goal_list
 from .models import Account, MonthlyReport, UserSettings
 from .services import (
@@ -85,7 +84,7 @@ def _movements(owner, start, end, rows):
     }
 
 
-def _warnings(end, over_limit, wealth, movements, profile, *, differs):
+def _warnings(end, over_limit, wealth, movements, *, differs):
     """Finished Turkish sentences, so that a saved report never changes its words."""
     def accounts(chosen):
         return ", ".join(dict.fromkeys(line["account"] for line in wealth["lines"] if chosen(line)))
@@ -106,10 +105,6 @@ def _warnings(end, over_limit, wealth, movements, profile, *, differs):
         texts.append("Bazı hareketlerin değeri bilinmiyor: o tarihte kullanılabilir fiyat yok veya tutar desteklenen sınırı aşıyor.")
     if differs:
         texts.append("Geçmiş'teki nokta farklı kayıtlarla kaydedilmişti.")
-    if profile is None or (profile["income_minor"] is None and profile["expenses_minor"] is None):
-        texts.append("Profil tahmini girilmemiş.")
-    elif profile["review_due"]:
-        texts.append(f"Profil tahminleri {PROFILE_REVIEW_DAYS} günden uzun süredir gözden geçirilmedi (son: {profile['reviewed_on']}).")
     return texts
 
 
@@ -120,9 +115,6 @@ def _build(owner, preferences, today, start, end, instant):
     saved = rows.points.get(end)
     wealth, movements = _wealth(point, lines), _movements(owner, start, end, rows)
     goals = goal_list(owner, overview=_account_overview(owner, preferences, today))["active"]
-    profile = profile_summary(owner, today=today)
-    if profile is not None:
-        profile["reviewed_on"] = profile["reviewed_on"].isoformat()
     return MonthlyReport(
         owner=owner, period_start=start, period_end=end, generated_at=instant, currency=point.currency,
         minor_unit_scale=point.minor_unit_scale, calculation_version=point.calculation_version, wealth_snapshot=saved,
@@ -131,8 +123,7 @@ def _build(owner, preferences, today, start, end, instant):
             "generated_local": instant.astimezone(ZoneInfo(_owner_zone_name(preferences))).strftime("%Y-%m-%d %H:%M"),
             "wealth": wealth, "movements": movements,
             "goals": [goal | {"target_date": goal["target_date"].isoformat()} for goal in goals],
-            "profile": profile,
-            "warnings": _warnings(end, point.subtotal_minor is None, wealth, movements, profile,
+            "warnings": _warnings(end, point.subtotal_minor is None, wealth, movements,
                                   differs=saved is not None and saved.source_digest != point.source_digest),
         },
     )
@@ -218,20 +209,14 @@ def report_detail(owner, report_id):
     report = MonthlyReport.objects.filter(owner=owner, pk=report_id).first()
     if report is None:
         raise UpdateError("Rapor bulunamadı.", "not_found")
-    wealth, movements, profile = (report.payload[part] for part in ("wealth", "movements", "profile"))
+    wealth, movements = report.payload["wealth"], report.payload["movements"]
     chain = MonthlyReport.objects.filter(owner=owner, period_start=report.period_start).order_by("pk")
-    estimates = None
-    if profile is not None and (profile["income_minor"], profile["expenses_minor"]) != (None, None):
-        surplus = profile["surplus_minor"]
-        estimates = {
-            "income": _text(profile["income_minor"]), "expenses": _text(profile["expenses_minor"]),
-            "surplus": None if surplus is None else _signed_minor(surplus), "is_deficit": surplus is not None and surplus < 0,
-            "reviewed_on": profile["reviewed_on"],
-        }
+    # Overdue goals last, then the most complete first; an unknown percentage comes after every known one.
+    goals = sorted(report.payload["goals"], key=lambda goal: (goal["overdue"], -goal["progress"].get("tenths", -1)))
     net = movements["net_minor"]
     return {
         "report": report, "currency": report.currency, "generated": report.payload["generated_local"],
-        "warnings": report.payload["warnings"], "goals": report.payload["goals"], "profile": estimates,
+        "warnings": report.payload["warnings"], "goals": goals,
         "subtotal": _text(wealth["subtotal_minor"]),
         "is_complete": wealth["subtotal_minor"] is not None and not wealth["unknown_count"],
         "lines": [line | {"value": _text(line["value_minor"])} for line in wealth["lines"]],

@@ -14,7 +14,7 @@ Status: **In review. Waiting for the owner's joint review under [DEC-055](../DEC
 |---|---|
 | Page | **Profil** opens from the top bar of every User page, not of Admin pages. It shows the estimated monthly income, expenses and surplus or deficit, and says that they are estimates and not savings or a balance. |
 | Unknown and zero | An empty field is unknown and 0 is an estimate. The surplus needs both values; the page names the missing one. |
-| Review date | Saving renews it, also with unchanged values. **Bilgiler hâlâ doğru** renews it without changing the estimates. Opening the page never does. After more than 30 days in the owner's timezone the page asks for a review. |
+| Review date | Saving renews it, also with unchanged values. Opening the page never does. After more than 30 days in the owner's timezone the page asks for a review. |
 | Repeated and old forms | A form sent twice changes nothing the second time. A form opened before another change is refused with a link to reopen it. |
 | No effect elsewhere | Totals, distribution, goals, movements and history points stay the same, and every page works without a profile. |
 | Schema | Migration 0015: table `FinancialProfile`, one row per owner, with range and version checks. |
@@ -43,7 +43,11 @@ No existing assertion was weakened. The route lists in `test_admin.py`, the page
 | 1 | Independent review | **Approve** with three Minor findings: the prefilled form was not tested, the Profil link changed colour on hover unlike its neighbours, and with unsupported currency settings the page printed "None". All fixed. |
 | 2 | Independent review of the fixes | **Approve**. |
 
+## Owner's review
+
+On 2026-12-23 the owner asked to remove the button **Bilgiler hâlâ doğru**, which renewed the review date without a save. Its route, form and service function are gone, with the tests that covered only them; the reminder now says to save the form as it is. The change is committed on the TASK-031 branch and its evidence is in the [TASK-031 record](TASK-031_REVIEW.md#owners-review). The rows above on confirming describe the version before it.
+
 ## Limitations
 
-- The reminder to review appears on the Profil page only. TASK-031 repeats it in the monthly report.
+- The reminder to review appears on the Profil page only.
 - An unsupported reporting currency can only come from outside the application. The page then hides the amounts and refuses changes.

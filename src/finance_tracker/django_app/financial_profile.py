@@ -36,11 +36,6 @@ def _profile_currency(owner):
     return currency
 
 
-def _check_version(value, minimum):
-    if type(value) is not int or value < minimum:
-        raise UpdateError(INVALID_PROFILE_MESSAGE)
-
-
 def _estimates(profile):
     return profile.income_minor, profile.expenses_minor
 
@@ -51,7 +46,8 @@ def save_profile(owner, *, expected_version, income, expenses, clock=utc_now):
     A repeated submission finds its own values under a newer version and changes nothing.
     """
     require_owner(owner)
-    _check_version(expected_version, 0)
+    if type(expected_version) is not int or expected_version < 0:
+        raise UpdateError(INVALID_PROFILE_MESSAGE)
     try:
         with transaction.atomic():
             currency = _profile_currency(owner)
@@ -76,29 +72,6 @@ def save_profile(owner, *, expected_version, income, expenses, clock=utc_now):
         if _estimates(profile) == values:
             return profile
         raise UpdateError(STALE_PROFILE_MESSAGE, "stale") from None
-    except OperationalError as error:
-        _busy_or_raise(error)
-
-
-def confirm_profile(owner, *, expected_version, clock=utc_now):
-    """Record that the saved estimates are still right; only the review time and the version change."""
-    require_owner(owner)
-    _check_version(expected_version, 1)
-    try:
-        with transaction.atomic():
-            profile = FinancialProfile.objects.select_for_update().filter(owner=owner).first()
-            if profile is None or _estimates(profile) == (None, None):
-                raise UpdateError("Onaylanacak bir tahmin yok. Önce gelir veya gider tahmini girin.")
-            _profile_currency(owner)  # the page cannot show the amounts, so they cannot be confirmed either
-            if profile.version != expected_version:
-                # A save writes both times equal, so they differ only after a confirm: this one was sent twice.
-                if profile.version == expected_version + 1 and profile.reviewed_at != profile.updated_at:
-                    return profile
-                raise UpdateError(STALE_PROFILE_MESSAGE, "stale")
-            profile.reviewed_at = _aware_utc(clock)
-            profile.version += 1
-            profile.save(update_fields=["reviewed_at", "version"])
-            return profile
     except OperationalError as error:
         _busy_or_raise(error)
 

@@ -23,12 +23,11 @@ from .account_rules import (
 )
 from .exports import export_archive
 from .financial_profile import (
-    INVALID_PROFILE_MESSAGE, UNSUPPORTED_CURRENCY_MESSAGE, confirm_profile as confirm_profile_service,
-    profile_summary, save_profile as save_profile_service,
+    UNSUPPORTED_CURRENCY_MESSAGE, profile_summary, save_profile as save_profile_service,
 )
 from .forms import (
     AccountArchiveForm, AccountCreationForm, AccountRenameForm, GoalAccountsForm, GoalCloseForm, GoalForm,
-    MoneyFlowForm, MoneyFlowUndoForm, OnboardingForm, PriceForm, ProfileConfirmForm, ProfileForm,
+    MoneyFlowForm, MoneyFlowUndoForm, OnboardingForm, PriceForm, ProfileForm,
     RecurringFlowForm, RecurringFlowStopForm,
 )
 from .goals import (
@@ -962,7 +961,7 @@ def close_goal(request, pk):
     return redirect(f"{reverse('goals')}?closed=1")
 
 
-def _render_profile(request, *, form=None, confirm_error=None, reopen=False, export_error=None):
+def _render_profile(request, *, form=None, reopen=False, export_error=None):
     preferences = UserSettings.objects.filter(owner=request.user).first()
     currency = _supported_currency(preferences)
     # No prepare_read: the page shows no balance, price or history.
@@ -982,11 +981,9 @@ def _render_profile(request, *, form=None, confirm_error=None, reopen=False, exp
             "income": (income or "").replace(",", ""), "expenses": (expenses or "").replace(",", ""),
             "expected_version": summary.get("version", 0),
         }),
-        "confirm_error": confirm_error,
         "refused": UNSUPPORTED_CURRENCY_MESSAGE if request.method == "POST" and currency is None else None,
         "reopen": reopen,
         "saved": request.method == "GET" and request.GET.get("saved") == "1",
-        "reviewed": request.method == "GET" and request.GET.get("reviewed") == "1",
         "export_error": export_error,
     }, status=503 if export_error else 200)
 
@@ -1011,21 +1008,6 @@ def profile(request):
         else:
             return redirect(f"{reverse('profile')}?saved=1")
     return _render_profile(request, form=form, reopen=reopen)
-
-
-@never_cache
-@login_required
-@require_POST
-def confirm_profile(request):
-    require_owner(request.user)
-    form = ProfileConfirmForm(request.POST)
-    if not form.is_valid():
-        return _render_profile(request, confirm_error=INVALID_PROFILE_MESSAGE)
-    try:
-        confirm_profile_service(request.user, expected_version=form.cleaned_data["expected_version"])
-    except UpdateError as error:
-        return _render_profile(request, confirm_error=str(error), reopen=error.code == "stale")
-    return redirect(f"{reverse('profile')}?reviewed=1")
 
 
 @never_cache

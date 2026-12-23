@@ -65,6 +65,6 @@ Add new dated sections below.
 
 ### 2026-12-23 — Profile, export and monthly report (DEC-055)
 
-- **Profil:** optional monthly income and expense estimates, opened from the top of every page. After 30 days without a review the page asks to check them.
+- **Profil:** optional monthly income and expense estimates, opened from the top of every page. After 30 days without a review the page asks to check them; saving the form is the review.
 - **Export:** the user downloads their own records from Profil as one ZIP of CSV files. It is not a backup.
-- **Raporlar:** a sixth section. A button makes the report of the previous month; making it again keeps the earlier one.
+- **Raporlar:** a sixth section. A button makes the report of the previous month; making it again keeps the earlier one. It shows the most complete goal and folds the others below it; the profile estimates are not part of it.

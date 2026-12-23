@@ -385,7 +385,7 @@ assert {name: value for name, value in old.items() if name != "icerik"} == {
     "olusturma_zamani": "2027-01-05T12:00:00+00:00"}
 assert (new["durum"], new["onceki_kayit_id"]) == ("gecerli", str(first.pk))
 plain = json.dumps(first.payload, ensure_ascii=False, sort_keys=True)
-assert "girilmemiş" in old["icerik"] and old["icerik"] != plain  # readable Turkish, and one name needed the protection
+assert "Ay sonu fiyatı" in old["icerik"] and old["icerik"] != plain  # readable Turkish, and one name needed the protection
 content = json.loads(old["icerik"])  # an added ' stays inside a text, so the structure survives
 assert content["wealth"]["lines"][0]["account"] == 'x;\'=1+1; "+2'
 assert content["wealth"]["subtotal_minor"] == 10005 and content["goals"][0]["name"] == "=2+3" and content.keys() == first.payload.keys()
