@@ -28,7 +28,7 @@ from .financial_profile import (
 from .forms import (
     AccountArchiveForm, AccountCreationForm, AccountRenameForm, GoalAccountsForm, GoalCloseForm, GoalForm,
     MoneyFlowForm, MoneyFlowUndoForm, OnboardingForm, PriceForm, ProfileForm,
-    RecurringFlowForm, RecurringFlowStopForm,
+    RecurringFlowForm, RecurringFlowStopForm, ReportScheduleForm,
 )
 from .goals import (
     close_goal as close_goal_service, create_goal as create_goal_service, goal_account_options, goal_list,
@@ -39,6 +39,7 @@ from .identity.forms import InvitationForm, NewPasswordForm, VerifiedPasswordRes
 from .mfa_views import start_pending
 from .models import Account, Goal, RecurringFlow, SavingsMovement, UserSettings
 from .reports import generate_report, has_report, report_detail as report_detail_service, report_list
+from .schedule import save_schedule as save_schedule_service, schedule_summary
 from .services import (
     EXCESS_WITHDRAWAL_MESSAGE, CreationError, CurrencyLockedError, UpdateError,
     _amount_to_minor, _priceable_assets, _signed_minor, _supported_currency, account_detail_summary, account_history, account_recurring_flows,
@@ -783,10 +784,16 @@ def confirm_interval(request):
     return redirect(f"{reverse('history')}?{query}#karsilastirma")
 
 
-def _render_reports(request, *, error=None, status=200):
+def _render_reports(request, *, error=None, schedule_form=None, reopen=False, status=200):
     # No prepare_read, here and on the report: neither page shows a current balance or price.
+    schedule = schedule_summary(request.user, clock=utc_now)
     return render(request, "prototype/reports.html", {
         "active_page": "reports", "error": error, **report_list(request.user, clock=utc_now),
+        "schedule": schedule,
+        "schedule_form": schedule_form or ReportScheduleForm(
+            initial=schedule | {"expected_version": schedule["version"]}),
+        "reopen": reopen,
+        "saved": request.method == "GET" and request.GET.get("saved") == "1",
     }, status=status)
 
 
@@ -811,6 +818,24 @@ def create_report(request):
     except UpdateError as error:
         return _render_reports(request, error=str(error), status=503 if error.code == "busy" else 200)
     return redirect(f"{reverse('report_detail', args=[result.report.pk])}?{'created' if result.created else 'existing'}=1")
+
+
+@never_cache
+@login_required
+@require_POST
+def save_report_schedule(request):
+    require_owner(request.user)
+    form = ReportScheduleForm(request.POST)
+    code = None
+    if form.is_valid():
+        try:
+            save_schedule_service(request.user, **form.cleaned_data, clock=utc_now)
+        except UpdateError as error:
+            form.add_error(None, str(error))
+            code = error.code
+        else:
+            return redirect(f"{reverse('reports')}?saved=1")
+    return _render_reports(request, schedule_form=form, reopen=code == "stale", status=503 if code == "busy" else 200)
 
 
 @never_cache

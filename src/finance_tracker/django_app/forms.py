@@ -386,6 +386,15 @@ class ProfileForm(forms.Form):
         return self._estimate("expenses")
 
 
+class ReportScheduleForm(forms.Form):
+    enabled = forms.BooleanField(label="Her ay otomatik rapor oluştur", required=False)
+    month_day = forms.IntegerField(label="Ayın günü", min_value=1, max_value=28, help_text="1 ile 28 arasında bir gün.")
+    at = forms.TimeField(
+        label="Saat", input_formats=["%H:%M"], widget=forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+    )
+    expected_version = forms.IntegerField(min_value=0, widget=forms.HiddenInput)
+
+
 class PriceForm(forms.Form):
     effective_date = forms.DateField(
         label="Fiyat tarihi",

@@ -52,6 +52,7 @@ urlpatterns = [
     path("gecmis/onay/", views.confirm_interval, name="confirm_interval"),
     path("raporlar/", views.reports, name="reports"),
     path("raporlar/olustur/", views.create_report, name="create_report"),
+    path("raporlar/zamanlama/", views.save_report_schedule, name="save_report_schedule"),
     path("raporlar/<int:pk>/", views.report_detail, name="report_detail"),
     path("hedefler/", views.goals, name="goals"),
     path("hedefler/ekle/", views.create_goal, name="create_goal"),

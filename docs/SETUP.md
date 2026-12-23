@@ -68,6 +68,14 @@ Open `http://127.0.0.1:8000`; use `http://localhost:8000` for anything involving
 
 Prices are entered by hand unless you set `FINANCE_TRACKER_PRICE_PROVIDER=frankfurter` before starting. Opening a page then fetches reference prices of the held currencies and gold at most every 30 minutes. The request carries only currency codes and dates ([DEC-052](DECISION_LOG.md#dec-052-fetched-prices-in-the-mvp)).
 
+Automatic monthly reports need a second command, which makes every report that is due and then ends:
+
+~~~bash
+python -m django run_scheduled_jobs
+~~~
+
+A User turns the schedule on under **Raporlar**. Start the command every few minutes, for example from a host timer; nothing in the application starts it, and the timer of the server comes with TASK-020. Running it again or twice at once makes no second report. After a longer stop it makes only the latest missed report ([DEC-056](DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification)). It prints counts only. An unexpected error gives a non-zero exit code; the other Users still get their reports, and the next run retries.
+
 Invite-only membership uses three operator commands, run in a shell with the same environment, including `DJANGO_SETTINGS_MODULE`:
 
 ~~~bash
@@ -216,7 +224,7 @@ The command refuses to continue while another session is connected or if live da
 
 If a step before the swap fails, the live database keeps its name and data. After the swap the command compares the previous database with the safety backup. If a late write is found, it swaps back and reports that live data changed. In rare cases, such as a lost connection or a client that already uses the restored database, it cannot finish this. The error message then says which database holds which data, or that the outcome is unknown. Before you start the application, list the databases and follow that message.
 
-After a restore every session has ended, and Admin enrollment codes and open invitations are void. Recurring flows continue and post each missed due date once.
+After a restore every session has ended, and Admin enrollment codes and open invitations are void. Recurring flows continue and post each missed due date once. Automatic reports are paused for every User, and **Raporlar** says so.
 
 Passwords, suspensions and Admin security keys are those of the time of the backup. Later changes to them are lost, so an old password, a suspended member or a removed key works again. Before you allow members back:
 
@@ -224,7 +232,7 @@ Passwords, suspensions and Admin security keys are those of the time of the back
 2. For every password changed since the backup, above all one that became known to someone else, set a new random temporary password with `python -m django changepassword member@example.invalid` and hand it over safely. The member's own later password cannot be recovered. The application has no page to change a password, and reset mail is not delivered yet, so the temporary one stays in use until you set another.
 3. Start the application, but keep members out.
 4. If you reset an Admin key in step 1, run the same command again for a fresh code and enroll a key at once at `/login/anahtar-kaydi/`. The code is valid for 15 minutes. The reset removes all Admin keys.
-5. Check the figures, then let members back in.
+5. Check the figures, end the pause of the automatic reports with `python -m django run_scheduled_jobs --resume`, then let members back in. A report that fell due before that moment is not made; the User can still make the one of the previous month by hand.
 
 On a new server, create the roles and an empty live database with the same names first, then restore as above.
 
@@ -236,7 +244,7 @@ The restore keeps the previous database and prints its name. With the applicatio
 python -m django restore_database --undo PREVIOUS_DB --confirm LIVE_DB_NAME
 ~~~
 
-Changes made since the restore are not carried over. They stay in the database that the command keeps as `<live>_undone_<UTC time>`. Undo ends the sessions, enrollment codes and open invitations of the previous database too, even if the swap then fails.
+Changes made since the restore are not carried over. They stay in the database that the command keeps as `<live>_undone_<UTC time>`. Undo ends the sessions, enrollment codes and open invitations of the previous database and pauses its automatic reports too, even if the swap then fails.
 
 After an undo, passwords, suspensions and Admin security keys are those from just before the restore. Repeat the steps above for every change made since the restore.
 

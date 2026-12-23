@@ -14,6 +14,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.db.models import Q
 from django.views.decorators.debug import sensitive_variables
 
+from ..models import JobOccurrence, ReportSchedule
 from ..services import utc_now
 from . import webauthn_adapter
 from .models import AdminCredential, AdminEnrollmentCode, AuthThrottle, Invitation
@@ -304,13 +305,21 @@ def health():
     try:
         executor = MigrationExecutor(connection)
         users = get_user_model().objects.filter(is_staff=False)
+        pending = bool(executor.migration_plan(executor.loader.graph.leaf_nodes()))
+        # Before their migration these tables are missing, which must not look like an unreachable database.
+        jobs = {} if pending else {
+            "active_schedules": ReportSchedule.objects.filter(enabled=True, paused_at__isnull=True).count(),
+            "paused_schedules": ReportSchedule.objects.filter(paused_at__isnull=False).count(),
+            "failed_reports": JobOccurrence.objects.filter(kind="report", status="failed").count(),
+        }
         return {
             "database_ok": True,
-            "migrations_pending": bool(executor.migration_plan(executor.loader.graph.leaf_nodes())),
+            "migrations_pending": pending,
             "active_members": users.filter(is_active=True).count(),
             "suspended_members": users.filter(is_active=False).count(),
             "active_admins": _active_admins().count(),
             "pending_invitations": pending_invitations().count(),
+            **jobs,
         }
     except DatabaseError:
         return {"database_ok": False}

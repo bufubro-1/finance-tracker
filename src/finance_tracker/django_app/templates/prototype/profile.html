@@ -52,7 +52,7 @@
 <section class="creation-panel" aria-labelledby="export-heading">
   <h2 id="export-heading">Verilerinizi indirin</h2>
   {% if export_error %}<div class="form-errors" id="indirme-hatasi" role="alert" tabindex="-1"><p>{{ export_error }}</p></div>{% endif %}
-  <p>Hesaplarınız, bakiyeleriniz, fiyatlarınız, hareketleriniz, hedefleriniz, profiliniz, geçmişiniz ve kayıtlı raporlarınız tek bir ZIP dosyasında iner; her kayıt türü ayrı bir CSV dosyasıdır.</p>
+  <p>Hesaplarınız, bakiyeleriniz, fiyatlarınız, hareketleriniz, hedefleriniz, profiliniz, geçmişiniz, kayıtlı raporlarınız ve rapor zamanlamanız tek bir ZIP dosyasında iner; her kayıt türü ayrı bir CSV dosyasıdır.</p>
   <p><strong>Yedek değildir, geri yüklenemez.</strong> Dosya şifresizdir; yalnızca güvendiğiniz bir yerde saklayın.</p>
   <p class="muted">Excel'de dosyaya çift tıklamayın: 12.05 gibi bir tutar tarihe dönüşebilir. Veri sekmesinden metin/CSV olarak içe aktarın ve sütunların türünü Metin seçin.</p>
   <a class="button" href="{% url 'export_data' %}#indirme-hatasi">ZIP dosyasını indir</a>

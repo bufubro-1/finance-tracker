@@ -336,7 +336,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-032 — Monthly reporting scheduler
 
-- **Type / priority / status:** Executable leaf / Must / In Progress.
+- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.30.0`). See the [TASK-032 review](../testing/TASK-032_REVIEW.md).
 - **WBS / estimate:** 6.5 / 12 h, focused tests and notes included.
 - **Dependencies:** TASK-031.
 - **Related requirements:** FR-041, FR-043; applicable tests in RTM.

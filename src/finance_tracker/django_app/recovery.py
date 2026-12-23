@@ -21,6 +21,7 @@ import psycopg
 from psycopg.sql import SQL, Identifier, Literal
 
 from .identity.models import AdminEnrollmentCode, Invitation
+from .models import ReportSchedule
 from .services import utc_now
 
 FORMAT_VERSION = 1
@@ -36,7 +37,8 @@ SESSION_OPTIONS = " ".join("-c " + setting for setting in (
 GPG = ("gpg", "--batch", "--quiet", "--no-autostart", "--pinentry-mode", "loopback")
 GPG_ENCRYPT = ("--s2k-mode", "3", "--s2k-digest-algo", "SHA512", "--s2k-count", "65011712",
                "--cipher-algo", "AES256", "--symmetric")
-ACCESS_TABLES = tuple(model._meta.db_table for model in (Session, AdminEnrollmentCode, Invitation))
+# What a restore or its undo changes on purpose, see _expire_access.
+EXPIRED_TABLES = tuple(model._meta.db_table for model in (Session, AdminEnrollmentCode, Invitation, ReportSchedule))
 LIVE_CHANGED = "Live data changed during the restore, so it was not replaced. Stop the application and retry."
 
 
@@ -413,9 +415,9 @@ def _refuse_sessions(*databases):
 
 
 def _expire_access(database, now):
-    """Old sessions, enrollment codes and open invitations must not come back to life."""
+    """Old sessions, enrollment codes and open invitations must not come back to life; schedules wait for the operator."""
     with _connect(database) as conn:
-        for name in ACCESS_TABLES:
+        for name in EXPIRED_TABLES:
             table = SQL("public.{}").format(Identifier(name))
             # A kept database can be older than this code, or empty.
             if conn.execute("SELECT to_regclass(%s)", [table.as_string()]).fetchone()[0] is None:
@@ -423,6 +425,8 @@ def _expire_access(database, now):
             if name == Invitation._meta.db_table:
                 conn.execute(SQL("UPDATE {} SET revoked_at = %s WHERE used_at IS NULL AND revoked_at IS NULL").format(
                     table), [now])
+            elif name == ReportSchedule._meta.db_table:
+                conn.execute(SQL("UPDATE {} SET paused_at = %s WHERE paused_at IS NULL").format(table), [now])
             else:
                 conn.execute(SQL("DELETE FROM {}").format(table))
 
@@ -486,7 +490,7 @@ def _reverse_late_writes(live, candidate, previous, saved, manifest, kept, swapp
 
 
 def _business(tables):
-    return {name: value for name, value in tables.items() if name not in ACCESS_TABLES}
+    return {name: value for name, value in tables.items() if name not in EXPIRED_TABLES}
 
 
 @_redacted

@@ -1,6 +1,6 @@
 """TASK-002: pure exact wealth, savings and date rules (no Django, no clocks)."""
 
-from datetime import date, datetime, timedelta, timezone, tzinfo
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from decimal import Decimal
 import subprocess
 import sys
@@ -10,7 +10,7 @@ import pytest
 from finance_tracker.finance_rules import (
     MAX_MINOR, PROFILE_REVIEW_DAYS, Attribution, AttributionStatus, MovementKind, SavingStatus,
     GoalProgress, WealthTotal, attribute_change, currency_scale, distribution_shares, goal_progress, holding_value_minor,
-    indicative_monthly_saving, is_profile_review_due, local_date, monthly_opportunities,
+    indicative_monthly_saving, is_profile_review_due, local_date, local_instant, monthly_due_instants, monthly_opportunities,
     net_external_contributions, parse_decimal, parse_money_minor, previous_month, total_wealth,
 )
 
@@ -446,3 +446,69 @@ def test_previous_month_follows_the_local_day():
 def test_previous_month_needs_a_plain_date(bad):
     with pytest.raises(ValueError):
         previous_month(bad)
+
+
+# --- monthly schedule (BR-022, DEC-056) -----------------------------------------
+def utc(*parts):
+    return datetime(*parts, tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize("day,at,zone,expected", [
+    (date(2026, 12, 1), time(9, 0), "Europe/Istanbul", utc(2026, 12, 1, 6, 0)),
+    (date(2026, 12, 1), time(0, 30), "Europe/Istanbul", utc(2026, 11, 30, 21, 30)),
+    # Skipped local time: the first valid instant after the gap, not the same distance behind it.
+    (date(2027, 3, 14), time(2, 0), "America/New_York", utc(2027, 3, 14, 7, 0)),
+    (date(2027, 3, 14), time(2, 30), "America/New_York", utc(2027, 3, 14, 7, 0)),
+    (date(2027, 3, 14), time(2, 59, 59), "America/New_York", utc(2027, 3, 14, 7, 0)),
+    (date(2027, 3, 14), time(3, 0), "America/New_York", utc(2027, 3, 14, 7, 0)),
+    (date(2027, 3, 14), time(1, 59), "America/New_York", utc(2027, 3, 14, 6, 59)),
+    (date(2027, 3, 28), time(2, 30), "Europe/Berlin", utc(2027, 3, 28, 1, 0)),
+    # Repeated local time: the first instant, whatever fold the caller's time carries.
+    (date(2026, 11, 1), time(1, 30), "America/New_York", utc(2026, 11, 1, 5, 30)),
+    (date(2026, 11, 1), time(1, 30, fold=1), "America/New_York", utc(2026, 11, 1, 5, 30)),
+])
+def test_local_instant(day, at, zone, expected):
+    instant = local_instant(day, at, zone)
+    assert instant == expected and instant.utcoffset() == timedelta(0)
+
+
+@pytest.mark.parametrize("day,at,zone", [
+    (date(2026, 12, 1), time(9, 0), "Mars/Olympus"), (date(2026, 12, 1), time(9, 0), None),
+    (datetime(2026, 12, 1), time(9, 0), "UTC"), (date(2026, 12, 1), "09:00", "UTC"),
+    (date(2026, 12, 1), time(9, 0, tzinfo=timezone.utc), "UTC"),
+])
+def test_local_instant_rejects_bad_input(day, at, zone):
+    with pytest.raises(ValueError):
+        local_instant(day, at, zone)
+
+
+@pytest.mark.parametrize("instant,month_day,latest,following", [
+    (utc(2026, 12, 1, 6, 0), 1, utc(2026, 12, 1, 6, 0), utc(2027, 1, 1, 6, 0)),  # exactly due is due
+    (utc(2026, 12, 1, 5, 59, 59), 1, utc(2026, 11, 1, 6, 0), utc(2026, 12, 1, 6, 0)),
+    (utc(2027, 1, 5), 10, utc(2026, 12, 10, 6, 0), utc(2027, 1, 10, 6, 0)),
+    (utc(2026, 12, 31, 12, 0), 28, utc(2026, 12, 28, 6, 0), utc(2027, 1, 28, 6, 0)),
+    (utc(2027, 3, 2), 28, utc(2027, 2, 28, 6, 0), utc(2027, 3, 28, 6, 0)),
+    # 00:30 on 1 December in Istanbul is still November in UTC.
+    (utc(2026, 11, 30, 21, 30), 1, utc(2026, 11, 1, 6, 0), utc(2026, 12, 1, 6, 0)),
+])
+def test_monthly_due_instants(instant, month_day, latest, following):
+    assert monthly_due_instants(instant, month_day, time(9, 0), "Europe/Istanbul") == (latest, following)
+
+
+def test_monthly_due_instants_follow_the_local_month():
+    instant = utc(2026, 11, 30, 21, 30)
+    assert monthly_due_instants(instant, 1, time(0, 15), "Europe/Istanbul") == (
+        utc(2026, 11, 30, 21, 15), utc(2026, 12, 31, 21, 15))
+    assert monthly_due_instants(instant, 1, time(0, 15), "UTC") == (utc(2026, 11, 1, 0, 15), utc(2026, 12, 1, 0, 15))
+
+
+@pytest.mark.parametrize("month_day", [0, 29, -1, True, 1.0, "1", None])
+def test_monthly_due_instants_reject_other_days(month_day):
+    with pytest.raises(ValueError):
+        monthly_due_instants(utc(2026, 12, 1), month_day, time(9, 0), "UTC")
+
+
+def test_monthly_due_instants_reject_naive_instants_and_unknown_zones():
+    for instant, zone in ((datetime(2026, 12, 1), "UTC"), (utc(2026, 12, 1), "Mars/Olympus")):
+        with pytest.raises(ValueError):
+            monthly_due_instants(instant, 1, time(9, 0), zone)

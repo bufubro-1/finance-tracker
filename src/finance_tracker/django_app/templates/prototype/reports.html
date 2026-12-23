@@ -6,6 +6,7 @@
 {% endblock %}
 {% block page %}
 {% if error %}<div class="form-errors" id="rapor-hatasi" role="alert" tabindex="-1"><p>{{ error }}</p></div>{% endif %}
+{% if saved %}<div class="success-state" role="status">Otomatik rapor ayarı kaydedildi.</div>{% endif %}
 <div class="page-cols page-section">
 {% if not has_accounts %}
 <section class="empty-state" aria-labelledby="account-heading">
@@ -29,7 +30,29 @@
   </form>
   {% endif %}
 </section>
-<section class="creation-panel" aria-labelledby="saved-heading">
+{% if is_supported %}
+<section class="creation-panel" aria-labelledby="schedule-heading">
+  <h2 id="schedule-heading">Otomatik rapor</h2>
+  {% if schedule.failed_period %}<p class="stale-note">{{ schedule.failed_period|date:"F Y" }} raporu otomatik olarak oluşturulamadı.</p>{% endif %}
+  {% if schedule.paused %}
+  <p class="stale-note">Otomatik raporlar geçici olarak durduruldu.</p>
+  {% elif schedule.next_local %}
+  <p>Sıradaki rapor: <strong>{{ schedule.next_local }}</strong> ({{ schedule.next_period|date:"F Y" }}).{% if schedule.next_exists %} {{ schedule.next_period|date:"F Y" }} raporu zaten var, yeniden oluşturulmaz.{% endif %}</p>
+  {% endif %}
+  <p class="muted">Seçtiğiniz gün ve saatte bir önceki ayın raporu oluşturulur. Geçmiş zamanlar için rapor oluşturulmaz.</p>
+  {# The fragment leads to an id that only a refused page has: the browser keeps it over the redirect of a saved form. #}
+  <form method="post" action="{% url 'save_report_schedule' %}#zamanlama-hatasi" class="account-form">
+    {% csrf_token %}
+    {% if schedule_form.errors %}<div class="form-errors" id="zamanlama-hatasi" role="alert" tabindex="-1"><p>Lütfen aşağıdaki hataları düzeltin. Girdiğiniz bilgiler korundu.</p>{{ schedule_form.non_field_errors }}{% if schedule_form.expected_version.errors %}<p>Zamanlama bilgileri geçersiz.</p>{% endif %}{% if reopen %}<p><a class="row-action" href="{% url 'reports' %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
+    <div class="account-options"><label>{{ schedule_form.enabled }} <span>{{ schedule_form.enabled.label }}</span></label></div>
+    {% include 'prototype/form_field.html' with field=schedule_form.month_day only %}
+    {% include 'prototype/form_field.html' with field=schedule_form.at only %}
+    {{ schedule_form.expected_version }}
+    <div class="form-actions"><button class="button" type="submit">Kaydet</button></div>
+  </form>
+</section>
+{% endif %}
+<section class="creation-panel{% if is_supported %} page-wide{% endif %}" aria-labelledby="saved-heading">
   <h2 id="saved-heading">Kayıtlı raporlar</h2>
   {% if reports %}
   <ul class="report-list">

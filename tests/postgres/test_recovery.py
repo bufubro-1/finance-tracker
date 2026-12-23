@@ -6,7 +6,7 @@ from test_postgres import PRELUDE
 
 RECOVERY = PRELUDE + r'''
 import hashlib, io, json, os, stat, subprocess, sys, traceback
-from datetime import timedelta
+from datetime import time, timedelta
 from pathlib import Path
 import psycopg
 from django.contrib.sessions.models import Session
@@ -16,10 +16,11 @@ from finance_tracker.django_app.financial_profile import save_profile
 from finance_tracker.django_app.goals import create_goal, set_goal_accounts
 from finance_tracker.django_app.identity.models import AdminCredential, AdminEnrollmentCode, Invitation
 from finance_tracker.django_app.models import (
-    Asset, FinancialProfile, GoalAccountLink, MonthlyReport, MovementConfirmation, Notification, PriceObservation, RecurringOccurrence, SavingsMovement,
-    SnapshotLine, WealthSnapshot)
+    Asset, FinancialProfile, GoalAccountLink, JobOccurrence, MonthlyReport, MovementConfirmation, Notification, PriceObservation, RecurringOccurrence,
+    ReportSchedule, SavingsMovement, SnapshotLine, WealthSnapshot)
 from finance_tracker.django_app.recovery import RecoveryError, create_backup, restore_backup, undo_restore
 from finance_tracker.django_app.reports import generate_report, report_detail
+from finance_tracker.django_app.schedule import resume_schedules, run_due_reports, save_schedule
 from finance_tracker.django_app.services import (
     capture_snapshots, compare_snapshots, confirm_interval, create_recurring_flow, record_money_flow, record_price,
     resolve_due_occurrences)
@@ -55,7 +56,7 @@ def restore(path, seconds=100, **kw):
     return restore_backup(path, passphrase=PASS, clock=at(0, seconds), **kw)
 def seed():
     """Two owners with cash, gold, prices, movements, one posted recurring flow and its notification,
-    two saved points of wealth with a confirmed interval between them, one goal with a linked account, a profile and a report of November.
+    two saved points of wealth with a confirmed interval between them, one goal with a linked account, a profile, a report of November and the schedule that found it.
     Beside them a suspended User and an Admin with one security key."""
     owners = [user("a"), user("b")]
     for n, owner in enumerate(owners):
@@ -81,6 +82,8 @@ def seed():
         set_goal_accounts(owner, goal_id=goal.pk, expected_version=1, account_ids=[cash.pk], clock=at())
         save_profile(owner, expected_version=0, income="1000.00", expenses="" if n else "0", clock=at())
         generate_report(owner, period_start=date(2026, 11, 1), expected_latest_id=0, clock=at())
+        save_schedule(owner, expected_version=0, enabled=True, month_day=21, at=time(9), clock=lambda: T0)
+    assert run_due_reports(clock=at())["done"] == JobOccurrence.objects.count() == 2
     assert (WealthSnapshot.objects.count(), SnapshotLine.objects.count(), MovementConfirmation.objects.count()) == (4, 8, 2)
     assert GoalAccountLink.objects.filter(released_at=None).count() == FinancialProfile.objects.count() == MonthlyReport.objects.count() == 2
     assert Notification.objects.count() == 2 and SavingsMovement.objects.count() == 4
@@ -89,7 +92,12 @@ def seed():
     AdminCredential.objects.create(user=admin, credential_id="synthetic-key", public_key=b"x", created_at=T0)
     connections.close_all()
     return owners
-ACCESS = {"django_session", "identity_adminenrollmentcode", "identity_invitation"}
+ACCESS = {"django_session", "identity_adminenrollmentcode", "identity_invitation", "django_app_reportschedule"}  # changed on purpose
+def schedules():
+    rows = [(s.owner_id, s.enabled, s.month_day, s.at, s.active_from, s.version, s.paused_at) for s in ReportSchedule.objects.order_by("pk")]
+    connections.close_all()
+    return rows
+def paused(rows, when): return [(*row[:-1], when()) for row in rows]
 def business(rows): return {name: value for name, value in rows.items() if name not in ACCESS}
 def add_row(key, db=None):
     with connect(db or LIVE) as c:
@@ -127,7 +135,8 @@ invitation("revoked@example.invalid", revoked_at=T0)
 AdminEnrollmentCode.objects.create(user=owners[1], code_hash="0" * 64, expires_at=now)
 Session.objects.create(session_key="synthetic", session_data="x", expire_date=now + timedelta(days=1))
 connections.close_all()
-saved, saved_totals = content(), totals(owners)
+saved, saved_totals, plans = content(), totals(owners), schedules()
+assert [row[-1] for row in plans] == [None, None]
 
 path = backup()
 manifest_path = Path(str(path) + ".json")
@@ -163,6 +172,7 @@ assert invitations["open"].revoked_at is not None and invitations["open"].used_a
 assert invitations["used"].revoked_at is None and invitations["used"].used_at == now
 assert invitations["revoked"].revoked_at == T0
 assert totals(owners) == saved_totals
+assert schedules() == paused(plans, at(0, 100))
 # The saved history is part of the comparison above and still works: 25.00 was added, so nothing is left over.
 assert all(saved["django_app_" + name] for name in ("wealthsnapshot", "snapshotline", "movementconfirmation"))
 history = compare_snapshots(owners[0], start=T0.date(), end=T1.date(), clock=at())
@@ -177,6 +187,7 @@ after_restore = content()
 undone = undo_restore(result.previous_database, confirm=LIVE, clock=at(0, 200))
 assert undone.startswith(LIVE + "_undone_") and derived() == [undone]
 assert business(content()) == business(later) and content(undone) == after_restore
+assert schedules() == paused(plans, at(0, 200))
 # Undo must not bring the ended sessions, the code or the open invitation back to life either.
 assert later["django_session"] and later["identity_adminenrollmentcode"]
 assert content()["django_session"] == [] and content()["identity_adminenrollmentcode"] == []
@@ -638,7 +649,14 @@ changed = seen()
 assert all(a[part] != b[part] for a, b in zip(changed, saved) for part in range(5))
 
 restore(path)
-assert seen() == saved
+def before_the_pause(result):
+    """The restore writes one cell of the export: the time from which the schedule is paused."""
+    for exported, *_ in result:
+        text = exported["rapor_zamanlama.csv"]
+        assert text.count(b"2026-12-21T12:01:40+00:00") == 1
+        exported["rapor_zamanlama.csv"] = text.replace(b"2026-12-21T12:01:40+00:00", b"")
+    return result
+assert before_the_pause(seen()) == saved
 assert not may_sign_in("suspended@example.invalid")
 key = AdminCredential.objects.get()
 assert (key.credential_id, key.user.email, bytes(key.public_key)) == ("synthetic-key", "admin@example.invalid", b"x")
@@ -653,6 +671,38 @@ raw_fails("profile_income_range", "UPDATE django_app_financialprofile SET income
 raw_fails("append-only", "DELETE FROM django_app_movementconfirmation")
 raw_fails("append-only", "UPDATE django_app_monthlyreport SET payload = '{}'")
 assert save_profile(owners[0], expected_version=1, income="3.00", expenses="", clock=at()).version == 2
+''')
+
+
+def test_schedules_stay_paused_after_a_restore_and_its_undo(recover):
+    recover(r'''
+owners = seed()
+path = backup()
+january, february = (lambda day=day: day for day in (datetime(2027, 1, 21, 6, 0, tzinfo=timezone.utc), datetime(2027, 2, 21, 6, 0, tzinfo=timezone.utc)))
+def run(clock):
+    result = run_due_reports(clock=clock)["done"]
+    connections.close_all()
+    return result
+def periods(): return sorted(MonthlyReport.objects.values_list("owner_id", "period_start"))
+# One schedule was paused by an earlier restore already: its time stays.
+ReportSchedule.objects.filter(owner=owners[1]).update(paused_at=T0)
+connections.close_all()
+result = restore(path)
+restored = periods()
+assert run(january) == 0 and periods() == restored
+undo_restore(result.previous_database, confirm=LIVE, clock=at(0, 200))
+assert [row[-1] for row in schedules()] == [at(0, 200)(), T0] and run(january) == 0
+assert resume_schedules(clock=january) == 2 and [row[-1] for row in schedules()] == [None, None]
+assert run(january) == 0 and run(february) == 2  # due at the resumption itself is not made up for
+assert periods() == sorted(restored + [(o.pk, date(2027, 1, 1)) for o in owners])
+connections.close_all()
+
+# A kept database from before the schedules existed can still be put back.
+(undone,) = derived()
+with connect(undone) as c:
+    c.execute("drop table django_app_joboccurrence"); c.execute("drop table django_app_reportschedule")
+undo_restore(undone, confirm=LIVE, clock=at(0, 300))
+assert "django_app_reportschedule" not in content()
 ''')
 
 
@@ -713,8 +763,10 @@ with patch("subprocess.Popen", Recorder):
     call_command("restore_database", str(path), "--safety-directory", str(SAFE), "--confirm", LIVE, stdout=out)
     (previous,) = derived()
     assert previous in out.getvalue() and str(SAFE) in out.getvalue()
+    assert "paused" in out.getvalue() and "run_scheduled_jobs --resume" in out.getvalue()
     call_command("restore_database", "--undo", previous, "--confirm", LIVE, stdout=out)
     assert "_undone_" in out.getvalue() and "sessions" in out.getvalue().split("_undone_")[-1]
+    assert "run_scheduled_jobs --resume" in out.getvalue().split("_undone_")[-1]
     os.environ["FINANCE_TRACKER_BACKUP_PASSPHRASE"] = "another-" + PASS
     failing("restore_database", str(path))
     DB["PASSWORD"] = "wrong-" + DB["PASSWORD"]
@@ -828,11 +880,13 @@ def test_restore_into_an_empty_database_on_a_new_server(recover, make_db, derive
     derived_cleanup(empty)
     recover(f"empty = {empty!r}\n" + r'''
 owners = seed()
-saved, saved_totals = content(), totals(owners)
+saved, saved_totals, plans = content(), totals(owners), schedules()
 path = backup()
 DB["NAME"] = LIVE = empty
 result = restore(path)
-assert content() == saved and totals(owners) == saved_totals
+assert business(content()) == business(saved) and totals(owners) == saved_totals
+assert all(not content()[name] and not saved[name] for name in ACCESS - {"django_app_reportschedule"})  # nothing to end here
+assert schedules() == paused(plans, at(0, 100))
 assert content(result.previous_database) == {} and derived() == [result.previous_database]
 undone = undo_restore(result.previous_database, confirm=LIVE, clock=at(0, 200))  # the kept one has no tables
 assert content() == {} and derived() == [undone]
