@@ -1,6 +1,6 @@
 # TASK-045 review — Main screen as the hub
 
-Status: **In Review. Independent technical review Approve. Owner acceptance is pending under [DEC-054](../DECISION_LOG.md#dec-054-main-screen-as-the-hub).**
+Status: **Accepted by the owner on 2026-12-23 under [DEC-054](../DECISION_LOG.md#dec-054-main-screen-as-the-hub), after trying it locally; independent technical review Approve.**
 
 ## Scope
 

@@ -378,7 +378,7 @@ Remove the exception when a fixed Pillow release is available and locked, or whe
 
 ## DEC-054 Main screen as the hub
 
-- **Status** — Accepted owner decision, 2026-12-22, made after trying TASK-011, TASK-029 and TASK-013. Built in [TASK-045](testing/TASK-045_REVIEW.md); acceptance pending.
+- **Status** — Accepted owner decision, 2026-12-22, made after trying TASK-011, TASK-029 and TASK-013. Built in [TASK-045](testing/TASK-045_REVIEW.md); owner accepted 2026-12-23.
 - **Approval and scope** — The owner could not see all charts at once on a computer, found the pages too plain and asked that every page be reachable from the main screen. From three drawn directions the owner chose **B: Ana ekran merkez**, saw it in dark, light, on an inner page and on a phone, and approved building it as TASK-045 (`v0.26.0`). Calculation, stored data and the database do not change, and there is no new dependency. Push, merge, tags and cleanup still need their own authorization.
 - **Related records** — [DEC-036](#dec-036-mvp-content-decisions), [DEC-037](#dec-037-uiux-design-skill), [DEC-038](#dec-038-selected-ui-design-direction), [DEC-053](#dec-053-goal-placement-archived-links-and-joint-review), FR-014, FR-015, NFR-004, [MVP content](mvp/MVP.md), [Backlog](planning/BACKLOG.md).
 

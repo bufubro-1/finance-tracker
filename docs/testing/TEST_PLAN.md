@@ -126,7 +126,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-012.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Cash 1000 plus 10 units priced at 20 equals 1200; goal links add nothing; liabilities are explicitly excluded; incomplete totals are qualified.
-- **Status:** Executed for [TASK-008A](TASK-008A_REVIEW.md) except goal links — Passed; owner accepted 2026-12-22. Goal links exercised by [TASK-029](TASK-029_REVIEW.md); owner acceptance pending. The pure rules were exercised by [TASK-002](TASK-002_REVIEW.md).
+- **Status:** Executed for [TASK-008A](TASK-008A_REVIEW.md) except goal links — Passed; owner accepted 2026-12-22. Goal links exercised by [TASK-029](TASK-029_REVIEW.md); owner accepted 2026-12-23. The pure rules were exercised by [TASK-002](TASK-002_REVIEW.md).
 
 ### TC-013 — Monthly cash-flow reporting
 
@@ -142,7 +142,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-014.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Distribution sums to that subtotal; unknown values appear separately; empty or zero-value portfolios show guidance rather than invented percentages.
-- **Status:** Exercised by [TASK-008B](TASK-008B_REVIEW.md); owner accepted 2026-12-22. Both distributions on the main screen exercised by [TASK-045](TASK-045_REVIEW.md); owner acceptance pending.
+- **Status:** Exercised by [TASK-008B](TASK-008B_REVIEW.md); owner accepted 2026-12-22. Both distributions on the main screen exercised by [TASK-045](TASK-045_REVIEW.md); owner accepted 2026-12-23.
 
 ### TC-015 — Historical wealth
 
@@ -158,7 +158,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-016.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Validate positive targets; allow overdue goals with a clear state; closing a goal releases its account links, not cash.
-- **Status:** Exercised by [TASK-011](TASK-011_REVIEW.md) and [TASK-029](TASK-029_REVIEW.md) (release of account links); owner acceptance pending.
+- **Status:** Exercised by [TASK-011](TASK-011_REVIEW.md) and [TASK-029](TASK-029_REVIEW.md) (release of account links); owner accepted 2026-12-23.
 
 ### TC-017 — Savings reservations
 
@@ -174,7 +174,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-018.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Each account supports at most one active goal; withdrawal or falling value can reduce progress; missing/stale values qualify progress.
-- **Status:** Exercised by [TASK-029](TASK-029_REVIEW.md); owner acceptance pending.
+- **Status:** Exercised by [TASK-029](TASK-029_REVIEW.md); owner accepted 2026-12-23.
 
 ### TC-019 — Indicative monthly savings
 
@@ -182,7 +182,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-019.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Gap 1.00 over three opportunities rounds upward to 0.34 at scale 2; funded gives zero; overdue underfunded gives overdue, not division by zero; incomplete valuation qualifies the result.
-- **Status:** Exercised by [TASK-002](TASK-002_REVIEW.md) (pure rule) and [TASK-013](TASK-013_REVIEW.md) (goals, accounts and pages); owner acceptance pending.
+- **Status:** Exercised by [TASK-002](TASK-002_REVIEW.md) (pure rule) and [TASK-013](TASK-013_REVIEW.md) (goals, accounts and pages); owner accepted 2026-12-23.
 
 ### TC-020 — Savings explanations
 
@@ -342,7 +342,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-003, FR-037, NFR-004.
 - **Setup and steps:** Owner follows visible navigation and labels to sign in, create a synthetic account and find its balance on a desktop and narrow viewport.
 - **Expected result:** Clean readable cards, visible currency/value, clear active navigation, labeled intuitive form, preserved input and understandable errors/empty/success states; no horizontal clipping of essential controls.
-- **Status:** Prototype usability subset passed and owner-accepted at `6c937a6`; broader release scenarios remain Planned — Not Executed. See [closure evidence](M-009_CLOSURE.md). The new main screen and page layout are exercised by [TASK-045](TASK-045_REVIEW.md); owner acceptance pending.
+- **Status:** Prototype usability subset passed and owner-accepted at `6c937a6`; broader release scenarios remain Planned — Not Executed. See [closure evidence](M-009_CLOSURE.md). The new main screen and page layout are exercised by [TASK-045](TASK-045_REVIEW.md); owner accepted 2026-12-23.
 
 ### TC-040 — Atomic update and restart
 
@@ -598,7 +598,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-018, FR-048, NFR-008.
 - **Setup and steps:** Link account to goal; race a second assignment; withdraw/change value; close goal.
 - **Expected result:** At most one active goal per account; progress can fall; no blocked withdrawal or new asset; close releases links only.
-- **Status:** Exercised by [TASK-029](TASK-029_REVIEW.md); owner acceptance pending.
+- **Status:** Exercised by [TASK-029](TASK-029_REVIEW.md); owner accepted 2026-12-23.
 
 ### TC-072 — Data freshness propagation
 
