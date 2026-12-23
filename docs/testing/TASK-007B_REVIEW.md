@@ -43,6 +43,7 @@ No existing assertion was weakened. `test_admin.py` gained one route.
 |---|---|---|
 | 1 | Independent review | **Fixes required.** One Important finding: a name such as `x;=1+1` could still become a formula when a Turkish Excel opens the file by double click. One Minor: the yes/no cells were not tested. Both fixed. |
 | 2 | Independent review of the fixes | **Approve**. It read back 111,111 generated texts split at semicolons without finding a formula cell, and corrected four sentences in SETUP and this record. |
+| Whole batch | Independent review (Claude Opus) with TASK-030 and TASK-031 | One Important finding in the export: a day without any known value had the total `0.00` instead of an empty cell, and the test hid it. Fixed and approved; see the [TASK-031 record](TASK-031_REVIEW.md#review-rounds). |
 
 ## Limitations
 
@@ -50,3 +51,5 @@ No existing assertion was weakened. `test_admin.py` gained one route.
 - The files were not opened in Excel.
 - "Paused jobs" is shown only by recurring flows and price rounds. No outbound job exists before TASK-032 and TASK-033.
 - The archive is built in memory, which suits one person's records; a very large history was not measured.
+- Commit `ebe92ec` alone still writes `0.00` for the total of a day without any known value. The fix is in the last commit of the [TASK-031](TASK-031_REVIEW.md) branch, so the three tasks belong in one integration.
+- Older than this batch and unchanged by it: an operator without superuser rights cannot tell PostgreSQL's autovacuum from another session, so a restore can be refused with "Another session is still connected". Nothing is changed and a retry works. It made `test_limited_operator_long_name_grants_and_settings_survive` fail in one full run. The [TASK-029 record](TASK-029_REVIEW.md#limitations) names a second effect of the same cause.

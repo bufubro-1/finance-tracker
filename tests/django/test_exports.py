@@ -144,13 +144,20 @@ def test_unknown_stays_an_empty_cell(run_django, migrated_prototype):
 account(name="Euro", unit="EUR", amount="10")  # no price, so no value
 capture_snapshots(owner, clock=CLOCK)
 save_profile(owner, expected_version=0, income="0", expenses="", clock=CLOCK)
-WealthSnapshot.objects.update(subtotal_minor=None)
 files = tables(clock=CLOCK)
 line, = files["gecmis_satirlari.csv"]
 assert (line["miktar"], line["birim_fiyat"], line["fiyat_tarihi"], line["fiyat_id"], line["deger"], line["sorun"]) == ("10", "", "", "", "", "missing_price")
 assert files["gecmis_noktalari.csv"][0]["ara_toplam"] == "" and files["gecmis_noktalari.csv"][0]["bilinmeyen_sayisi"] == "1"
 assert (files["profil.csv"][0]["aylik_gelir"], files["profil.csv"][0]["aylik_gider"]) == ("0.00", "")
 assert "None" not in "".join(texts(export_archive(owner, clock=CLOCK)).values())
+# The next day a known balance of 0 joins the unknown one: that zero is real, and the day before stays unknown.
+account(name="Boş", amount="0")
+capture_snapshots(owner, clock=NEXT)
+def points():
+    return [(row["tarih"], row["ara_toplam"], row["bilinmeyen_sayisi"]) for row in tables()["gecmis_noktalari.csv"]]
+assert points() == [("2026-12-20", "", "1"), ("2026-12-21", "0.00", "1")], points()
+WealthSnapshot.objects.update(subtotal_minor=None)  # above the limit, with a known value
+assert points() == [("2026-12-20", "", "1"), ("2026-12-21", "", "1")], points()
 ''')
 
 
@@ -248,7 +255,8 @@ assert all(isinstance(reason, str) and len(reason) > 20 for reason in NOT_EXPORT
 # The same for each column: a new field is exported or named here.
 LEFT_OUT = {"owner", "normalized_name", "version", "submission_key", "fingerprint", "source_digest", "prices_checked_at", "prices_succeeded_at"}
 for name, (model, columns) in EXPORTS.items():
-    used = {path.split("__")[0] for source in columns.values() for path in ([source] if isinstance(source, str) else source[1:])}
+    used = {path.split("__")[0] for source in columns.values() for path in ([source] if isinstance(source, str) else source[1:])
+            if isinstance(path, str)}  # an expression exports no field
     kept = {field.name for field in model._meta.concrete_fields if not used & {field.name, field.attname, "pk" if field.primary_key else field.name}}
     assert kept <= LEFT_OUT, (name, kept - LEFT_OUT)
     assert name.isascii() and all(re.fullmatch(r"[a-z_]+", header) for header in columns), name
@@ -297,7 +305,7 @@ def test_download_response_and_section_on_every_state_of_the_page(run_django, mi
 def section(html):
     part, = re.findall(r'<section[^>]*aria-labelledby="export-heading".*?</section>', html, re.S)
     assert re.search(r'<a class="button" href="/profil/disa-aktar/#indirme-hatasi">', part), part
-    assert "Yedek değildir, geri yüklenemez." in part and "Excel" in part
+    assert "Yedek değildir, geri yüklenemez." in part and "Excel" in part and "kayıtlı raporlarınız" in part
     return part
 def downloaded():
     response = client.get(URL)

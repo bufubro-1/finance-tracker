@@ -28,7 +28,7 @@ No new dependency.
 
 | Check | Result | Details |
 |---|---|---|
-| Full suite with `FINANCE_TRACKER_REQUIRE_POSTGRES=1` (PostgreSQL 17) | PASSED | 844 passed; 810 before the task. |
+| Full suite with `FINANCE_TRACKER_REQUIRE_POSTGRES=1` (PostgreSQL 17) | PASSED | 845 passed after the last fix; 810 before the task. One earlier run of the same code had one failure with an older cause, described in the [TASK-007B record](TASK-007B_REVIEW.md#limitations). |
 | Migration check, `git diff --check` | PASSED | The suite runs the migration check. 0016 also ran backward and forward on PostgreSQL. No whitespace errors. |
 | One state on PostgreSQL | PASSED | A price corrected by another session while the report is being read does not appear in it. |
 | Concurrency | PASSED | Two first requests on PostgreSQL leave one root. In the browser, two requests sent at once on SQLite gave one revision. |
@@ -45,7 +45,8 @@ No existing assertion was weakened. Some changed because there is a sixth sectio
 |---|---|---|
 | 1 | Independent review | **Approve** with one Minor finding: the list could fail if the first report of a month was saved between its two reads. Fixed. |
 | 2 | Independent review of the fixes | **Approve**. Three wording corrections in the records. |
-| Whole batch | Independent review (Claude Opus) with TASK-030 and TASK-007B | Pending. |
+| Whole batch | Independent review (Claude Opus) with TASK-030 and TASK-007B | **Changes requested.** One Important finding: `gecmis_noktalari.csv` showed the total of a day without any known value as `0.00`. Two Minor: the report list did not mark a partial total, and the download texts did not name the reports. All fixed in one round. |
+| Whole batch, fixes | Independent review of the fixes | **Approve**. |
 
 ## Limitations
 

@@ -2664,10 +2664,14 @@ def capture_snapshots(owner, *, clock=utc_now):
             raise
 
 
+# Tells a known zero from a day without any known value, which is stored as 0 too.
+_HAS_VALUE = Exists(SnapshotLine.objects.filter(snapshot=OuterRef("pk"), value_minor__isnull=False))
+
+
 def _newest_points(owner):
-    """Newest revision per date, newest date first; has_value tells a known zero from a day without any known value."""
+    """Newest revision per date, newest date first."""
     return WealthSnapshot.objects.filter(owner=owner, successor__isnull=True).annotate(
-        has_value=Exists(SnapshotLine.objects.filter(snapshot=OuterRef("pk"), value_minor__isnull=False)),
+        has_value=_HAS_VALUE,
     ).order_by("-as_of_date")
 
 

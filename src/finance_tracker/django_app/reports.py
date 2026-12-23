@@ -200,6 +200,7 @@ def report_list(owner, *, clock=utc_now):
     rows = [{
         "id": report.pk, "period_start": report.period_start, "currency": report.currency,
         "subtotal": _text(report.payload["wealth"]["subtotal_minor"]), "warnings": len(report.payload["warnings"]),
+        "unknown_count": report.payload["wealth"]["unknown_count"],
         "generated": report.payload["generated_local"], "revisions": report.revisions,
     } for report in reports]
     return {

@@ -449,6 +449,18 @@ with patch.object(reports, "_resolve_for_read", side_effect=AssertionError("ran 
 ''')
 
 
+def test_the_list_marks_a_partial_total(run_django, migrated_prototype):
+    run_django(REPORT + r'''
+make_account(owner, "Nakit", "TRY", "10", noon(11, 1)); make_account(owner, "Euro", "EUR", "5", noon(11, 1))  # no price
+make_account(other, "Nakit", "TRY", "10", noon(11, 1))
+make(); make(who=other)
+with now_is(WHEN):
+    partial, complete = words(page("/raporlar/")), words(page("/raporlar/", c=signed_in(other)))
+assert "TRY 10.00" in partial and "Eksik: 1" in partial, partial
+assert "TRY 10.00" in complete and "Eksik" not in complete, complete
+''')
+
+
 def test_a_report_saved_while_the_list_is_read(run_django, migrated_prototype):
     run_django(REPORT + r'''
 from django.db import connection

@@ -37,7 +37,7 @@
     <li>
       <a class="row-action" href="{% url 'report_detail' report.id %}">{{ report.period_start|date:"F Y" }}</a>
       <strong>{% if report.subtotal %}{{ report.currency }} {{ report.subtotal }}{% else %}Bilinmiyor{% endif %}</strong>
-      <span class="muted">Oluşturma: {{ report.generated }}{% if report.revisions > 1 %} · {{ report.revisions }} sürüm{% endif %}{% if report.warnings %} · {{ report.warnings }} uyarı{% endif %}</span>
+      <span class="muted">Oluşturma: {{ report.generated }}{% if report.revisions > 1 %} · {{ report.revisions }} sürüm{% endif %}{% if report.unknown_count %} · Eksik: {{ report.unknown_count }}{% endif %}{% if report.warnings %} · {{ report.warnings }} uyarı{% endif %}</span>
     </li>
     {% endfor %}
   </ul>
