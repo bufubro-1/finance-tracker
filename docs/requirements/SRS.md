@@ -440,7 +440,7 @@ The system shall track observation dates, recording dates and explicit profile r
 
 - **Priority / release:** Must / MVP
 - **Rationale:** Support the approved savings/wealth scope and privacy boundaries.
-- **Acceptance criteria:** Viewing a page never refreshes data; confirming unchanged information is explicit; missing/stale data stays visible in dashboards, goals and reports. A manual price older than 7 days is stale ([DEC-036](../DECISION_LOG.md#dec-036-mvp-content-decisions)).
+- **Acceptance criteria:** Viewing a page never refreshes data; confirming unchanged information is explicit; missing/stale data stays visible in dashboards, goals and reports. A manual price older than 7 days is stale ([DEC-036](../DECISION_LOG.md#dec-036-mvp-content-decisions)), and a profile whose last review is more than 30 days old is due for review ([DEC-055](../DECISION_LOG.md#dec-055-profile-review-owned-export-monthly-report-and-the-sixth-section)).
 - **Dependencies:** Applicable ownership/currency prerequisites and task DAG in the backlog; no deferred ledger or reservation dependency.
 - **Trace:** TASK-008A, TASK-010, TASK-030, TASK-031; US-009, US-029, US-031; UC-008, UC-026, UC-028; TC-072, TC-062.
 - **Source:** Charter D1/D7/D9 and DEC-020 through DEC-026; BR-013, BR-021.
@@ -638,7 +638,7 @@ The old M1A-01–M1A-08 checks belonged to DEC-015's SQLite/Streamlit ledger pro
 | BR-010 | Superseded for MVP by BR-016 and BR-019 | Original reversal/replacement ledger corrections and historical-balance validation are deferred. |
 | BR-011 | Exactness mandatory; limits proposed under OQ-002 | Reject NaN/infinity, excess fractional monetary digits and signed-64-bit minor-unit overflow. Proposed quantity/price precision <=8 fractional digits; use exact Decimal multiplication. Presentation-only float conversions never feed back. |
 | BR-012 | Later Gemini | AI is untrusted explanation, never authoritative arithmetic or write input. Explicit exact one-call consent; no autonomous financial tools or personalized security buy/sell recommendations. |
-| BR-013 | Amended; thresholds proposed under OQ-003 | Retain separate quantity/balance observation dates and price dates; missing is not zero. Proposed stale prices >7 calendar days and profile review >30 days. Page views/carry-forward do not refresh timestamps. A price fetched under BR-027 is a new dated observation, not a refreshed one. |
+| BR-013 | Amended; thresholds decided by DEC-036 and DEC-055 | Retain separate quantity/balance observation dates and price dates; missing is not zero. A price is stale after more than 7 calendar days and a profile review is due after more than 30 days. Page views/carry-forward do not refresh timestamps. A price fetched under BR-027 is a new dated observation, not a refreshed one. |
 | BR-014 | Deferred | Original approved-field Telegram notification rule is deferred. Email privacy follows BR-022. |
 | BR-015 | Deferred | Original Telegram retry/catch-up policy is retained historically. Revised report/email policy is BR-022 pending OQ-005. |
 | BR-016 | Current; revision details OQ-002 | User supplies dated balance/quantity observations; initial observations establish a baseline, not new savings. Keep effective and recorded times and original revisions. Removing a holding is a zero observation, not physical deletion of history. |
