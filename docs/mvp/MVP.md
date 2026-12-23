@@ -62,3 +62,9 @@ Add new dated sections below.
 - **Placement:** goals on the main screen and a separate **Hedefler** page.
 - **Rules:** a goal needs an existing account, a past deadline is shown as overdue, and closing a goal is final.
 - **Archive:** a linked account in the archive is shown as not counted and counts again when it leaves the archive.
+
+### 2026-12-23 — Profile, export and monthly report (DEC-055)
+
+- **Profil:** optional monthly income and expense estimates, opened from the top of every page. After 30 days without a review the page asks to check them.
+- **Export:** the user downloads their own records from Profil as one ZIP of CSV files. It is not a backup.
+- **Raporlar:** a sixth section. A button makes the report of the previous month; making it again keeps the earlier one.

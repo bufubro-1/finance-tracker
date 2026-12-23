@@ -1631,3 +1631,55 @@ assert [list(model.objects.order_by("pk").values()) for model in (Goal, Account)
 link(goal, main, version=4)
 raw_fails("append-only", "DELETE FROM django_app_goalaccountlink")
 ''')
+
+
+def test_profile_postgres_integrity_concurrency_and_migration_0015(migrated, run_pg):
+    run_pg(migrated, RACE + r'''
+from datetime import timedelta
+from django.core.management import call_command
+from finance_tracker.django_app.financial_profile import confirm_profile, save_profile
+from finance_tracker.django_app.models import FinancialProfile
+a, b = user("a"), user("b"); account(a); account(b)
+def save(income="100.00", version=0, owner=a):
+    return save_profile(owner, expected_version=version, income=income, expenses="", clock=clock)
+def codes(out): return sorted(getattr(r, "code", "saved") if isinstance(r, (FinancialProfile, UpdateError)) else repr(r) for r in out)
+
+# A double click on the first save makes one row; two different first saves cannot both win.
+out = race([save] * 6)
+assert codes(out) == ["saved"] * 6 and [(p.owner_id, p.income_minor, p.version) for p in FinancialProfile.objects.all()] == [(a.pk, 10000, 1)], out
+out = race([lambda: save("1.00", owner=b), lambda: save("2.00", owner=b)])
+assert codes(out) == ["saved", "stale"] and FinancialProfile.objects.filter(owner=b).count() == 1, out
+# The same for a later save, for a double confirm, and for a confirm that races a save of other values.
+out = race([lambda: save("3.00", 1), lambda: save("4.00", 1)])
+assert codes(out) == ["saved", "stale"] and FinancialProfile.objects.get(owner=a).version == 2, out
+out = race([lambda: confirm_profile(a, expected_version=2, clock=lambda: NOW + timedelta(days=1))] * 4)
+assert codes(out) == ["saved"] * 4 and FinancialProfile.objects.get(owner=a).version == 3, out
+out = race([lambda: confirm_profile(a, expected_version=3, clock=lambda: NOW + timedelta(days=2)), lambda: save("5.00", 3)])
+assert codes(out) == ["saved", "stale"] and FinancialProfile.objects.get(owner=a).version == 4, out
+
+# A save that waits for another one sees its version afterwards, so no update is lost.
+locked, go = threading.Event(), threading.Event()
+def slow_save():
+    with transaction.atomic():
+        save("6.00", 4); locked.set(); assert go.wait(20)
+holder, held = in_thread(slow_save); assert locked.wait(20)
+thread, box = in_thread(lambda: save("7.00", 4)); wait_blocked(); go.set()
+holder.join(20); thread.join(20); assert held["value"] is None and getattr(box["value"], "code", None) == "stale", (held, box)
+assert (FinancialProfile.objects.get(owner=a).income_minor, FinancialProfile.objects.get(owner=a).version) == (600, 5)
+
+INSERT_PROFILE = ("INSERT INTO django_app_financialprofile (owner_id, income_minor, expenses_minor, updated_at, reviewed_at, version) "
+                  "VALUES (%s,%s,%s,now(),now(),%s)")
+c = user("c")
+raw_fails("profile_income_range", INSERT_PROFILE, (c.pk, -1, None, 1))
+raw_fails("profile_expenses_range", INSERT_PROFILE, (c.pk, None, -1, 1))
+raw_fails("out of range", INSERT_PROFILE, (c.pk, 2**63, None, 1))
+raw_fails("profile_version_positive", INSERT_PROFILE, (c.pk, None, None, 0))
+raw_fails("owner_id", INSERT_PROFILE, (a.pk, None, None, 1))
+
+before = list(Account.objects.order_by("pk").values())
+call_command("migrate", "django_app", "0014", interactive=False, verbosity=0)
+assert "django_app_financialprofile" not in connection.introspection.table_names()
+call_command("migrate", interactive=False, verbosity=0)
+assert FinancialProfile.objects.count() == 0 and list(Account.objects.order_by("pk").values()) == before
+assert save().version == 1
+''')

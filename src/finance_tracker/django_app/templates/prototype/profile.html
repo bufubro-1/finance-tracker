@@ -1,0 +1,58 @@
+{% extends 'prototype/page_band.html' %}
+{% block title %}Profil{% endblock %}
+{% block heading %}Profil{% endblock %}
+{% block band_text %}
+<p>Aylık gelir ve gider tahminleriniz isteğe bağlıdır; bakiyelerinizi, hedeflerinizi ve hareketlerinizi değiştirmez.</p>
+{% endblock %}
+{% block page %}
+{% if saved %}<div class="success-state" role="status">Profil kaydedildi.</div>{% endif %}
+{% if reviewed %}<div class="success-state" role="status">Tahminleriniz gözden geçirildi olarak kaydedildi.</div>{% endif %}
+{% if not has_accounts %}
+<section class="empty-state" aria-labelledby="account-heading">
+  <h2 id="account-heading">Önce bir hesap oluşturun.</h2>
+  <p>Tahminler raporlama para birimindedir; bu birim ilk hesabınızla kesinleşir.</p>
+  <a class="button" href="{% url 'create_account' %}">Hesap oluştur</a>
+</section>
+{% elif not currency %}
+{% if refused %}<div class="form-errors" role="alert" tabindex="-1"><p>{{ refused }}</p></div>{% endif %}
+<p>Para birimi desteklenmediği için tahminler gösterilemiyor.</p>
+{% else %}
+<div class="page-cols">
+<section class="creation-panel" aria-labelledby="estimate-heading">
+  <h2 id="estimate-heading">Aylık tahmininiz</h2>
+  {% if confirm_error %}<div class="form-errors" id="onay-hatasi" role="alert" tabindex="-1"><p>{{ confirm_error }}</p>{% if reopen %}<p><a class="row-action" href="{% url 'profile' %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
+  {% if income or expenses %}
+  {% if profile.review_due %}<p class="stale-note">Tahminleriniz {{ review_days }} günden uzun süredir gözden geçirilmedi. Değiştiyse güncelleyin, değişmediyse onaylayın.</p>{% endif %}
+  <dl class="compare-list">
+    <dt>Tahmini aylık gelir</dt>
+    <dd>{% if income %}<span class="currency">{{ currency }}</span> {{ income }}{% else %}Girilmedi{% endif %}</dd>
+    <dt>Tahmini aylık gider</dt>
+    <dd>{% if expenses %}<span class="currency">{{ currency }}</span> {{ expenses }}{% else %}Girilmedi{% endif %}</dd>
+    <dt>Tahmini aylık {% if profile.surplus_minor < 0 %}açık{% else %}fazla{% endif %}</dt>
+    <dd>{% if surplus %}<span class="currency">{{ currency }}</span> {{ surplus }}{% else %}Hesaplanamıyor: {% if income %}gider{% else %}gelir{% endif %} tahmini eksik{% endif %}</dd>
+  </dl>
+  <p class="muted">Tahmindir; gerçek birikim veya bakiye değildir.</p>
+  <p>Son gözden geçirme: <strong>{{ profile.reviewed_on|date:"Y-m-d" }}</strong></p>
+  {# The fragment leads to an id that only a refused page has: the browser keeps it over the redirect of a saved form. #}
+  <form method="post" action="{% url 'confirm_profile' %}#onay-hatasi">
+    {% csrf_token %}
+    <input type="hidden" name="expected_version" value="{{ profile.version }}">
+    <button class="logout-button" type="submit">Bilgiler hâlâ doğru</button>
+  </form>
+  {% else %}
+  <p>Henüz tahmin girmediniz. Girmeden de uygulamanın tamamını kullanabilirsiniz.</p>
+  {% endif %}
+</section>
+<section class="creation-panel" aria-labelledby="edit-heading">
+  <h2 id="edit-heading">Tahminleri düzenle</h2>
+  <form method="post" action="{% url 'profile' %}#profil-hatasi" class="account-form">
+    {% csrf_token %}
+    {% if form.errors %}<div class="form-errors" id="profil-hatasi" role="alert" tabindex="-1"><p>Lütfen aşağıdaki hataları düzeltin. Girdiğiniz bilgiler korundu.</p>{{ form.non_field_errors }}{% if form.expected_version.errors %}<p>Profil bilgileri geçersiz.</p>{% endif %}{% if reopen %}<p><a class="row-action" href="{% url 'profile' %}">Formu güncel bilgilerle yeniden aç</a></p>{% endif %}</div>{% endif %}
+    {% for field in form.visible_fields %}{% include 'prototype/form_field.html' with field=field only %}{% endfor %}
+    {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+    <div class="form-actions"><button class="button" type="submit">Kaydet</button></div>
+  </form>
+</section>
+</div>
+{% endif %}
+{% endblock %}

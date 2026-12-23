@@ -25,7 +25,7 @@ def test_every_page_loads_only_same_origin_assets(run_django, migrated_prototype
 import re
 anonymous_client = Client(HTTP_HOST="127.0.0.1")
 pages = [(anonymous_client, p) for p in ("/login/", "/password_reset/", "/missing/")] + [
-    (as_member, p) for p in ("/", "/baslangic/", "/accounts/", "/accounts/create/", "/bildirimler/", "/fiyatlar/")] + [
+    (as_member, p) for p in ("/", "/baslangic/", "/accounts/", "/accounts/create/", "/bildirimler/", "/fiyatlar/", "/profil/")] + [
     (as_admin, reverse(n)) for n in ("admin_members", "admin_invitations", "admin_health", "admin_keys")]
 seen = 0
 for client, path in pages:
@@ -132,7 +132,7 @@ for path, section, title in (
         ("/hedefler/", "goals", "Hedefler"), (reverse("create_goal"), "goals", "Hedef oluştur"),
         (f"/hedefler/{item.pk}/", "goals", "<i>Ev</i>"), (f"/hedefler/{done.pk}/", "goals", "Eski"),
         ("/fiyatlar/", "prices", "Fiyatlar"), ("/gecmis/", "history", "Geçmiş"),
-        ("/bildirimler/", "notifications", "Bildirimler")):
+        ("/bildirimler/", "notifications", "Bildirimler"), ("/profil/", "profile", "Profil")):
     check(path, section, title)
 assert band(page(f"/accounts/{main.pk}/"))[1] == [("Bakiye", "USD 1,000.00")]
 section, figures, links, text = band(page(f"/accounts/{euro.pk}/"))

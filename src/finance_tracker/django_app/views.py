@@ -14,13 +14,19 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
+from finance_tracker.finance_rules import PROFILE_REVIEW_DAYS
+
 from .account_rules import (
     ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, PROTOTYPE_SCALE, SUPPORTED_CURRENCIES,
     format_minor, quantity_text,
 )
+from .financial_profile import (
+    INVALID_PROFILE_MESSAGE, UNSUPPORTED_CURRENCY_MESSAGE, confirm_profile as confirm_profile_service,
+    profile_summary, save_profile as save_profile_service,
+)
 from .forms import (
     AccountArchiveForm, AccountCreationForm, AccountRenameForm, GoalAccountsForm, GoalCloseForm, GoalForm,
-    MoneyFlowForm, MoneyFlowUndoForm, OnboardingForm, PriceForm,
+    MoneyFlowForm, MoneyFlowUndoForm, OnboardingForm, PriceForm, ProfileConfirmForm, ProfileForm,
     RecurringFlowForm, RecurringFlowStopForm,
 )
 from .goals import (
@@ -33,7 +39,7 @@ from .mfa_views import start_pending
 from .models import Account, Goal, RecurringFlow, SavingsMovement, UserSettings
 from .services import (
     EXCESS_WITHDRAWAL_MESSAGE, CreationError, CurrencyLockedError, UpdateError,
-    _amount_to_minor, _priceable_assets, _supported_currency, account_detail_summary, account_history, account_recurring_flows,
+    _amount_to_minor, _priceable_assets, _signed_minor, _supported_currency, account_detail_summary, account_history, account_recurring_flows,
     compare_snapshots, complete_onboarding, confirm_interval as confirm_interval_service,
     create_recurring_flow as create_recurring_flow_service,
     create_savings_account, mark_notification_read as mark_notification_read_service,
@@ -905,3 +911,68 @@ def close_goal(request, pk):
     except UpdateError as error:
         return _render_goal_page(request, goal, close_error=str(error), reopen=error.code == "stale")
     return redirect(f"{reverse('goals')}?closed=1")
+
+
+def _render_profile(request, *, form=None, confirm_error=None, reopen=False):
+    preferences = UserSettings.objects.filter(owner=request.user).first()
+    currency = _supported_currency(preferences)
+    # No prepare_read: the page shows no balance, price or history.
+    summary = profile_summary(request.user, today=owner_today(preferences, utc_now())) or {}
+    income, expenses, surplus = (summary.get(name) for name in ("income_minor", "expenses_minor", "surplus_minor"))
+    income, expenses = (None if minor is None else format_minor(minor) for minor in (income, expenses))
+    return render(request, "prototype/profile.html", {
+        "active_page": "profile",
+        "currency": currency,
+        "has_accounts": Account.objects.filter(owner=request.user).exists(),
+        "profile": summary,
+        "income": income,
+        "expenses": expenses,
+        "surplus": None if surplus is None else _signed_minor(surplus),
+        "review_days": PROFILE_REVIEW_DAYS,
+        "form": form or ProfileForm(currency=currency, initial={
+            "income": (income or "").replace(",", ""), "expenses": (expenses or "").replace(",", ""),
+            "expected_version": summary.get("version", 0),
+        }),
+        "confirm_error": confirm_error,
+        "refused": UNSUPPORTED_CURRENCY_MESSAGE if request.method == "POST" and currency is None else None,
+        "reopen": reopen,
+        "saved": request.method == "GET" and request.GET.get("saved") == "1",
+        "reviewed": request.method == "GET" and request.GET.get("reviewed") == "1",
+    })
+
+
+@never_cache
+@login_required
+@require_http_methods(["GET", "POST"])
+def profile(request):
+    require_owner(request.user)
+    if request.method == "GET":
+        return _render_profile(request)
+    form = ProfileForm(
+        request.POST, currency=_supported_currency(UserSettings.objects.filter(owner=request.user).first()),
+    )
+    reopen = False
+    if form.is_valid():
+        try:
+            save_profile_service(request.user, **form.cleaned_data)
+        except UpdateError as error:
+            form.add_error(None, str(error))
+            reopen = error.code == "stale"
+        else:
+            return redirect(f"{reverse('profile')}?saved=1")
+    return _render_profile(request, form=form, reopen=reopen)
+
+
+@never_cache
+@login_required
+@require_POST
+def confirm_profile(request):
+    require_owner(request.user)
+    form = ProfileConfirmForm(request.POST)
+    if not form.is_valid():
+        return _render_profile(request, confirm_error=INVALID_PROFILE_MESSAGE)
+    try:
+        confirm_profile_service(request.user, expected_version=form.cleaned_data["expected_version"])
+    except UpdateError as error:
+        return _render_profile(request, confirm_error=str(error), reopen=error.code == "stale")
+    return redirect(f"{reverse('profile')}?reviewed=1")

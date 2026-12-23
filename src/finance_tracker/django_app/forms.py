@@ -8,8 +8,10 @@ from .account_rules import (
     ACCOUNT_UNITS, DEFAULT_REPORTING_CURRENCY, SUPPORTED_CURRENCIES, WEEKDAY_LABELS,
     clean_account_name, clean_flow_name, clean_goal_name, parse_opening_balance, parse_quantity,
 )
+from .financial_profile import INVALID_PROFILE_MESSAGE, parse_estimate
 from .goals import ACCOUNT_NOT_FOUND_MESSAGE
 from .models import ACCOUNT_KINDS
+from .services import UpdateError
 
 RECURRING_SCHEDULE_CHOICES = (
     (
@@ -348,6 +350,44 @@ class GoalAccountsForm(forms.Form):
     def __init__(self, *args, account_ids, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["accounts"].choices = [(pk, pk) for pk in account_ids]
+
+
+class ProfileForm(forms.Form):
+    income = forms.CharField(
+        label="Aylık gelir tahmini", max_length=64, required=False,
+        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
+    )
+    expenses = forms.CharField(
+        label="Aylık gider tahmini", max_length=64, required=False,
+        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
+    )
+    expected_version = forms.IntegerField(min_value=0, widget=forms.HiddenInput)
+
+    def __init__(self, *args, currency, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.currency = currency
+        for name in ("income", "expenses"):
+            self.fields[name].help_text = (
+                f"{ACCOUNT_UNITS.get(currency, currency)} biriminde; ondalık için nokta kullanın (örnek: 1000.00). "
+                "Bilmiyorsanız boş bırakın; 0 yazarsanız sıfır sayılır."
+            )
+
+    def _estimate(self, name):
+        try:
+            parse_estimate(self.cleaned_data[name], self.currency)
+        except UpdateError as error:
+            raise forms.ValidationError(str(error)) from None
+        return self.cleaned_data[name]
+
+    def clean_income(self):
+        return self._estimate("income")
+
+    def clean_expenses(self):
+        return self._estimate("expenses")
+
+
+class ProfileConfirmForm(forms.Form):
+    expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
 
 
 class PriceForm(forms.Form):

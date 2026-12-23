@@ -300,12 +300,12 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-030 — Optional profile and review dates
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.27.0`). See the [TASK-030 review](../testing/TASK-030_REVIEW.md).
 - **WBS / estimate:** 4.5 / 8 h, focused tests and notes included.
 - **Dependencies:** TASK-025B, TASK-003.
 - **Related requirements:** FR-040, FR-050; applicable tests in RTM.
 - **Acceptance criteria:** Users manually maintain optional income/expense estimates and explicitly confirm unchanged information; estimated surplus stays separate; no profile requirement for reports.
-- **Decision gates:** None.
+- **Decision gates:** None. The review threshold is settled by [DEC-055](../DECISION_LOG.md#dec-055-profile-review-owned-export-monthly-report-and-the-sixth-section).
 
 ### TASK-007B — Owned export and expanded recovery
 

@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 MAX_MINOR = 2**63 - 1
 MAX_FRACTION_DIGITS = 8
 STALE_PRICE_DAYS = 7
+PROFILE_REVIEW_DAYS = 30
 _MAX_ADJUSTED = 30  # rejects absurd magnitudes before any exact arithmetic
 _CURRENCY_SCALES = {"TRY": 2, "USD": 2, "EUR": 2, "GBP": 2, "JPY": 0, "KWD": 3}
 CURRENCY_SCALES = MappingProxyType(_CURRENCY_SCALES)  # read-only view for persistence constraints
@@ -244,6 +245,11 @@ def _check_date(value):
 def is_price_stale(effective_date, today):
     """True when a manual price is older than 7 calendar days (DEC-036, BR-013, FR-050)."""
     return (_check_date(today) - _check_date(effective_date)).days > STALE_PRICE_DAYS
+
+
+def is_profile_review_due(reviewed_on, today):
+    """True when the last explicit profile review is more than 30 calendar days old (DEC-055, BR-013)."""
+    return (_check_date(today) - _check_date(reviewed_on)).days > PROFILE_REVIEW_DAYS
 
 
 def recurring_due_dates(after, through, *, weekday=None, month_day=None):

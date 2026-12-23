@@ -578,3 +578,24 @@ class GoalAccountLink(models.Model):
                 name="goal_link_one_active_per_account",
             ),
         ]
+
+
+class FinancialProfile(models.Model):
+    """Optional monthly estimates in the reporting currency; NULL is unknown, zero is known (BR-021)."""
+    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    income_minor = models.BigIntegerField(null=True, blank=True)
+    expenses_minor = models.BigIntegerField(null=True, blank=True)
+    updated_at = models.DateTimeField(editable=False)
+    reviewed_at = models.DateTimeField(editable=False)
+    version = models.PositiveIntegerField(default=1, editable=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(income_minor__gte=0, income_minor__lte=MAX_MINOR), name="profile_income_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(expenses_minor__gte=0, expenses_minor__lte=MAX_MINOR), name="profile_expenses_range",
+            ),
+            models.CheckConstraint(condition=models.Q(version__gte=1), name="profile_version_positive"),
+        ]
