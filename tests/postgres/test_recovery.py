@@ -706,6 +706,43 @@ assert "django_app_reportschedule" not in content()
 ''')
 
 
+def test_an_old_reminder_does_not_return_with_a_backup(recover):
+    recover(r'''
+from django.core import mail
+from django.test import override_settings
+from finance_tracker.django_app.schedule import run_due_reminders
+owners = seed()
+User.objects.filter(pk__in=[o.pk for o in owners]).update(email_verified=True)
+def january(day, hour=6): return lambda: datetime(2027, 1, day, hour, 0, tzinfo=timezone.utc)
+def remind(clock, backend="locmem"):
+    with override_settings(EMAIL_BACKEND=f"django.core.mail.backends.{backend}.EmailBackend", REMINDER_EMAIL_FROM="x@sender.invalid", WEBAUTHN_ORIGIN="https://finance.invalid"):
+        counts = run_due_reminders(clock=clock)
+    connections.close_all()
+    return {name: number for name, number in counts.items() if number}
+def rows():
+    found = list(JobOccurrence.objects.filter(kind="reminder").order_by("pk").values_list("owner_id", "period_start", "status", "attempts"))
+    connections.close_all()
+    return found
+DEC = date(2026, 12, 1)
+mail.outbox = []
+# The first owner's reminder of 18 January is not in the backup at all; the second owner's first attempt had failed.
+ReportSchedule.objects.filter(owner=owners[0]).update(enabled=False)
+with patch("django.core.mail.backends.locmem.EmailBackend.open", side_effect=TimeoutError):
+    assert remind(january(18)) == {"failed": 1}
+ReportSchedule.objects.update(enabled=True)
+connections.close_all()
+path = backup()
+assert remind(january(18, 7)) == {"sent": 2} and len(mail.outbox) == 2
+restore(path)
+assert rows() == [(owners[1].pk, DEC, "failed", 1)]
+assert remind(january(18, 8)) == {}  # paused
+assert resume_schedules(clock=january(18, 9)) == 2
+assert remind(january(18, 10)) == remind(january(20)) == {} and len(mail.outbox) == 2 and rows() == [(owners[1].pk, DEC, "failed", 1)]
+# The next one goes out as usual.
+assert remind(lambda: datetime(2027, 2, 18, 6, 0, tzinfo=timezone.utc)) == {"sent": 2} and len(mail.outbox) == 4
+''')
+
+
 def test_price_round_is_not_repeated_or_doubled_across_a_restore(recover):
     recover(r'''
 from django.test import override_settings

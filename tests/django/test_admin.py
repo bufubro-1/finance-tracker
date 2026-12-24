@@ -184,7 +184,15 @@ for n, state in enumerate(({"enabled": True}, {"enabled": True}, {"enabled": Fal
     ReportSchedule.objects.create(owner=User.objects.create_user(f"plan{n}@example.invalid", password, is_active=False),
                                   month_day=1, at=time(9), active_from=now, **state)
 JobOccurrence.objects.create(owner=member, kind="report", period_start=date(2026, 11, 1), due_at=now, status="failed", resolved_at=now)
+def reminders(html):
+    return re.findall(r'<tr><th scope="row">([^<]*hatırlatma[^<]*)</th><td>(\d+)</td></tr>', html)
+FAILED, UNCLEAR = "Gönderilemeyen hatırlatma e-postaları", "Sonucu belirsiz hatırlatma e-postaları"
+assert reminders(html) == [(FAILED, "0"), (UNCLEAR, "0")]
+for n, state in enumerate(("sent", "sending", "failed", "failed", "uncertain"), start=1):
+    JobOccurrence.objects.create(owner=member, kind="reminder", period_start=date(2026, n, 1), due_at=now, status=state, attempts=1,
+                                 claimed_at=now, resolved_at=None if state == "sending" else now)
 html = page(as_admin.get("/yonetim/saglik/"))
+assert reminders(html) == [(FAILED, "2"), (UNCLEAR, "1")]
 assert jobs(html) == [("Etkin rapor zamanlamaları", "2"), ("Duraklatılan rapor zamanlamaları", "1"), ("Oluşturulamayan otomatik raporlar", "1")]
 JobOccurrence.objects.all().delete(); ReportSchedule.objects.all().delete(); User.objects.filter(email__startswith="plan").delete()
 User.objects.create_user("asleep@example.invalid", password, is_active=False)

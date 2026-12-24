@@ -161,7 +161,7 @@ EXPORTS = {
     }),
     "zamanlanmis_isler.csv": (JobOccurrence, {
         "id": "pk", "tur": "kind", "donem_baslangici": "period_start", "vade_zamani": "due_at", "durum": "status",
-        "rapor_id": "report_id", "sonuc_zamani": "resolved_at",
+        "rapor_id": "report_id", "deneme_sayisi": "attempts", "son_deneme_zamani": "claimed_at", "sonuc_zamani": "resolved_at",
     }),
 }
 

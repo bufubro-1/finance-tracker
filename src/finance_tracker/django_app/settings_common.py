@@ -46,6 +46,9 @@ TIME_ZONE = "UTC"
 LANGUAGE_CODE = "tr"
 STATIC_URL = "/static/"
 EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
+EMAIL_TIMEOUT = 15  # seconds, DEC-056; password reset mail too
+# Blank keeps report reminders off (DEC-056); the dummy backend cannot decide that, because it reports success.
+REMINDER_EMAIL_FROM = ""
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 # DEC-036, owner decision 2026-12-09: browser-close sessions (unchecked User, every Admin) idle out
