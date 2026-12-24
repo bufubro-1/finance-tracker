@@ -445,7 +445,7 @@ Remove the exception when a fixed Pillow release is available and locked, or whe
 
 **Owner's review, 2026-12-24.** The owner made an automatic report on the trial server and saw that a repeated run changes nothing. With the acceptance the owner confirmed four behaviors: a User who returns from a suspension gets the latest missed report at the next run; the notice of an unclear email leaves the page when the report is due; there is no pause between the three attempts; and an automatic report saves no history point.
 
-**Tags of this batch.** Fixes to TASK-032, TASK-033 and earlier tasks were committed on the TASK-019 branch, among them the history point with an old price and the password reset. So `v0.30.0`, `v0.31.0` and `v0.32.0` all mark the last of the three merges, and no tag marks a state with these defects.
+**Tags of this batch.** Fixes to TASK-032, TASK-033 and earlier tasks were committed on the TASK-019 branch, among them the history point with an old price and the password reset. So `v0.30.0`, `v0.31.0` and `v0.32.0` all mark the last merge of the batch, and no tag marks a state with these defects.
 
 ## Governance approval evidence
 

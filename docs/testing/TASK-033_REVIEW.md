@@ -1,6 +1,6 @@
 # TASK-033 review — Generic reminder email
 
-Status: **Accepted by the owner on 2026-12-24 in the joint review under [DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification); independent technical review Approve in round 2. No real email was sent. The owner did not try the email in the review; the orchestrator's trial with a file instead of a mail server is the evidence.**
+Status: **Accepted by the owner on 2026-12-24 in the joint review under [DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification); independent technical review Approve in round 2. Merged to `main` as `92f2d5a`; `v0.31.0` marks `1263929`, the last merge of the batch, after the CI and ARM64 container workflows passed on it. No real email was sent. The owner did not try the email in the review; the orchestrator's trial with a file instead of a mail server is the evidence.**
 
 ## Scope
 

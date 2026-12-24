@@ -1,6 +1,6 @@
 # TASK-032 review — Monthly reporting scheduler
 
-Status: **Accepted by the owner on 2026-12-24 in the joint review under [DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification); independent technical review Approve in round 2.**
+Status: **Accepted by the owner on 2026-12-24 in the joint review under [DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification); independent technical review Approve in round 2. Merged to `main` as `8246319`; `v0.30.0` marks `1263929`, the last merge of the batch, after the CI and ARM64 container workflows passed on it.**
 
 ## Scope
 

@@ -1,6 +1,6 @@
 # TASK-019 review — System, privacy and owner verification
 
-Status: **Accepted by the owner on 2026-12-24 with the listed conditions, in the joint review under [DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification); independent technical review Approve in round 2.**
+Status: **Accepted by the owner on 2026-12-24 with the listed conditions, in the joint review under [DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification); independent technical review Approve in round 2. Merged to `main` as `eba2e5e`, with a test fix as `1263929`; `v0.32.0` marks `1263929`, that last merge, after the CI and ARM64 container workflows passed on it.**
 
 This record is no release acceptance. M-007 and TASK-020 stay open.
 
