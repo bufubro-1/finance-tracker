@@ -281,6 +281,22 @@ assert (job.claimed_at, job.resolved_at) == (noon(11, 28, 5)(), noon(11, 28, 5)(
 ''')
 
 
+def test_a_clock_that_steps_back_uses_up_no_attempt(run_django, migrated_prototype):
+    run_django(REMINDER + r'''
+plan()
+readings = iter([DUE(), DUE()])  # the run and the owner; the check after the connection reads an earlier time
+assert remind(lambda: next(readings, DUE() - timedelta(seconds=1))) == mails(sent=1) and jobs() == [(NOV, "sent", 1)]
+''')
+
+
+def test_a_connection_that_opens_after_the_report_is_due_sends_nothing(run_django, migrated_prototype):
+    run_django(REMINDER + r'''
+plan()
+readings = iter([DUE(), DUE()])
+assert remind(lambda: next(readings, at(2026, 12, 1, 6, 0)())) == mails(failed=1) and not Client_.delivered
+''')
+
+
 def test_no_retry_once_the_report_is_due_or_exists(run_django, migrated_prototype):
     run_django(REMINDER + r'''
 plan(day=5); plan(day=5, who=other)

@@ -22,6 +22,9 @@ backups/
 *.sqlite-*
 *.sqlite3
 *.sqlite3-*
+*.dump.gpg
+*.dump.gpg.json
+finance-tracker-*.zip
 
 # Python environments and generated files
 .venv/

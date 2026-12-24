@@ -1,6 +1,6 @@
 # TASK-032 review — Monthly reporting scheduler
 
-Status: **Ready for the owner's joint review under [DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification); independent technical review Approve in round 2. Local commit only: not pushed, merged or tagged.**
+Status: **Accepted by the owner on 2026-12-24 in the joint review under [DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification); independent technical review Approve in round 2.**
 
 ## Scope
 
@@ -42,11 +42,13 @@ Existing assertions changed only because the behavior grew: the file count and t
 |---|---|---|
 | 1 | Independent review | **Changes requested**, for one Important test gap: no test failed when the report month came from the UTC date. Three Minor: the page could promise a month whose result was already final, one assertion could not fail, and the list of saved reports took half a row on wide screens. The orchestrator added a fifth: the failure notice stayed after the User had made that report by hand. All fixed. |
 | 2 | Independent review of the fixes | **Approve** for the four findings of the review. The orchestrator checked the fifth fix and its test. |
+| Batch | Independent review of all three tasks | **Changes requested.** For this task one Important finding: an automatic report also saved the history point of its day, with an old or missing price, and a past point cannot be corrected. A scheduled report now saves no history point; the next visit saves the points that are due. Two Minor: a clock that stepped back during a run could end the month as failed, and the Admin health page counted schedules that cannot run as active. All fixed with commits of TASK-019; the [TASK-019 review](TASK-019_REVIEW.md#review-rounds) has the re-review. |
 
 ## Limitations
 
 - Nothing starts the command yet. The host timer comes with TASK-020; until then the page names a next report that only a manual start of the command makes.
-- The command does not fetch prices, because prices are fetched only when a page opens ([DEC-052](../DECISION_LOG.md#dec-052-fetched-prices-in-the-mvp)). A User who stays away for long gets a report with warnings about old or missing prices.
+- The command does not fetch prices, because prices are fetched only when a page opens ([DEC-052](../DECISION_LOG.md#dec-052-fetched-prices-in-the-mvp)). A User who stays away for long gets a report with warnings about old or missing prices. Such a report saves no history point. If better prices arrive with the next visit, the point of that month end can show another total than the report, which keeps its warning. With a price of at most seven days the two were equal in a trial.
 - If the User changes the schedule between a due time and the next run of the command, the automatic report of that month is left out. The button still makes it.
+- A suspended User who becomes active again gets the latest missed report at the next run, and a reminder if one is due. DEC-056 named only a stopped server; the owner accepted this on 2026-12-24.
 - The User cannot choose a time zone (UC-027).
 - An unexpected error is reported only as a count, without a cause, so that no private text reaches a log.

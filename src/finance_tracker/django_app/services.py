@@ -2285,26 +2285,34 @@ def recorded_accounts(owner, *, clock=utc_now):
         return _account_overview(owner, preferences, owner_today(preferences, _aware_utc(clock)))
 
 
+_NEWEST_FIRST = ("-effective_date", "-recorded_at", "-pk")
+
+
+def _newest_rows(rows, *keys):
+    """The newest row per key: all that the value of one date needs of a long history (NFR-007)."""
+    return rows.annotate(
+        position=Window(RowNumber(), partition_by=keys, order_by=_NEWEST_FIRST),
+    ).filter(position=1).order_by(*_NEWEST_FIRST)
+
+
 def _account_overview(owner, preferences, today):
     """One owner-scoped query set supplies cards, valuation, the exact wealth total and both distributions."""
     # Latest eligible active revision: effective <= owner's local today, then recorded order.
-    eligible = {"effective_date__lte": today, "successor__isnull": True}
-    newest_first = ("-effective_date", "-recorded_at", "-pk")
+    recorded = {"owner": owner, "effective_date__lte": today}
+    eligible = {**recorded, "successor__isnull": True}
     accounts = list(Account.objects.filter(owner=owner, archived_at__isnull=True).prefetch_related(
         Prefetch("observations", to_attr="opening_records",
-                 queryset=BalanceObservation.objects.filter(**eligible).order_by(*newest_first)),
+                 queryset=_newest_rows(BalanceObservation.objects.filter(**eligible), "account_id")),
         Prefetch("observations", to_attr="review_balance_records",
-                 queryset=BalanceObservation.objects.filter(effective_date__lte=today)
-                 .exclude(origin="automatic").order_by(*newest_first)),
-        Prefetch("holdings", to_attr="holding_records",
-                 queryset=HoldingObservation.objects.filter(**eligible).select_related("asset").order_by(*newest_first)),
-        Prefetch("holdings", to_attr="review_holding_records",
-                 queryset=HoldingObservation.objects.filter(effective_date__lte=today)
-                 .exclude(origin="automatic").select_related("asset").order_by(*newest_first)),
+                 queryset=_newest_rows(BalanceObservation.objects.filter(**recorded).exclude(origin="automatic"), "account_id")),
+        Prefetch("holdings", to_attr="holding_records", queryset=_newest_rows(
+            HoldingObservation.objects.filter(**eligible), "account_id", "asset_id",
+        ).prefetch_related("asset")),
+        Prefetch("holdings", to_attr="review_holding_records", queryset=_newest_rows(
+            HoldingObservation.objects.filter(**recorded).exclude(origin="automatic"), "account_id", "asset_id",
+        ).prefetch_related("asset")),
     ))
-    price_rows = list(
-        PriceObservation.objects.filter(owner=owner, **eligible).order_by(*newest_first)
-    )
+    price_rows = list(_newest_rows(PriceObservation.objects.filter(**eligible), "asset_id"))
     archived = [
         {
             "id": account.pk, "name": account.name,
@@ -2490,22 +2498,24 @@ class _HistoryRows:
     points: dict  # newest WealthSnapshot by date
 
 
-def _load_history(owner, preferences, today):
+def _load_history(owner, preferences, today, *, only=None):
+    """All dates up to today, or with only the rows that value this one date."""
     zone = _owner_zone_name(preferences)
     active = {"owner": owner, "successor__isnull": True}
-    newest_first = ("-effective_date", "-recorded_at", "-pk")
+
+    def chains(rows, *keys):
+        rows = rows.filter(**active, effective_date__lte=only or today)
+        return _by_key(_newest_rows(rows, *keys) if only else rows.order_by(*_NEWEST_FIRST), keys[0])
+
     return _HistoryRows(
         preferences=preferences, currency=_supported_currency(preferences), today=today,
         accounts=[
             (row, local_date(row.created_at, zone), row.archived_at and local_date(row.archived_at, zone))
             for row in Account.objects.filter(owner=owner).order_by("pk")
         ],
-        balances=_by_key(BalanceObservation.objects.filter(
-            **active, effective_date__lte=today).order_by(*newest_first), "account_id"),
-        holdings=_by_key(HoldingObservation.objects.filter(
-            **active, effective_date__lte=today).select_related("asset").order_by(*newest_first), "account_id"),
-        prices=_by_key(PriceObservation.objects.filter(
-            **active, effective_date__lte=today).order_by(*newest_first), "asset_id"),
+        balances=chains(BalanceObservation.objects, "account_id"),
+        holdings=chains(HoldingObservation.objects.prefetch_related("asset"), "account_id", "asset_id"),
+        prices=chains(PriceObservation.objects, "asset_id"),
         points={row.as_of_date: row for row in WealthSnapshot.objects.filter(**active)},
     )
 

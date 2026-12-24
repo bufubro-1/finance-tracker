@@ -139,15 +139,16 @@ def _run_each(job, counts, clock):
 
 def _run_report(schedule, clock):
     """Make the latest due report of one owner; the outcome to count, None when nothing is due."""
+    now = _aware_utc(clock)  # read once: a clock that steps back must not make a due month look not yet ended
     owner, zone = schedule.owner, _zone_name(schedule.owner)
-    due = monthly_due_instants(_aware_utc(clock), schedule.month_day, schedule.at, zone)[0]
+    due = monthly_due_instants(now, schedule.month_day, schedule.at, zone)[0]
     job = {"owner": owner, "kind": "report", "period_start": _period(due, zone)}
     if due <= schedule.active_from or JobOccurrence.objects.filter(**job).exists():
         return None
     try:
         # 0 means "none seen", so a report that exists already is returned and no revision is added.
         report = generate_report(
-            owner, period_start=job["period_start"], expected_latest_id=0, scheduled=True, clock=clock).report
+            owner, period_start=job["period_start"], expected_latest_id=0, scheduled=True, clock=lambda: now).report
     except UpdateError as error:
         if error.code == "busy":
             return "busy"
@@ -155,7 +156,7 @@ def _run_report(schedule, clock):
     status = "done" if report else "failed"
     # A parallel run may have written the same result meanwhile.
     JobOccurrence.objects.get_or_create(
-        **job, defaults={"due_at": due, "status": status, "report": report, "resolved_at": _aware_utc(clock)})
+        **job, defaults={"due_at": due, "status": status, "report": report, "resolved_at": now})
     return status
 
 
@@ -235,7 +236,8 @@ def _run_reminder(schedule, clock):
     if claim is None:
         return None
     try:
-        status = _send(mail, message, lambda: _due_reminder(schedule, _aware_utc(clock)) == reminder)
+        # max: a clock that steps back must not use up an attempt.
+        status = _send(mail, message, lambda: _due_reminder(schedule, max(now, _aware_utc(clock))) == reminder)
     except Exception:
         claim.update(status="failed", resolved_at=_aware_utc(clock))
         raise

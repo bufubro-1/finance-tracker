@@ -64,6 +64,8 @@ def test_actual_loopback_startup_and_static_assets(prototype_env, tmp_path):
                                    ("/static/vendor/chartjs/LICENSE.md", b"MIT"), ("/static/prototype/overview.js", b"overview-data")]:
                 with opener.open(f"http://127.0.0.1:{port}{path}", timeout=2) as response:
                     assert response.status == 200 and expected in response.read()
+                    # Only pages are private; style sheets and scripts may stay in the browser cache.
+                    assert ("no-store" in response.headers.get("Cache-Control", "")) is (path == "/accounts/"), path
                     if path == "/accounts/":
                         assert response.url.endswith("/login/?next=/accounts/")
             listeners = [row.split()[1] for row in Path("/proc/net/tcp").read_text().splitlines()[1:]

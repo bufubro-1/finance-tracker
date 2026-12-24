@@ -246,14 +246,14 @@ Total: **328 h**, including M-009's **8+4+4=16 h** from existing packages, the 1
 
 - **Backlog / effort:** TASK-032; 12 h.
 - **Deliverable / Definition of Done:** Single scheduled management command claims unique occurrences, survives repeated/concurrent invocation and generates reports without fresh user input or SMTP success; test timezone/month/DST/downtime behavior.
-- **Dependencies:** TASK-031; decision gates OQ-005.
+- **Dependencies:** TASK-031; decision gate OQ-005, decided in [DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification).
 - **Evidence:** Applicable requirement/test links in the backlog and RTM; no execution or acceptance claimed.
 
 ### 6.6 — Generic reminder email
 
 - **Backlog / effort:** TASK-033; 10 h.
 - **Deliverable / Definition of Done:** Send approved generic reminders to verified email using fakes; inspect subjects/bodies/links/logs for financial details or bearer report access; failures do not block reports and ambiguity is visible.
-- **Dependencies:** TASK-032, TASK-025B; decision gates OQ-005, OQ-009.
+- **Dependencies:** TASK-032, TASK-025B; decision gate OQ-005, decided in [DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification); OQ-009 only before the first live email.
 - **Evidence:** Applicable requirement/test links in the backlog and RTM; no execution or acceptance claimed.
 
 ### 7.1 — System, privacy and owner verification

@@ -336,7 +336,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-032 — Monthly reporting scheduler
 
-- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.30.0`). See the [TASK-032 review](../testing/TASK-032_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.30.0`); integration evidence follows the merge. See the [TASK-032 review](../testing/TASK-032_REVIEW.md).
 - **WBS / estimate:** 6.5 / 12 h, focused tests and notes included.
 - **Dependencies:** TASK-031.
 - **Related requirements:** FR-041, FR-043; applicable tests in RTM.
@@ -345,7 +345,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-033 — Generic reminder email
 
-- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.31.0`). See the [TASK-033 review](../testing/TASK-033_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.31.0`); integration evidence follows the merge. See the [TASK-033 review](../testing/TASK-033_REVIEW.md).
 - **WBS / estimate:** 6.6 / 10 h, focused tests and notes included.
 - **Dependencies:** TASK-032, TASK-025B.
 - **Related requirements:** FR-042, NFR-003, NFR-010; applicable tests in RTM.
@@ -354,7 +354,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-019 — System, privacy and owner verification
 
-- **Type / priority / status:** Executable leaf / Must / Not Started.
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.32.0`) with listed conditions; integration evidence follows the merge. See the [TASK-019 review](../testing/TASK-019_REVIEW.md).
 - **WBS / estimate:** 7.1 / 24 h, focused tests and notes included.
 - **Dependencies:** TASK-007B, TASK-013, TASK-030, TASK-033, TASK-043, TASK-023, TASK-027.
 - **Related requirements:** FR-036, NFR-004, NFR-007, NFR-013; applicable tests in RTM.
@@ -367,7 +367,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 - **WBS / estimate:** 7.2 / 24 h, focused tests and notes included.
 - **Dependencies:** TASK-019, TASK-024.
 - **Related requirements:** FR-001, FR-029, FR-030, FR-032, FR-045, FR-047, NFR-001, NFR-002, NFR-009, NFR-011; applicable tests in RTM.
-- **Acceptance criteria:** After separate infrastructure/deployment authorization, validate ARM64 Compose app/database/runner/tunnel lifecycle on intended Pi/CasaOS host, private listeners/volumes, HTTPS/session settings, backup restoration, rollback and sanitized health. Implement and verify client-address resolution for authentication throttles behind the tunnel, trusting forwarded addresses only from the tunnel, per [DEC-031](../DECISION_LOG.md#dec-031-interim-release-identity-choices). Measure TC-042 on the Pi against the approved NFR-007 thresholds and choose the OQ-009 email provider first ([DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification)). Start `run_scheduled_jobs` from the host timer. No sensitive data before the release gate.
+- **Acceptance criteria:** After separate infrastructure/deployment authorization, validate ARM64 Compose app/database/runner/tunnel lifecycle on intended Pi/CasaOS host, private listeners/volumes, HTTPS/session settings, backup restoration, rollback and sanitized health. Implement and verify client-address resolution for authentication throttles behind the tunnel, trusting forwarded addresses only from the tunnel, per [DEC-031](../DECISION_LOG.md#dec-031-interim-release-identity-choices). Measure TC-042 on the Pi against the approved NFR-007 thresholds and choose the OQ-009 email provider first ([DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification)). Start `run_scheduled_jobs` from the host timer without overlapping runs and watch its exit code, which is the only sign of a report that keeps failing. Include in the Pi measurement the first visit after a long absence and a visit that starts a price round. Restart the application and the database process, and show the real backup status on the Admin health page ([TASK-019 review](../testing/TASK-019_REVIEW.md#open-conditions)). No sensitive data before the release gate.
 - **Decision gates:** OQ-003, OQ-006, OQ-008, OQ-009, OQ-010.
 
 ### TASK-021 — Release documentation and acceptance

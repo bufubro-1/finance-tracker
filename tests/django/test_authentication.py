@@ -277,6 +277,59 @@ assert replay.status_code == 200 and not replay.context["validlink"]
 ''')
 
 
+def test_a_password_reset_holds_no_lock_while_it_hashes(run_django, migrated_prototype):
+    """SQLite refuses at once to turn a read into a write when another connection has written meanwhile."""
+    run_django(RECOVERY_SETUP + r'''
+import threading
+from unittest.mock import patch
+from django.contrib.auth import base_user
+from django.db import connection
+from finance_tracker.django_app.models import UserSettings
+other = get_user_model().objects.create_user("other@example.invalid", password)
+signed_in = Client(HTTP_HOST="127.0.0.1")
+signed_in.force_login(user)
+def opened():
+    browser = Client(HTTP_HOST="127.0.0.1", raise_request_exception=False)
+    form_url = browser.get(link).url
+    return lambda new: browser.post(form_url, {"new_password1": new, "new_password2": new})
+def during_the_hash(submit, action):
+    """Submit, and let another connection finish the action before the first new password is hashed."""
+    real, box, started = base_user.make_password, [], []
+    def run():
+        try:
+            box.append(action())
+        except Exception as error:
+            box.append(error)
+        finally:
+            connection.close()
+    def hashed(raw):
+        if not started:
+            started.append(True)
+            thread = threading.Thread(target=run)
+            thread.start(); thread.join(30)
+        return real(raw)
+    with patch.object(base_user, "make_password", hashed):
+        return submit(secrets.token_urlsafe(24)), box[0]
+request_reset(user.email)
+link = reset_path()
+first, second = opened(), opened()
+# An unrelated write commits.
+response, row = during_the_hash(first, lambda: UserSettings.objects.create(owner=other, reporting_currency="USD", minor_unit_scale=2))
+assert (response.status_code, getattr(row, "owner", row)) == (302, other), (response.status_code, row)
+assert signed_in.get("/").status_code == 302  # the old session has ended
+# Both uses of one link pass its check; the one that commits first wins.
+user.refresh_from_db()
+mail.outbox.clear(); request_reset(user.email)
+link = reset_path()
+first, second = opened(), opened()
+new = secrets.token_urlsafe(24)
+loser, winner = during_the_hash(first, lambda: second(new))
+assert (loser.status_code, getattr(winner, "status_code", winner)) == (200, 302), (loser.status_code, winner)
+assert not loser.context["validlink"] and loser.context["form"] is None
+assert login(client, password=new).status_code == 302
+''')
+
+
 def test_expired_or_suspended_reset_link_is_rejected(run_django, migrated_prototype):
     run_django(RECOVERY_SETUP + r'''
 request_reset(user.email)
@@ -442,4 +495,26 @@ user.save()
 assert login(remembered, remember="on").status_code == 302
 call_command("suspend_user", user.email, verbosity=0)
 assert remembered.get("/").status_code == 302
+''')
+
+
+def test_no_response_may_be_stored_whether_page_error_or_reset_form(run_django, migrated_prototype):
+    run_django(AUTH_SETUP + r'''
+from unittest.mock import patch
+signed_in = Client(HTTP_HOST="127.0.0.1", raise_request_exception=False)
+signed_in.force_login(user)
+def fault(*args, **kwargs):
+    raise RuntimeError("synthetic")
+found = []
+def check(response, status):
+    found.append((response.request["PATH_INFO"], response.status_code == status, "no-store" in response.get("Cache-Control", "")))
+check(signed_in.get("/accounts/999999/"), 404)
+check(signed_in.get("/no-such-page/"), 404)
+check(signed_in.get("/yonetim/"), 403)
+check(signed_in.get("/", HTTP_HOST="other.example.invalid"), 400)
+with patch("finance_tracker.django_app.views.report_list", fault):
+    check(signed_in.get("/raporlar/"), 500)
+for path in ("/password_reset/", "/password_reset/done/", "/reset/done/"):
+    check(signed_in.get(path), 200)
+assert all(status and private for _, status, private in found), found
 ''')

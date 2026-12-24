@@ -337,3 +337,49 @@ from finance_tracker.django_app.account_rules import parse_opening_balance, form
 assert parse_opening_balance("1000.00") == 100000
 assert format_minor(100000) == "1,000.00"
 ''', env=env)
+
+
+def test_requests_leave_no_name_amount_address_or_token_in_the_log(run_django, migrated_prototype):
+    """The real handlers write to the error stream of the child process: what they say is all of it."""
+    result = run_django('''
+from datetime import date
+from unittest.mock import patch
+from uuid import uuid4
+import django
+django.setup()
+from django.contrib.auth import get_user_model
+from django.db import DatabaseError
+from django.test import Client
+from finance_tracker.django_app.models import Account, Goal, RecurringFlow
+owner = get_user_model().objects.create_user("SENTINEL-address@example.invalid", "SENTINEL-password-5521")
+web = Client(HTTP_HOST="127.0.0.1", raise_request_exception=False)
+web.force_login(owner)
+def post(path, status, **data):
+    response = web.post(path, {"submission_key": uuid4(), **data})
+    assert response.status_code == status, (path, response.status_code)
+    return response.content.decode()
+post("/accounts/create/", 302, name="SENTINEL kumbara", unit="USD", opening_balance="7418529.63")
+account = Account.objects.get()
+here = f"/accounts/{account.pk}/"
+post("/hedefler/ekle/", 302, name="SENTINEL hedef", target="8529637.41", target_date=date(2090, 1, 1))
+post(here + "akis/ekle/", 302, name="SENTINEL akış", direction="add", amount="9637418.52", schedule="m1", start_date=date(2090, 1, 1))
+assert Goal.objects.count() == RecurringFlow.objects.count() == 1
+# Refused forms, a stale version, a wrong password, a foreign host, missing pages and a fault that names everything.
+assert "SENTINEL kumbara" in post("/accounts/create/", 200, name="SENTINEL kumbara", unit="USD", opening_balance="7418529.631")
+post(here, 200, direction="withdraw", amount="98765432.10", expected_version=1)
+post(here + "ad/", 200, name="SENTINEL yeni", expected_version=99)
+post("/login/", 200, username=owner.email, password="SENTINEL-wrong")
+assert web.get("/invite/SENTINEL-token/").status_code == 200
+assert web.get("/SENTINEL-path/7418529.63/?q=SENTINEL").status_code == 404
+assert web.get("/", HTTP_HOST="SENTINEL.example.invalid").status_code == 400
+assert Client(HTTP_HOST="127.0.0.1", enforce_csrf_checks=True).post("/login/", {"username": "SENTINEL"}).status_code == 403
+for error in (RuntimeError, DatabaseError):
+    with patch("finance_tracker.django_app.views.recorded_accounts", side_effect=error("SENTINEL 7418529.63 SELECT")):
+        assert web.get("/accounts/?SENTINEL").status_code == 500
+''')
+    log = result.stderr
+    for status in (400, 403, 404, 500):
+        assert f"HTTP {status}" in log, (status, log)  # something was logged, so its silence means something
+    private = ("SENTINEL", "sentinel", "7418529", "741852963", "8529637", "852963741", "9637418", "963741852",
+               "98765432", "SELECT", "INSERT", "Traceback", "/accounts/", "submission_key")
+    assert not [text for text in private if text in result.stdout + log], log

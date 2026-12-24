@@ -15,6 +15,7 @@ from django.db.models import Q
 from django.views.decorators.debug import sensitive_variables
 
 from ..models import JobOccurrence, ReportSchedule
+from ..schedule import _live_schedules
 from ..services import utc_now
 from . import webauthn_adapter
 from .models import AdminCredential, AdminEnrollmentCode, AuthThrottle, Invitation
@@ -308,7 +309,7 @@ def health():
         pending = bool(executor.migration_plan(executor.loader.graph.leaf_nodes()))
         # Before their migration these tables are missing, which must not look like an unreachable database.
         jobs = {} if pending else {
-            "active_schedules": ReportSchedule.objects.filter(enabled=True, paused_at__isnull=True).count(),
+            "active_schedules": _live_schedules().count(),
             "paused_schedules": ReportSchedule.objects.filter(paused_at__isnull=False).count(),
             "failed_reports": JobOccurrence.objects.filter(kind="report", status="failed").count(),
             "failed_reminders": JobOccurrence.objects.filter(kind="reminder", status="failed").count(),

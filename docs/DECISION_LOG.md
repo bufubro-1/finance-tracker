@@ -429,8 +429,8 @@ Remove the exception when a fixed Pillow release is available and locked, or whe
 
 ## DEC-056 Report schedule, reminder email and system verification
 
-- **Status** — Accepted owner decision, 2026-12-23, made during joint preparation of TASK-032, TASK-033 and TASK-019. Implementation pending.
-- **Approval and scope** — The owner asked for the next three Project tasks with Claude subagents and one Human Review Gate at the end, answered the preparation questions below and approved the resulting plan, including the edits of protected documents that these decisions need. Push, merge, tags, closing issues, live email, deployment and cleanup still need their own authorization.
+- **Status** — Accepted owner decision, 2026-12-23, made during joint preparation of TASK-032, TASK-033 and TASK-019. Built in [TASK-032](testing/TASK-032_REVIEW.md), [TASK-033](testing/TASK-033_REVIEW.md) and [TASK-019](testing/TASK-019_REVIEW.md); owner accepted 2026-12-24.
+- **Approval and scope** — The owner asked for the next three Project tasks with Claude subagents and one Human Review Gate at the end, answered the preparation questions below and approved the resulting plan, including the edits of protected documents that these decisions need. On 2026-12-24 the owner also authorized the merge, the push, the three tags and closing the issues; live email, deployment and cleanup still need their own authorization.
 - **Related records** — [DEC-012](#historical-decisions-retained-with-current-disposition), [DEC-036](#dec-036-mvp-content-decisions), [DEC-046](#dec-046-gemini-development-agents-via-agy), [DEC-052](#dec-052-fetched-prices-in-the-mvp), [DEC-055](#dec-055-profile-review-owned-export-monthly-report-and-the-sixth-section), OQ-003, OQ-005, OQ-009, FR-036, FR-041, FR-042, FR-043, NFR-007, NFR-010, BR-022, [Data Model](design/DATA_MODEL.md), [Backlog](planning/BACKLOG.md).
 
 **One review for three tasks, Claude subagents.** For these three tasks only, the terms of the DEC-055 exception apply again: one worktree, stacked task branches, local stage and commit before the owner's review, Claude subagents as implementers and separate Claude subagents as read-only reviewers. Only the orchestrator commits, and no agent pushes, installs or leaves its assigned paths. The owner asked that the orchestrator and the subagents use the superpowers and ponytail skills.
@@ -442,6 +442,10 @@ Remove the exception when a fixed Pillow release is available and locked, or whe
 **Reminder (TASK-033).** This settles OQ-005 for email. The reminder leaves 3 days before the report, at the same local time, and never once the report is due or exists. A definite failure is tried at most 3 times. A send with an unclear result is not repeated and is shown to the User. The email holds generic text and a link to the sign-in protected Raporlar page. An SMTP connection waits at most 15 seconds, which also applies to password reset mail. Live sending stays off: the provider, domain and sender of OQ-009 are chosen before TASK-020.
 
 **System verification (TASK-019).** The thresholds of NFR-007 are approved: p95 at most 2 seconds for a read and 1 second for an ordinary write, with 10 Users and 3 active sessions on the stated fixture. The measurement on the Pi (TC-042) moves to TASK-020. A measurement on a development computer is recorded but is no Pi evidence.
+
+**Owner's review, 2026-12-24.** The owner made an automatic report on the trial server and saw that a repeated run changes nothing. With the acceptance the owner confirmed four behaviors: a User who returns from a suspension gets the latest missed report at the next run; the notice of an unclear email leaves the page when the report is due; there is no pause between the three attempts; and an automatic report saves no history point.
+
+**Tags of this batch.** Fixes to TASK-032, TASK-033 and earlier tasks were committed on the TASK-019 branch, among them the history point with an old price and the password reset. So `v0.30.0`, `v0.31.0` and `v0.32.0` all mark the last of the three merges, and no tag marks a state with these defects.
 
 ## Governance approval evidence
 

@@ -104,6 +104,21 @@ assert "Bilinen ara toplam Bilinmiyor" in text and "Bakiye bilinmiyor" in text, 
 ''')
 
 
+def test_a_legacy_account_with_several_assets_keeps_all_of_them(run_django, migrated_prototype):
+    """Such rows are older than DEC-048; only SQLite can still hold them."""
+    run_django(REPORT + r'''
+euro = make_account(owner, "Karma", "EUR", "10.00", noon(11, 5))
+gold = Asset.objects.create(owner=owner, kind="gold", currency="", unit="gram", karat=0)
+batch = UpdateBatch.objects.create(owner=owner, submission_key=uuid4(), fingerprint="g" * 64, recorded_at=noon(11, 6)())
+HoldingObservation.objects.create(owner=owner, account=euro, asset=gold, batch=batch, quantity=Decimal("3"),
+                                  effective_date=d(11, 6), recorded_at=noon(11, 6)(), origin="owner")
+wealth = make().report.payload["wealth"]
+assert wealth["unknown_count"] == 1  # one account without a complete value
+assert [(line["unit"], line["quantity"], line["issue"]) for line in wealth["lines"]] == [
+    ("EUR", "10", "missing_price"), ("Gram altın", "3", "missing_price")], wealth["lines"]
+''')
+
+
 def test_month_without_accounts_has_a_warning(run_django, migrated_prototype):
     run_django(REPORT + r'''
 assert str(rejects(make, code="invalid")) == "Önce bir hesap oluşturun."

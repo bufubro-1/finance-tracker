@@ -110,7 +110,7 @@ def _warnings(end, over_limit, wealth, movements, *, differs):
 
 def _build(owner, preferences, today, start, end, instant):
     """An unsaved report of the records as they are now; the caller holds the one transaction that reads them."""
-    rows = _load_history(owner, preferences, today)
+    rows = _load_history(owner, preferences, today, only=end)
     point, lines = _new_snapshot(owner, rows, end, _value_date(rows, end), instant=instant)
     saved = rows.points.get(end)
     wealth, movements = _wealth(point, lines), _movements(owner, start, end, rows)
@@ -142,7 +142,8 @@ def generate_report(owner, *, period_start, expected_latest_id, scheduled=False,
     instant = _aware_utc(clock)
     if not _resolve_for_read(owner, clock=lambda: instant):
         raise UpdateError(REPORT_BUSY_MESSAGE, "busy")
-    capture_snapshots(owner, clock=lambda: instant)
+    if not scheduled:  # such a run has no fresh prices, and a saved past point cannot be corrected
+        capture_snapshots(owner, clock=lambda: instant)
     try:
         with coherent_read():
             if not Account.objects.filter(owner=owner).exists():

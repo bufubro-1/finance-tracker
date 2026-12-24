@@ -570,3 +570,34 @@ for address, reason in ((member.email, "not the Admin"), (member.email.upper(), 
         assert state() == before
 assert as_admin.get("/yonetim/").status_code == 200 and as_member.get("/").status_code == 200
 ''')
+
+
+def test_a_key_of_another_user_counts_nowhere(run_django, migrated_prototype):
+    run_django(MFA_SETUP + r'''
+# DEC-032 allows one Admin; a second one, written through the ORM, shows that each key belongs to its user.
+second = User.objects.create_user("second@example.invalid", password, is_staff=True)
+own, spare, foreign, members = add_key(), add_key(key="key2"), add_key(second, "key3"), add_key(member, "key4")
+def keys(): return set(AdminCredential.objects.values_list("pk", flat=True))
+everything = keys()
+assert services.mfa_verified(admin, own.pk) and services.mfa_verified(second, foreign.pk)
+for key in (foreign.pk, members.pk, 999999, None):
+    assert not services.mfa_verified(admin, key), key
+assert not services.mfa_verified(member, members.pk)  # a key makes nobody an Admin
+client = log_in()
+assert keys_page(client).status_code == 200
+answers = [client.post(f"/yonetim/anahtarlar/{pk}/sil/") for pk in (foreign.pk, members.pk, 999999)]
+def body(response): return re.sub(rb'csrfmiddlewaretoken" value="[^"]+"', b"", response.content)
+assert {r.status_code for r in answers} == {404} and len({body(r) for r in answers}) == 1
+assert not services.remove_credential(admin, foreign.pk) and not services.remove_credential(second, own.pk)
+assert keys() == everything
+# The key step of a login and a running session accept the user's own key only.
+stranger = browser()
+password_step(stranger)
+refused = stranger.post("/login/anahtar/", {"credential": answer(challenge_for(stranger), "key3")})
+assert refused.status_code == 400 and not signed_in(stranger)
+session = client.session
+session["mfa_credential"] = foreign.pk
+session.save()
+assert keys_page(client).status_code == client.post(f"/yonetim/anahtarlar/{spare.pk}/sil/").status_code == 403
+assert keys() == everything
+''')
