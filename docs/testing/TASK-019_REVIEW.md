@@ -39,6 +39,8 @@ No new dependency. Records: TEST_PLAN, RTM status, SRS BR-015 (points to the dec
 | Mutations | PASSED | Each new test was shown to fail with the behavior broken, or failed on the old code. |
 | Schedule to recovery | PASSED | Covered in parts by the tests of TASK-032 and TASK-033; no single test runs the whole chain. |
 
+The first run of the ARM64 container workflow on the merge failed: the new test of the tracked files calls `git`, and the test image holds no Git checkout on purpose. The test is now skipped there and still runs in the CI test job. No application code changed.
+
 ## Response times
 
 `python tests/postgres/measure_workload.py` on a development computer (AMD Ryzen 7 9700X, PostgreSQL 17.12 in a container). **This is no evidence for the Pi.** 10 Users with 10,000 observations, 200 holdings and 20 goals each, 3 parallel sessions with 30 rounds, no network and no browser. The price provider was off, so a visit that starts a price round is not measured. An account has one unit, so 200 holdings are 200 accounts.

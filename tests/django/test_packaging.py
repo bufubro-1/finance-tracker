@@ -5,6 +5,8 @@ import re
 import subprocess
 import tomllib
 
+import pytest
+
 
 def test_package_data_covers_every_template_and_static_file():
     root = Path(__file__).resolve().parents[2]
@@ -25,6 +27,8 @@ def test_vendored_libraries_ship_their_licenses():
 
 def test_no_database_backup_key_or_private_file_is_tracked():
     root = Path(__file__).resolve().parents[2]
+    if not (root / ".git").exists():
+        pytest.skip("no Git checkout, as in the test image; the CI test job runs this")
     listed = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, check=True).stdout
     tracked = [name for name in listed.decode().split("\0") if name]
     assert "pyproject.toml" in tracked
