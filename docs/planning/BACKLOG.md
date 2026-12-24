@@ -336,7 +336,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-032 — Monthly reporting scheduler
 
-- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.30.0`). See the [TASK-032 review](../testing/TASK-032_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.30.0`); integration evidence follows the merge. See the [TASK-032 review](../testing/TASK-032_REVIEW.md).
 - **WBS / estimate:** 6.5 / 12 h, focused tests and notes included.
 - **Dependencies:** TASK-031.
 - **Related requirements:** FR-041, FR-043; applicable tests in RTM.
@@ -345,7 +345,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-033 — Generic reminder email
 
-- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.31.0`). See the [TASK-033 review](../testing/TASK-033_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.31.0`); integration evidence follows the merge. See the [TASK-033 review](../testing/TASK-033_REVIEW.md).
 - **WBS / estimate:** 6.6 / 10 h, focused tests and notes included.
 - **Dependencies:** TASK-032, TASK-025B.
 - **Related requirements:** FR-042, NFR-003, NFR-010; applicable tests in RTM.
@@ -354,7 +354,7 @@ The first three executable leaves are TASK-022A -> TASK-025A -> TASK-004A1. Full
 
 ### TASK-019 — System, privacy and owner verification
 
-- **Type / priority / status:** Executable leaf / Must / In Review (planned `v0.32.0`), ready with listed conditions. See the [TASK-019 review](../testing/TASK-019_REVIEW.md).
+- **Type / priority / status:** Executable leaf / Must / Completed — Accepted (`v0.32.0`) with listed conditions; integration evidence follows the merge. See the [TASK-019 review](../testing/TASK-019_REVIEW.md).
 - **WBS / estimate:** 7.1 / 24 h, focused tests and notes included.
 - **Dependencies:** TASK-007B, TASK-013, TASK-030, TASK-033, TASK-043, TASK-023, TASK-027.
 - **Related requirements:** FR-036, NFR-004, NFR-007, NFR-013; applicable tests in RTM.

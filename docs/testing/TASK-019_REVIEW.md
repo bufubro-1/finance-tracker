@@ -1,6 +1,6 @@
 # TASK-019 review — System, privacy and owner verification
 
-Status: **Ready for the owner's joint review with the listed conditions, under [DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification); independent technical review Approve in round 2. Local commit only: not pushed, merged or tagged.**
+Status: **Accepted by the owner on 2026-12-24 with the listed conditions, in the joint review under [DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification); independent technical review Approve in round 2.**
 
 This record is no release acceptance. M-007 and TASK-020 stay open.
 

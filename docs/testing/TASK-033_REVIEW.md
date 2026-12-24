@@ -1,6 +1,6 @@
 # TASK-033 review — Generic reminder email
 
-Status: **Ready for the owner's joint review under [DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification); independent technical review Approve in round 2. Local commit only: not pushed, merged or tagged. No real email was sent.**
+Status: **Accepted by the owner on 2026-12-24 in the joint review under [DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification); independent technical review Approve in round 2. No real email was sent. The owner did not try the email in the review; the orchestrator's trial with a file instead of a mail server is the evidence.**
 
 ## Scope
 
@@ -54,6 +54,6 @@ Existing assertions changed only because the table grew: the exact columns of a 
 - Nothing starts the command before TASK-020, as for the reports.
 - The page states the rule of 3 days also when the next report gets no reminder, for example because the schedule was turned on inside the 3 days.
 - Emails are sent one after another. A mail server that never answers costs up to 15 seconds per step and User, and one that answers in tiny pieces can take longer. The reports of that run are made before, but TASK-020 should decide what the timer does with a run that takes long.
-- The notice of an unclear or failed email leaves the page when the report is due or the schedule is turned off. BR-022 names no time, so the owner should confirm this. The export and the Admin count keep it.
+- The notice of an unclear or failed email leaves the page when the report is due or the schedule is turned off. BR-022 names no time; the owner accepted this on 2026-12-24. The export and the Admin count keep it.
 - Only the number of attempts is limited, as decided. With a run every few minutes a short outage of the mail server uses all three. The page then says that the email could not be sent. A pause between the attempts would need an owner decision.
 - Reversing migration 0018 deletes the reminder rows. A reminder that is still due after migrating forward again would go out a second time.
