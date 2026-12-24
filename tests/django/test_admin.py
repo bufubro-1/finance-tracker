@@ -56,6 +56,7 @@ FINANCIAL = {
     "prices", "record_price", "refresh_prices", "history", "confirm_interval",
     "goals", "create_goal", "goal_detail", "close_goal", "set_goal_accounts",
     "profile", "export_data", "reports", "create_report", "report_detail",
+    "save_report_schedule",
 }
 ADMIN = {"admin_members", "admin_suspend", "admin_reactivate", "admin_invitations",
          "admin_revoke", "admin_health", "admin_keys", "admin_step_up", "admin_remove_key"}
@@ -88,7 +89,7 @@ for name in ADMIN:
 for name in FINANCIAL:
     if name in {"rename_account", "archive_account", "undo_money_flow", "stop_recurring_flow",
                 "mark_notifications_read", "mark_notification_read", "record_price", "refresh_prices",
-                "confirm_interval", "close_goal", "set_goal_accounts", "create_report"}:
+                "confirm_interval", "close_goal", "set_goal_accounts", "create_report", "save_report_schedule"}:
         assert as_admin.get(path_for(name)).status_code == 405, name
         assert as_admin.post(path_for(name), {}).status_code == 403, name
     else:
@@ -171,6 +172,21 @@ assert "askıya alamazsınız" in page(as_admin.post(f"/yonetim/uyeler/{admin.pk
 
 html = page(as_admin.get("/yonetim/saglik/"))
 assert "Erişilebilir" in html and "Bekleyen geçiş yok" in html and "yapılandırılmadı" in html
+import re
+def jobs(html):
+    return re.findall(r'<tr><th scope="row">([^<]*rapor[^<]*)</th><td>(\d+)</td></tr>', html)
+assert jobs(html) == [("Etkin rapor zamanlamaları", "0"), ("Duraklatılan rapor zamanlamaları", "0"), ("Oluşturulamayan otomatik raporlar", "0")]
+assert "Zamanlanmış işler" not in html
+from datetime import date, time
+from finance_tracker.django_app.models import JobOccurrence, ReportSchedule
+now = pending.created_at
+for n, state in enumerate(({"enabled": True}, {"enabled": True}, {"enabled": False}, {"enabled": True, "paused_at": now})):
+    ReportSchedule.objects.create(owner=User.objects.create_user(f"plan{n}@example.invalid", password, is_active=False),
+                                  month_day=1, at=time(9), active_from=now, **state)
+JobOccurrence.objects.create(owner=member, kind="report", period_start=date(2026, 11, 1), due_at=now, status="failed", resolved_at=now)
+html = page(as_admin.get("/yonetim/saglik/"))
+assert jobs(html) == [("Etkin rapor zamanlamaları", "2"), ("Duraklatılan rapor zamanlamaları", "1"), ("Oluşturulamayan otomatik raporlar", "1")]
+JobOccurrence.objects.all().delete(); ReportSchedule.objects.all().delete(); User.objects.filter(email__startswith="plan").delete()
 User.objects.create_user("asleep@example.invalid", password, is_active=False)
 User.objects.create_user("asleep-admin@example.invalid", password, is_active=False, is_staff=True)
 counts = services.health()
@@ -186,6 +202,15 @@ with patch("finance_tracker.django_app.identity.services.MigrationExecutor",
            side_effect=DatabaseError("PRIVATE-SENTINEL")):
     html = page(as_admin.get("/yonetim/saglik/"))
 assert "Erişilemiyor" in html and "PRIVATE-SENTINEL" not in html
+''')
+
+
+def test_health_with_a_pending_migration_still_says_so(run_django, migrated_prototype):
+    run_django(ADMIN_SETUP + r'''
+from django.core.management import call_command
+call_command("migrate", "django_app", "0016", interactive=False, verbosity=0)
+response = as_admin.get("/yonetim/saglik/"); html = response.content.decode()
+assert response.status_code == 200 and "Bekleyen geçiş var" in html and "Erişilebilir" in html and "rapor" not in html
 ''')
 
 

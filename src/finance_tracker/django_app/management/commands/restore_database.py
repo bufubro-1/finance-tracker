@@ -11,6 +11,10 @@ ACCESS_REVIEW = (
     "Passwords, suspensions and Admin keys are those of the database now live: "
     "review them as described in docs/SETUP.md before members return."
 )
+SCHEDULES_PAUSED = (
+    "Automatic reports are paused for every User. When the database is checked, resume them with "
+    "run_scheduled_jobs --resume; reports that fell due before that are not made."
+)
 
 
 class Command(BaseCommand):
@@ -41,6 +45,7 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.SUCCESS(f"Previous database is live again. The undone one is kept: {undone}"))
                 self.stdout.write("Its old sessions, enrollment codes and open invitations have ended.")
                 self.stdout.write(ACCESS_REVIEW)
+                self.stdout.write(SCHEDULES_PAUSED)
                 return
             result = restore_backup(file, passphrase=read_secret(os.environ, PASSPHRASE, minimum=20),
                                     safety_directory=safety, confirm=confirm)
@@ -52,5 +57,6 @@ class Command(BaseCommand):
             return
         self.stdout.write(self.style.SUCCESS("The backup is live. All sessions and open invitations have ended."))
         self.stdout.write(ACCESS_REVIEW)
+        self.stdout.write(SCHEDULES_PAUSED)
         self.stdout.write(f"Previous database, for --undo: {result.previous_database}")
         self.stdout.write(f"Safety backup: {result.safety_backup}")

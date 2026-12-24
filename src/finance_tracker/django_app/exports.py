@@ -15,9 +15,9 @@ from finance_tracker.finance_rules import currency_scale
 from .account_rules import quantity_text
 from .identity.models import AdminCredential, AdminEnrollmentCode, AuthThrottle, Invitation, User
 from .models import (
-    Account, Asset, BalanceObservation, FinancialProfile, Goal, GoalAccountLink, HoldingObservation, MonthlyReport,
-    MovementConfirmation, Notification, PriceObservation, RecurringFlow, RecurringOccurrence, SavingsMovement,
-    SnapshotLine, UpdateBatch, UserSettings, WealthSnapshot,
+    Account, Asset, BalanceObservation, FinancialProfile, Goal, GoalAccountLink, HoldingObservation, JobOccurrence,
+    MonthlyReport, MovementConfirmation, Notification, PriceObservation, RecurringFlow, RecurringOccurrence,
+    ReportSchedule, SavingsMovement, SnapshotLine, UpdateBatch, UserSettings, WealthSnapshot,
 )
 from .services import _HAS_VALUE, UpdateError, _resolve_for_read, coherent_read, require_owner, utc_now
 
@@ -154,6 +154,14 @@ EXPORTS = {
         "ondalik_basamak": "minor_unit_scale", "hesaplama_surumu": "calculation_version",
         "durum": (_revision, "successor"), "onceki_kayit_id": "supersedes_id", "nokta_id": "wealth_snapshot_id",
         "olusturma_zamani": "generated_at", "icerik": (_json, "payload"),
+    }),
+    "rapor_zamanlama.csv": (ReportSchedule, {
+        "id": "pk", "etkin": "enabled", "ayin_gunu": "month_day", "saat": "at", "bu_zamandan_sonra": "active_from",
+        "duraklatilma_zamani": "paused_at",
+    }),
+    "zamanlanmis_isler.csv": (JobOccurrence, {
+        "id": "pk", "tur": "kind", "donem_baslangici": "period_start", "vade_zamani": "due_at", "durum": "status",
+        "rapor_id": "report_id", "sonuc_zamani": "resolved_at",
     }),
 }
 

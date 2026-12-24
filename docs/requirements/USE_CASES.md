@@ -198,8 +198,8 @@ Status: Planned revised workflows. User, Admin and Operator are distinct actors;
 - **Trigger:** Enable schedule or due reminder.
 - **Preconditions:** Verified email for sending.
 - **Requirements:** FR-041, FR-042.
-- **Main success flow:** Choose timezone/monthly occurrence; explicitly enable; runner claims due reminder and sends generic email outside financial transaction.
-- **Alternatives / exceptions:** No financial details/token report access; disablement and SMTP ambiguity are respected.
+- **Main success flow:** Choose monthly day and time; explicitly enable; runner claims due reminder and sends generic email outside financial transaction.
+- **Alternatives / exceptions:** No financial details/token report access; disablement and SMTP ambiguity are respected. Choosing the timezone stays open; the timezone of the User's settings applies ([DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification)).
 - **Postconditions:** Authorized result is available with its provenance; failed/canceled writes leave prior data intact.
 
 ## UC-028 — Generate and view monthly report

@@ -35,7 +35,7 @@ Make the user's financial position easy to understand at a glance with clear cha
 ## Reports and reminders
 
 - A saved monthly report for the previous month inside the app.
-- A reminder email 3 days before the user's chosen day. It carries no financial details, only a link to the app. The SMTP provider is chosen in TASK-033 (OQ-009).
+- A reminder email 3 days before the user's chosen day. It carries no financial details, only a link to the app. The SMTP provider is chosen before TASK-020 (OQ-009, [DEC-056](../DECISION_LOG.md#dec-056-report-schedule-reminder-email-and-system-verification)).
 
 ## Sessions
 

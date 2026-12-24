@@ -1836,3 +1836,74 @@ call_command("migrate", interactive=False, verbosity=0)
 assert MonthlyReport.objects.count() == 0 and [list(model.objects.order_by("pk").values()) for model in KEPT] == before
 assert make(owner).created; raw_fails("append-only", "DELETE FROM django_app_monthlyreport")
 ''')
+
+
+JOBS = REPORT + r'''
+from datetime import time
+from finance_tracker.django_app.models import JobOccurrence, ReportSchedule
+from finance_tracker.django_app.schedule import run_due_reports, save_schedule
+def save(owner, day=15, version=0):
+    return save_schedule(owner, expected_version=version, enabled=True, month_day=day, at=time(9), clock=clock)
+'''
+
+
+def test_parallel_runs_leave_one_report_and_one_occurrence(migrated, run_pg):
+    run_pg(migrated, JOBS + r'''
+owner, *_ = wealth("a"); save(owner)
+def together(statement):
+    """Both runs reach this INSERT before either one makes it."""
+    ready, inserts = threading.Barrier(2, timeout=30), []
+    def meet(execute, sql, params, many, context):
+        if sql.startswith(f'INSERT INTO "{statement}"'):
+            inserts.append(1)
+            ready.wait()
+        return execute(sql, params, many, context)
+    def job():
+        with connection.execute_wrapper(meet):
+            return run_due_reports(clock=later)
+    out = race([job, job])
+    assert len(inserts) == 2 and out == [{"done": 1, "failed": 0, "busy": 0, "errors": 0}] * 2, out
+    report, occurrence = MonthlyReport.objects.get(), JobOccurrence.objects.get()
+    assert (occurrence.owner, occurrence.period_start, occurrence.status, occurrence.report_id) == (owner, DECEMBER, "done", report.pk)
+together("django_app_monthlyreport")
+JobOccurrence.objects.all().delete()
+together("django_app_joboccurrence")
+JobOccurrence.objects.all().delete()
+out = race([lambda: run_due_reports(clock=later)] * 6)
+assert not any(isinstance(r, Exception) or r["errors"] for r in out) and MonthlyReport.objects.count() == JobOccurrence.objects.count() == 1, out
+''')
+
+
+def test_schedule_and_occurrence_integrity_races_and_migration_0017(migrated, run_pg):
+    run_pg(migrated, JOBS + r'''
+from django.core.management import call_command
+owner, *_ = wealth("a"); other, *_ = wealth("b")
+def codes(out): return sorted(getattr(r, "code", "saved") if isinstance(r, (ReportSchedule, UpdateError)) else repr(r) for r in out)
+out = race([lambda: save(owner)] * 6)
+assert codes(out) == ["saved"] * 6 and ReportSchedule.objects.get().version == 1, out
+out = race([lambda: save(owner, 16, 1), lambda: save(owner, 17, 1)])
+assert codes(out) == ["saved", "stale"] and ReportSchedule.objects.get().version == 2, out
+out = race([lambda: save(other, 16), lambda: save(other, 17)])
+assert codes(out) == ["saved", "stale"] and ReportSchedule.objects.filter(owner=other).count() == 1, out
+
+mine, theirs = make(owner).report, make(other).report
+INSERT_JOB = "INSERT INTO django_app_joboccurrence (owner_id, kind, period_start, due_at, status, report_id, resolved_at) VALUES (%s,%s,%s,now(),%s,%s,now())"
+raw_fails("job_report_same_owner_and_period", INSERT_JOB, (owner.pk, "report", DECEMBER, "done", theirs.pk))
+raw_fails("job_report_same_owner_and_period", INSERT_JOB, (owner.pk, "report", date(2026, 11, 1), "done", mine.pk))
+raw_fails("job_done_has_report", INSERT_JOB, (owner.pk, "report", DECEMBER, "done", None))
+raw_fails("job_done_has_report", INSERT_JOB, (owner.pk, "report", DECEMBER, "failed", mine.pk))
+raw_fails("job_done_has_report", INSERT_JOB, (owner.pk, "report", DECEMBER, "other", mine.pk))
+with connection.cursor() as cursor:
+    cursor.execute(INSERT_JOB, (owner.pk, "report", DECEMBER, "done", mine.pk))
+raw_fails("job_once_per_period", INSERT_JOB, (owner.pk, "report", DECEMBER, "failed", None))
+raw_fails("schedule_month_day_range", "UPDATE django_app_reportschedule SET month_day = 29")
+raw_fails("schedule_version_positive", "UPDATE django_app_reportschedule SET version = 0")
+
+reports = list(MonthlyReport.objects.order_by("pk").values())
+call_command("migrate", "django_app", "0016", interactive=False, verbosity=0)
+assert not {"django_app_reportschedule", "django_app_joboccurrence"} & set(connection.introspection.table_names())
+call_command("migrate", interactive=False, verbosity=0)
+assert ReportSchedule.objects.count() == JobOccurrence.objects.count() == 0 and list(MonthlyReport.objects.order_by("pk").values()) == reports
+save(owner); assert run_due_reports(clock=later)["done"] == 1 and MonthlyReport.objects.count() == 2
+raw_fails("job_report_same_owner_and_period", INSERT_JOB, (other.pk, "report", DECEMBER, "done", mine.pk))
+''')

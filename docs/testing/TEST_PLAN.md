@@ -270,7 +270,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-030.
 - **Setup and steps:** Use isolated synthetic users, fixed dates and exact fixtures; exercise success, rejection and ownership paths.
 - **Expected result:** Invalid candidates leave live data intact; stop writers, verify restored ownership/figures, invalidate sessions and pause outbound jobs before reviewed resumption.
-- **Status:** Exercised by [TASK-007A](TASK-007A_REVIEW.md), except paused outbound jobs: none exist before TASK-032 and TASK-033, so only recurring flows are shown not to post twice. Owner accepted 2026-12-22. [TASK-007B](TASK-007B_REVIEW.md) repeats it with goals, a profile, history, a suspended User and an Admin key; owner accepted 2026-12-23.
+- **Status:** Exercised by [TASK-007A](TASK-007A_REVIEW.md), except paused outbound jobs: none exist before TASK-032 and TASK-033, so only recurring flows are shown not to post twice. Owner accepted 2026-12-22. [TASK-007B](TASK-007B_REVIEW.md) repeats it with goals, a profile, history, a suspended User and an Admin key; owner accepted 2026-12-23. [TASK-032](TASK-032_REVIEW.md) adds the pause of the report schedules after a restore and an undo, and the reviewed resumption; owner review pending.
 
 ### TC-031 — Private CSV export
 
@@ -398,7 +398,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-029, FR-030, NFR-011.
 - **Setup and steps:** Back up during synthetic writes; restore after stopping writers with safety backup and rollback path.
 - **Expected result:** Coherent values/owners/snapshots restore; revoke sessions and pause jobs; measure approved recovery target and disclose recovery point.
-- **Status:** Partly exercised by [TASK-007A](TASK-007A_REVIEW.md): consistency during writes, safety backup, swap and undo. [TASK-007B](TASK-007B_REVIEW.md) repeats it with the newer records and measures the time; owner accepted 2026-12-23. Outbound jobs wait for TASK-032 and TASK-033, recovery targets and the recovery point for TASK-020.
+- **Status:** Partly exercised by [TASK-007A](TASK-007A_REVIEW.md): consistency during writes, safety backup, swap and undo. [TASK-007B](TASK-007B_REVIEW.md) repeats it with the newer records and measures the time; owner accepted 2026-12-23. [TASK-032](TASK-032_REVIEW.md) adds paused report schedules; owner review pending. The reminder waits for TASK-033, recovery targets and the recovery point for TASK-020.
 
 ### TC-047 — Numeric/date boundaries
 
@@ -494,7 +494,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-036, NFR-008, FR-031, NFR-013.
 - **Setup and steps:** Exercise user A/B read/write, report, export, goal link, cache and scheduler paths using guessed IDs and cross-owner references.
 - **Expected result:** No cross-user values, existence details or writes; server owner context and database relationships agree.
-- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`. Scoped subset exercised by [TASK-003](TASK-003_REVIEW.md): cross-owner raw-insert rejection and foreign-id indistinguishability for balance observations only; requires PostgreSQL 17. [TASK-007B](TASK-007B_REVIEW.md) covers the export path and [TASK-031](TASK-031_REVIEW.md) the report paths.
+- **Status:** Planned — Not Executed as a whole case. Scoped subsets were exercised by [TASK-004A1](TASK-004A1_REVIEW.md) at `6c937a6`. Scoped subset exercised by [TASK-003](TASK-003_REVIEW.md): cross-owner raw-insert rejection and foreign-id indistinguishability for balance observations only; requires PostgreSQL 17. [TASK-007B](TASK-007B_REVIEW.md) covers the export path, [TASK-031](TASK-031_REVIEW.md) the report paths and [TASK-032](TASK-032_REVIEW.md) the scheduler path.
 
 ### TC-059 — Manual observations and revisions
 
@@ -534,7 +534,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-041, FR-043.
 - **Setup and steps:** Inject month/year/DST boundaries, missed periods, parallel ticks, schedule edits and retry after report commit.
 - **Expected result:** Approved OQ-005 occurrence policy holds; unique report per scheduled occurrence; no dependence on reminder success.
-- **Status:** Planned — Not Executed.
+- **Status:** Exercised by [TASK-032](TASK-032_REVIEW.md) for reports; no dependence on the reminder waits for TASK-033; owner review pending.
 
 ### TC-064 — Email content and failure privacy
 
@@ -614,7 +614,7 @@ The runtime tests cover original setup subsets of TC-001/002/037/038/041/044. Re
 - **Requirements:** FR-045.
 - **Setup and steps:** Admin inspects user/job/service/backup status with seeded private balances, filenames and prompts.
 - **Expected result:** Only operational metadata appears; no financial contents or sensitive logs.
-- **Status:** Executed — Passed for the [TASK-026](TASK-026_REVIEW.md) revision on SQLite; owner accepted and integrated 2026-12-08. Seeded account names and balances only: jobs, backups, filenames and prompts do not exist yet.
+- **Status:** Executed — Passed for the [TASK-026](TASK-026_REVIEW.md) revision on SQLite; owner accepted and integrated 2026-12-08. Seeded account names and balances only: backups, filenames and prompts do not exist yet. [TASK-032](TASK-032_REVIEW.md) replaces the fixed text on jobs with counts; owner review pending.
 
 ### TC-074 — Bilingual Django interface
 

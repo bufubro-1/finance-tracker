@@ -1,4 +1,4 @@
-"""Saved reports of the previous local calendar month: made on request, never changed afterwards (FR-043, BR-019)."""
+"""Saved reports of the previous local calendar month: made on request or by the schedule, never changed afterwards (FR-043, BR-019)."""
 
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -129,11 +129,12 @@ def _build(owner, preferences, today, start, end, instant):
     )
 
 
-def generate_report(owner, *, period_start, expected_latest_id, clock=utc_now):
-    """FR-043: save a new revision for the previous local month, also without any fresh data.
+def generate_report(owner, *, period_start, expected_latest_id, scheduled=False, clock=utc_now):
+    """FR-043: save a new revision for an ended local month, by default the previous one, also without any fresh data.
 
     expected_latest_id is the newest revision the caller saw, 0 for none. If there is a newer one by now, that one is
-    returned and nothing is saved. Must run outside a transaction, see coherent_read. Makes no network request.
+    returned and nothing is saved. A scheduled report may come late, so scheduled accepts any month that has ended.
+    Must run outside a transaction, see coherent_read. Makes no network request.
     """
     require_owner(owner)
     if type(period_start) is not date or type(expected_latest_id) is not int or expected_latest_id < 0:
@@ -151,6 +152,8 @@ def generate_report(owner, *, period_start, expected_latest_id, clock=utc_now):
                 raise UpdateError(UNSUPPORTED_CURRENCY_MESSAGE)
             today = owner_today(preferences, instant)
             start, end = previous_month(today)
+            if scheduled and period_start < start:
+                start, end = previous_month(period_start + timedelta(days=31))  # from its first day always the next month
             latest = _newest(owner, start)
             if period_start != start or (latest is None and expected_latest_id):
                 raise UpdateError(STALE_REPORT_MESSAGE, "stale")

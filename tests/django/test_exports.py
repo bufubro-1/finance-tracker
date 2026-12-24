@@ -4,6 +4,7 @@ from test_goals import WEB
 
 EXPORT = WEB + r'''
 import csv, io, json, sys, zipfile
+from datetime import time
 from unittest.mock import patch
 from django.apps import apps
 from django.db import OperationalError
@@ -18,6 +19,7 @@ from finance_tracker.django_app.models import (
     BalanceObservation, FinancialProfile, MonthlyReport, MovementConfirmation, PriceObservation, RecurringFlow,
     RecurringOccurrence, SavingsMovement, SnapshotLine)
 from finance_tracker.django_app.reports import generate_report
+from finance_tracker.django_app.schedule import run_due_reports, save_schedule
 from finance_tracker.django_app.services import compare_snapshots, confirm_interval, resolve_due_occurrences, undo_money_flow
 URL = "/profil/disa-aktar/"
 NEXT = at(2026, 12, 21)  # a Monday, one day after CLOCK
@@ -31,7 +33,8 @@ def tables(who=owner, clock=NEXT):
 def column(rows, name):
     return [row[name] for row in rows]
 def everything(who):
-    """At least one row for every file: a corrected price, an undone and an automatic flow, two points, one confirmation, one report."""
+    """At least one row for every file: a corrected price, an undone and an automatic flow, two points, one confirmation,
+    one report and the schedule that found it."""
     set_reporting_currency(who, "USD")
     cash, gold = account(who, "Nakit", "100.00"), account(who, "Altın", "0.12345678", "gold")
     asset = Asset.objects.get(owner=who, kind="gold")
@@ -52,6 +55,8 @@ def everything(who):
     link(goal(who).goal, cash, who=who)
     save_profile(who, expected_version=0, income="1000.00", expenses="", clock=NEXT)
     generate_report(who, period_start=date(2026, 11, 1), expected_latest_id=0, clock=NEXT)
+    save_schedule(who, expected_version=0, enabled=True, month_day=21, at=time(9, 30), clock=CLOCK)
+    assert run_due_reports(clock=NEXT)["done"] == 1
     return cash, gold
 def state():
     return {model: list(model.objects.order_by("pk").values()) for model in apps.get_models()}
@@ -62,7 +67,7 @@ def test_archive_holds_only_the_owners_rows(run_django, migrated_prototype):
     run_django(EXPORT + r'''
 everything(owner); everything(other)  # the same names and amounts, so only the ids tell the two apart
 files = {who: tables(who) for who in (owner, other)}
-assert list(files[owner]) == list(EXPORTS) and len(EXPORTS) == 16
+assert list(files[owner]) == list(EXPORTS) and len(EXPORTS) == 18
 for name, (model, columns) in EXPORTS.items():
     for who in (owner, other):
         rows = files[who][name]
@@ -71,7 +76,7 @@ for name, (model, columns) in EXPORTS.items():
 # Every id that points to a row of another file finds it in the same archive.
 TARGETS = {"hesap_id": "hesaplar.csv", "karsi_hesap_id": "hesaplar.csv", "varlik_id": "varliklar.csv", "akis_id": "tekrarlayan_akislar.csv",
            "hedef_id": "hedefler.csv", "nokta_id": "gecmis_noktalari.csv", "baslangic_nokta_id": "gecmis_noktalari.csv",
-           "bitis_nokta_id": "gecmis_noktalari.csv", "bakiye_id": "bakiyeler.csv", "miktar_id": "miktarlar.csv", "fiyat_id": "fiyatlar.csv"}
+           "bitis_nokta_id": "gecmis_noktalari.csv", "bakiye_id": "bakiyeler.csv", "miktar_id": "miktarlar.csv", "fiyat_id": "fiyatlar.csv", "rapor_id": "raporlar.csv"}
 for who in (owner, other):
     seen = set()
     for name, rows in files[who].items():
@@ -158,6 +163,22 @@ def points():
 assert points() == [("2026-12-20", "", "1"), ("2026-12-21", "0.00", "1")], points()
 WealthSnapshot.objects.update(subtotal_minor=None)  # above the limit, with a known value
 assert points() == [("2026-12-20", "", "1"), ("2026-12-21", "", "1")], points()
+''')
+
+
+def test_the_schedule_and_its_results_are_readable(run_django, migrated_prototype):
+    run_django(EXPORT + r'''
+from finance_tracker.django_app.models import JobOccurrence, ReportSchedule
+everything(owner)
+plan, = tables()["rapor_zamanlama.csv"]; job, = tables()["zamanlanmis_isler.csv"]
+assert {name: plan[name] for name in plan if name != "id"} == {
+    "etkin": "evet", "ayin_gunu": "21", "saat": "09:30:00", "bu_zamandan_sonra": "2026-12-20T12:00:00+00:00", "duraklatilma_zamani": ""}
+assert {name: job[name] for name in job if name != "id"} == {
+    "tur": "report", "donem_baslangici": "2026-11-01", "vade_zamani": "2026-12-21T06:30:00+00:00", "durum": "done",
+    "rapor_id": str(MonthlyReport.objects.get().pk), "sonuc_zamani": "2026-12-21T12:00:00+00:00"}
+JobOccurrence.objects.update(status="failed", report=None); ReportSchedule.objects.update(enabled=False, paused_at=NEXT())
+plan, = tables()["rapor_zamanlama.csv"]; job, = tables()["zamanlanmis_isler.csv"]
+assert (plan["etkin"], plan["duraklatilma_zamani"], job["durum"], job["rapor_id"]) == ("hayir", "2026-12-21T12:00:00+00:00", "failed", "")
 ''')
 
 
@@ -305,7 +326,7 @@ def test_download_response_and_section_on_every_state_of_the_page(run_django, mi
 def section(html):
     part, = re.findall(r'<section[^>]*aria-labelledby="export-heading".*?</section>', html, re.S)
     assert re.search(r'<a class="button" href="/profil/disa-aktar/#indirme-hatasi">', part), part
-    assert "Yedek değildir, geri yüklenemez." in part and "Excel" in part and "kayıtlı raporlarınız" in part
+    assert "Yedek değildir, geri yüklenemez." in part and "Excel" in part and "kayıtlı raporlarınız" in part and "rapor zamanlamanız" in part
     return part
 def downloaded():
     response = client.get(URL)

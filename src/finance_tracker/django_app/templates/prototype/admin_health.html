@@ -12,8 +12,12 @@
       <tr><th scope="row">Askıdaki üyeler</th><td>{{ suspended_members }}</td></tr>
       <tr><th scope="row">Etkin yöneticiler</th><td>{{ active_admins }}</td></tr>
       <tr><th scope="row">Bekleyen davetler</th><td>{{ pending_invitations }}</td></tr>
+      {% if not migrations_pending %}
+      <tr><th scope="row">Etkin rapor zamanlamaları</th><td>{{ active_schedules }}</td></tr>
+      <tr><th scope="row">Duraklatılan rapor zamanlamaları</th><td>{{ paused_schedules }}</td></tr>
+      <tr><th scope="row">Oluşturulamayan otomatik raporlar</th><td>{{ failed_reports }}</td></tr>
       {% endif %}
-      <tr><th scope="row">Zamanlanmış işler</th><td>yapılandırılmadı</td></tr>
+      {% endif %}
       <tr><th scope="row">Yedekleme</th><td>yapılandırılmadı</td></tr>
     </tbody>
   </table>

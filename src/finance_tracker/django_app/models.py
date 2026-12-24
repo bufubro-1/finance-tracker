@@ -555,6 +555,43 @@ class MonthlyReport(models.Model):
         ]
 
 
+class ReportSchedule(models.Model):
+    """The User's monthly report time in their own zone (BR-022); only due times after active_from count."""
+    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    enabled = models.BooleanField(default=False)
+    month_day = models.PositiveSmallIntegerField()
+    at = models.TimeField()
+    active_from = models.DateTimeField(editable=False)
+    paused_at = models.DateTimeField(null=True, editable=False)  # set by a restore, cleared by the operator
+    version = models.PositiveIntegerField(default=1, editable=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(month_day__gte=1, month_day__lte=28), name="schedule_month_day_range"),
+            models.CheckConstraint(condition=models.Q(version__gte=1), name="schedule_version_positive"),
+        ]
+
+
+class JobOccurrence(models.Model):
+    """The one final result of a scheduled job for an owner and month (BR-022)."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    kind = models.CharField(max_length=10, editable=False)  # "report"
+    period_start = models.DateField(editable=False)
+    due_at = models.DateTimeField(editable=False)
+    status = models.CharField(max_length=10, editable=False)  # "done", "failed"
+    report = models.ForeignKey(MonthlyReport, null=True, editable=False, on_delete=models.PROTECT, related_name="+")
+    resolved_at = models.DateTimeField(editable=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["owner", "kind", "period_start"], name="job_once_per_period"),
+            models.CheckConstraint(
+                condition=models.Q(status="done", report__isnull=False) | models.Q(status="failed", report__isnull=True),
+                name="job_done_has_report",
+            ),
+        ]
+
+
 class MovementConfirmation(models.Model):
     """Append-only owner statement that every money flow between two points is recorded (BR-018).
 

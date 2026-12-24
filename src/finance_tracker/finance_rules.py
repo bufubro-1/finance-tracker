@@ -11,7 +11,7 @@ zeros included ("1.500" is not a 2-digit amount). Authority: BR-001/002/005/009/
 """
 
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import (
     ROUND_HALF_EVEN, Context, Decimal, DivisionByZero, Inexact, InvalidOperation,
     Overflow, Rounded, localcontext,
@@ -225,21 +225,49 @@ def attribute_change(start_minor, end_minor, net_minor, *, interval_complete, co
     return Attribution(AttributionStatus.SUPPORTED, residual)
 
 
+def _zone(timezone_name):
+    try:
+        return ZoneInfo(timezone_name)
+    except (ZoneInfoNotFoundError, ValueError, TypeError, OSError):
+        raise ValueError("Unknown timezone.") from None
+
+
 def local_date(instant, timezone_name):
     """The User's local calendar date for an aware instant and an IANA zone name."""
     if not isinstance(instant, datetime) or instant.tzinfo is None or instant.utcoffset() is None:
         raise ValueError("An aware datetime is required.")
-    try:
-        zone = ZoneInfo(timezone_name)
-    except (ZoneInfoNotFoundError, ValueError, TypeError, OSError):
-        raise ValueError("Unknown timezone.") from None
-    return instant.astimezone(zone).date()
+    return instant.astimezone(_zone(timezone_name)).date()
 
 
 def _check_date(value):
     if type(value) is not date:
         raise ValueError("A plain date is required.")
     return value
+
+
+def local_instant(day, at, timezone_name):
+    """UTC instant of a local wall time: the first one of a repeated time, the end of the gap for a skipped one (BR-022)."""
+    if type(at) is not time or at.tzinfo is not None:
+        raise ValueError("A plain time is required.")
+    zone = _zone(timezone_name)
+    local = datetime.combine(_check_date(day), at.replace(fold=0))
+    while True:
+        instant = local.replace(tzinfo=zone).astimezone(timezone.utc)
+        if instant.astimezone(zone).replace(tzinfo=None) == local:
+            return instant
+        local = local.replace(second=0, microsecond=0) + timedelta(minutes=1)  # gaps end on a whole minute
+
+
+def monthly_due_instants(instant, month_day, at, timezone_name):
+    """(latest due <= instant, next due > instant) of a monthly schedule in the User's zone (BR-022)."""
+    if type(month_day) is not int or not 1 <= month_day <= 28:
+        raise ValueError("month_day must be an integer in 1..28.")
+    first = local_date(instant, timezone_name).replace(day=1)
+    before, this, after = (
+        local_instant(month.replace(day=month_day), at, timezone_name)
+        for month in (first - timedelta(days=1), first, first + timedelta(days=31))
+    )
+    return (this, after) if this <= instant else (before, this)
 
 
 def is_price_stale(effective_date, today):
